@@ -1,3 +1,4 @@
+import {SERKA_CODE,serkaDeploymentSnapshot} from './mercenary-serka-v1.mjs';
 import {SAINT_CODE,saintDeploymentSnapshot} from './mercenary-lightning-saint-v1.mjs';
 import {RYUJIN_CODE,ryujinDeploymentSnapshot} from './mercenary-ryujin-v1.mjs';
 import {ASTRA_CODE,astraDeploymentSnapshot} from './mercenary-astra-v1.mjs';
@@ -55,6 +56,7 @@ export function limitedDeploymentSnapshot(code){
  if(code===RAZAK_CODE)return razakDeploymentSnapshot();
  if(code===NAMSUDAENG_CODE)return namsudaengDeploymentSnapshot();
  if(code===JIN_JOKRO_CODE)return jinJokroDeploymentSnapshot();
+ if(code===SERKA_CODE)return serkaDeploymentSnapshot();
  if(code===SAINT_CODE)return saintDeploymentSnapshot();
  if(code===RYUJIN_CODE)return ryujinDeploymentSnapshot();
  if(code===HELIOS_KING_CODE)return heliosKingDeploymentSnapshot();

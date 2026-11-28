@@ -1,3 +1,4 @@
+import {SERKA_ART,serkaCodexSkills} from '../shared/mercenary-serka-v1.mjs';
 import {SAINT_ART,saintCodexSkills} from '../shared/mercenary-lightning-saint-v1.mjs';
 import {RYUJIN_ART,ryujinCodexSkills} from '../shared/mercenary-ryujin-v1.mjs';
 import {ASTRA_ART} from '../shared/mercenary-astra-v1.mjs';
@@ -70,6 +71,7 @@ export function mercenaryCodexDocument(row){
   projection.cards.push({...KAMISHIRO_ART,skills:kamishiroCodexSkills()});
   projection.cards.push(blackcrownSssCodexCard({...CARDGU_ART,skills:cardguCodexSkills()}));
   projection.cards.push({...JIN_JOKRO_ART,skills:jinJokroCodexSkills()});
+  projection.cards.push({...SERKA_ART,skills:serkaCodexSkills()});
   projection.cards.push({...SAINT_ART,skills:saintCodexSkills()});
   projection.cards.push({...RYUJIN_ART,skills:ryujinCodexSkills()});
   projection.cards.push({...HELIOS_KING_ART,skills:heliosKingCodexSkills()});

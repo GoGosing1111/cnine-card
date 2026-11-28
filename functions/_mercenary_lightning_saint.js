@@ -1,9 +1,14 @@
+import {isSerka,SERKA_EVENT,SERKA_MECHANIC,SERKA_SKILLS,SERKA_PVP_RATIO} from '../shared/mercenary-serka-v1.mjs';
 import {isLightningSaint,SAINT_EVENT,SAINT_MECHANIC,SAINT_SKILLS,SAINT_PVP_RATIO} from '../shared/mercenary-lightning-saint-v1.mjs';
 
 const eligible=t=>t&&t.alive!==false&&t.hp>0&&!t.untargetable&&!t.isBattleSuit&&t.actorKind!=='BATTLE_SUIT';
-export function resolveLightningSaint({actor,skill,targets,hit,damage,intercept,knockout,emit,damageScale=1}){
-  const def=SAINT_SKILLS.find(s=>s.id===skill?.id);
-  if(!def||skill?.mechanic!==SAINT_MECHANIC||!isLightningSaint(actor)||!eligible(actor)||actor.stunned||actor.silenced||
+const saintVolley={skills:SAINT_SKILLS,mechanic:SAINT_MECHANIC,event:SAINT_EVENT,pvpRatio:SAINT_PVP_RATIO,accepts:isLightningSaint,ranged:false};
+const serkaVolley={skills:SERKA_SKILLS,mechanic:SERKA_MECHANIC,event:SERKA_EVENT,pvpRatio:SERKA_PVP_RATIO,accepts:isSerka,ranged:true};
+export const resolveLightningSaint=args=>resolveTimedVolley(args,saintVolley);
+export const resolveSerka=args=>resolveTimedVolley(args,serkaVolley);
+function resolveTimedVolley({actor,skill,targets,hit,damage,intercept,knockout,emit,damageScale=1},profile){
+  const def=profile.skills.find(s=>s.id===skill?.id);
+  if(!def||skill?.mechanic!==profile.mechanic||!profile.accepts(actor)||!eligible(actor)||actor.stunned||actor.silenced||
      !['PVE','PVP'].includes(actor.battleMode))return [];
   const budget=skill.balance?.damageRatio;
   if(!Number.isFinite(budget)||budget<0||budget>10000||!Number.isFinite(damageScale)||damageScale<0)return [];
@@ -11,14 +16,14 @@ export function resolveLightningSaint({actor,skill,targets,hit,damage,intercept,
   const selected=def.targetRule==='all'?enemies:enemies.slice(0,1);
   if(!selected.length)return [];
   const count=def.contactsMs.length,pvp=actor.battleMode==='PVP',share=1/(selected.length*count);
-  const ratio=budget*damageScale*share*(pvp?SAINT_PVP_RATIO:1);
+  const ratio=budget*damageScale*share*(pvp?profile.pvpRatio:1);
   const totals=new Map(),beats=[];
   for(const atMs of def.contactsMs){
     if(!eligible(actor))break;
     const hits=[];
     for(const target of selected){
       if(!eligible(target))continue;
-      const roll=ratio>0?hit(actor,target,ratio,{rangedSkill:false,castShare:share,
+      const roll=ratio>0?hit(actor,target,ratio,{rangedSkill:profile.ranged,castShare:share,
         pveCapScale:share*(def.balance.damageRatio/18),capScale:share*2*damageScale}):{damage:0,dodge:false};
       let amount=roll.dodge?0:Math.max(0,roll.damage);
       if(amount&&def.targetRule==='single'&&intercept)amount=intercept(actor,target,amount);
@@ -34,8 +39,8 @@ export function resolveLightningSaint({actor,skill,targets,hit,damage,intercept,
   }
   if(!beats.length)return [];
   const hits=[...totals.values()];
-  emit(SAINT_EVENT,{actorId:actor.id,actorKind:'MERCENARY',battleMode:actor.battleMode,skillId:def.id,skillName:def.name,
-    visualMode:def.key,mechanic:SAINT_MECHANIC,targetId:selected[0].id,targetIds:hits.map(h=>h.targetId),
+  emit(profile.event,{actorId:actor.id,actorKind:'MERCENARY',battleMode:actor.battleMode,skillId:def.id,skillName:def.name,
+    visualMode:def.key,mechanic:profile.mechanic,targetId:selected[0].id,targetIds:hits.map(h=>h.targetId),
     hits,beats,damage:hits.reduce((sum,h)=>sum+h.damage,0),absorbed:hits.reduce((sum,h)=>sum+h.absorbed,0),label:def.name});
   for(const target of selected)if(target.hp<=0)knockout(target);
   return beats;

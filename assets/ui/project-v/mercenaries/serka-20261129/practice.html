@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세르카</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101420;color:#f4f1e9;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1040px,100%);margin:0 auto;padding:clamp(14px,4vw,44px)}a{color:#d8d2bd;text-underline-offset:4px}
+header,form{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.04em;line-height:1.2;margin:.6em 0}
+figure{margin:0 0 18px;position:relative;border:1px solid #4c4e57;border-radius:6px;overflow:hidden;background:#202532}
+canvas{width:100%;height:auto;display:block}output{position:absolute;inset:0;display:grid;place-items:center;background:#171b24cf}output:empty{display:none}
+select,button{color:inherit;font:inherit;min-height:44px;padding:.45rem .7rem;border:1px solid #79736a;background:#242832;border-radius:5px}
+button{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #ffcc8d;outline-offset:3px}
+button:disabled,select:disabled{opacity:.55}label{color:#e0d2b5}
+</style>
+<main><header><h1>세르카</h1><a href="/mercenary-codex/?view=limited#V-956">용병 도감</a></header>
+<figure><canvas width="960" height="540" aria-label="세르카 전투 미리보기"></canvas><output role="status">전투 리소스를 불러오는 중…</output></figure>
+<form><label for="skill">스킬</label><select id="skill" disabled></select><button type="submit" disabled>재생</button></form></main>
+<script type="module">
+import {loadSerkaResources} from './renderer.mjs';
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),skill=document.querySelector('select');
+const play=document.querySelector('button'),status=document.querySelector('output');
+try{
+ const {train}=await loadSerkaResources({training:true});
+ for(const row of [...train.data.combat.skills,...train.data.combat.utilities])skill.add(new Option(row.name,row.id));
+ let frame=0;
+ function replay(){
+  cancelAnimationFrame(frame);
+  const id=skill.value,span=train.byID[id].duration,start=performance.now();
+  function draw(now){const t=Math.min(span,(now-start)/1000);train.paint(ctx,id,t);if(t<span)frame=requestAnimationFrame(draw);}
+  draw(start);
+ }
+ skill.disabled=play.disabled=false;status.textContent='';train.paint(ctx,'idle',0);
+ skill.addEventListener('change',replay);
+ document.querySelector('form').addEventListener('submit',e=>{e.preventDefault();replay();});
+ addEventListener('pagehide',()=>cancelAnimationFrame(frame));
+}catch{status.textContent='전투 리소스를 불러오지 못했습니다. 새로고침해 주세요.';}
+</script>
+</html>
