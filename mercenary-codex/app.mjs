@@ -137,7 +137,7 @@ function renderSelection(){
   const overview=document.createElement('div');overview.className='inspection-overview';
   overview.innerHTML=`<aside class="selection-summary"><p>${positionLabel(c)} · ${esc(catalog.roles[c.role].label)} · ${esc(c.rank||'미정')}</p><div class="power-summary"><span>${owned?'현재 전투력':'기본 전투력'}</span><strong>${(owned?.basePower??c.basePower)==null?'—':fmt(owned?.basePower??c.basePower)}</strong></div>${c.skills[0]?`<div class="signature-skill"><small>대표 스킬</small><h3>${esc(c.skills[0].name)}</h3><p>${esc(c.skills[0].effect)}</p></div>`:'<p>배정 스킬은 상세 정보에서 확인하세요.</p>'}</aside>`;
   if(c.code==='V-956'){
-    const preview=document.createElement('a');preview.className='detail-jump';preview.textContent='스킬 미리보기';
+    const preview=document.createElement('a');preview.className='skill-preview-link';preview.textContent='스킬 미리보기';
     preview.href='/assets/ui/project-v/mercenaries/serka-20261129/practice.html';overview.querySelector('.selection-summary').append(preview);
   }
   overview.prepend(portrait);combat.before(overview);

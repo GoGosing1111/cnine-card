@@ -183,7 +183,7 @@
 .command-codex .row-identity em,.command-codex .row-active,.command-codex .row-availability{font-size:var(--codex-meta);line-height:1.5}
 .command-codex[data-view=owned] .row-identity>small,.command-codex[data-view=owned] .ownership-meta{display:block;font-size:var(--codex-meta);line-height:1.5}
 .command-codex .row-identity b{overflow-wrap:anywhere}
-.command-codex .detail-jump{display:block;width:100%;min-height:44px;margin-top:14px;padding:10px;border:1px solid var(--line);background:none;color:var(--lime);font-size:var(--codex-helper);font-weight:600;text-align:center}
+.command-codex .detail-jump,.command-codex .skill-preview-link{display:block;width:100%;min-height:44px;margin-top:14px;padding:10px;border:1px solid var(--line);background:none;color:var(--lime);font-size:var(--codex-helper);font-weight:600;text-align:center}
 .command-codex .detail-jump:disabled{color:var(--muted);opacity:.65}
 .keyboard-hint{font-size:var(--codex-meta);color:var(--muted);line-height:1.6;margin:8px 0 0}
 .command-codex :is(button,summary,a,input,select):focus-visible{outline:2px solid #e8ffb2;outline-offset:3px}

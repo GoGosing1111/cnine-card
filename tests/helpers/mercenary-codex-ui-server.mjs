@@ -38,7 +38,7 @@ export async function startCodexUiServer(){
   if(fs.existsSync(file)&&fs.statSync(file).isDirectory())file=path.join(file,'index.html');
   let bytes;
   if(fs.existsSync(file))bytes=fs.readFileSync(file);
-  else if(key.startsWith('/assets/')){
+  else if(key.startsWith('/assets/')||['/mercenary-codex/style.css','/mercenary-codex/command.css','/mercenary-codex/limited.css','/css/adventure-navigation-standalone.css'].includes(key)){
    const relative=path.relative(root,file).split(path.sep).join('/');
    if(!assets.has(relative)){
     try{assets.set(relative,execFileSync('git',['cat-file','blob','HEAD:'+relative],{cwd:root,maxBuffer:25e6,stdio:['ignore','pipe','ignore']}));fixture.assetFallbacks.push(relative);}catch{assets.set(relative,null);}
