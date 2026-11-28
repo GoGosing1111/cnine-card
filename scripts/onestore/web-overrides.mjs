@@ -3,10 +3,13 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {excludedAsset} from '../../packaging/onestore/web/policy.mjs';
-export async function createWebOverrides(repo){
+export async function createWebOverrides(repo,{runtimeRoot=repo,readPackaging=file=>readFile(join(repo,file))}={}){
 const hashes={},overrides=new Map();
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-async function source(file){const bytes=await readFile(join(repo,file));hashes[file]=hash(bytes);return bytes.toString('utf8').replace(/\r\n/g,'\n');}
+async function source(file){
+  const bytes=await (file.startsWith('packaging/')?readPackaging(file):readFile(join(runtimeRoot,file)));
+  hashes[file]=hash(bytes);return bytes.toString('utf8').replace(/\r\n/g,'\n');
+}
 function once(text,from,to,label){const index=text.indexOf(from);if(index<0||text.indexOf(from,index+from.length)>=0)throw Error('Source changed: '+label);return text.slice(0,index)+to+text.slice(index+from.length);}
 // A strict patch applies in memory; the live website and direct clients are
 // never edited, generated, deployed, or copied as a whole by this build.

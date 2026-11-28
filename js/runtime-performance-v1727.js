@@ -1,4 +1,13 @@
 (()=>{
+  // Installed ONE store APKs pin their index and app.js, but update this early
+  // script from the launcher manifest. Change documents before the old app boots.
+  if (/^\/(?:index\.html)?$/.test(location.pathname) &&
+      /\bReverseCallStore\/onestore\//.test(navigator.userAgent) &&
+      !document.querySelector('meta[name="onestore-native-shell"]')) {
+    window.stop();
+    location.replace('/ui/onestore-native-lobby.html' + location.search + location.hash);
+    return;
+  }
   if(window.CNineRuntime)return;
   const transientCleanups=new Set(),metrics={longTasks:[],routeRenders:[]};
   const observed=new WeakSet();

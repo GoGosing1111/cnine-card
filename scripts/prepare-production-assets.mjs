@@ -529,14 +529,14 @@ function sparseReleaseIndex(root){
   return entry;
  }};
 }
-function readReleaseJson(file){
- const root=fileURLToPath(new URL('../',import.meta.url));
- try{return JSON.parse(readFileSync(path.join(root,file),'utf8'));}catch(error){
+function readReleaseFile(file,root=fileURLToPath(new URL('../',import.meta.url))){
+ try{return readFileSync(path.join(root,file));}catch(error){
   if(error.code!=='ENOENT')throw error;
   const entry=sparseReleaseIndex(root).entry(file);
-  return JSON.parse(execFileSync('git',['cat-file','blob',entry.oid],{cwd:root,maxBuffer:40e6}).toString());
+  return execFileSync('git',['cat-file','blob',entry.oid],{cwd:root,maxBuffer:40e6});
  }
 }
+function readReleaseJson(file){return JSON.parse(readReleaseFile(file).toString('utf8'));}
 // Keep one Git process for all absent assets rather than launching one process
 // per image. Stream bounded chunks directly into staging, never into the sparse
 // worktree or .codex storage.
@@ -564,7 +564,8 @@ function gitBlobWriter(root){
 export async function prepareProductionAssets({root=process.cwd(),files,tempRoot=tmpdir(),dependencies}={}){
  files||=execFileSync('git',['ls-files','-z'],{cwd:root,maxBuffer:40e6}).toString().split('\0').filter(Boolean);
  const notes=files.filter(file=>packedNotes.has(file));
- const selected=files.filter(isProductionFile),assetCount=(notes.length?1:0)+selected.filter(f=>!f.startsWith('functions/')&&!['_headers','_redirects','_routes.json','_worker.js'].includes(f)).length+1;
+ const selected=files.filter(isProductionFile);
+ let assetCount=(notes.length?1:0)+selected.filter(f=>!f.startsWith('functions/')&&!['_headers','_redirects','_routes.json','_worker.js'].includes(f)).length+1;
  if(assetCount>20000)throw Error('Pages asset count exceeds the verified 20,000-file limit: '+assetCount);
  const directory=await mkdtemp(path.join(tempRoot,'cnine-release-')),prefix=path.resolve(root)+path.sep;
  let sparse,blobs;
@@ -614,7 +615,16 @@ export async function prepareProductionAssets({root=process.cwd(),files,tempRoot
    await mkdir(path.dirname(path.join(directory,packedNoteFile)),{recursive:true});
    await writeFile(path.join(directory,packedNoteFile),JSON.stringify(archive));
   }
-  await buildClientManifest({root:directory,files:selected,writeTo:path.join(directory,'client/windows/manifest.json')});
+  let nativeFiles=[];
+  if(selected.includes('onestore/index.html') && selected.includes('index.html')){
+   const {stageNativeStoreShell,verifyStoreWebRelease}=await import('./onestore/native-shell.mjs');
+   const readPackaging=file=>readReleaseFile(file,root);
+   await verifyStoreWebRelease({directory,manifest:JSON.parse(readPackaging('packaging/onestore/web-build.json')),readPackaging});
+   nativeFiles=await stageNativeStoreShell({root,directory,files:selected,readPackaging});
+   assetCount+=nativeFiles.length;
+   if(assetCount>20000)throw Error('Pages asset count exceeds the verified 20,000-file limit: '+assetCount);
+  }
+  await buildClientManifest({root:directory,files:[...selected,...nativeFiles],writeTo:path.join(directory,'client/windows/manifest.json')});
   dependencies||=path.dirname(path.dirname(createRequire(import.meta.url).resolve('pg/package.json')));
   await symlink(dependencies,path.join(directory,'node_modules'),process.platform==='win32'?'junction':'dir');
   return {directory,assetCount,excluded:files.length-selected.length,restored,dispose};
