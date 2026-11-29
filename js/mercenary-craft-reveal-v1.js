@@ -73,12 +73,13 @@
         $('[data-eyebrow]').textContent=success?'A NEW OATH IS BORN':'THE OATH HAS FALLEN';$('#mc-title').textContent=success?'용병 제작 성공':'용병 제작 실패';
         $('[data-caption]').textContent=success?'봉인 너머, 새로운 동료가 응답했습니다.':'조각의 힘이 흩어져 각인을 완성하지 못했습니다.';
         $('[data-result-name]').textContent=success?`${name} ${Number(data.output.quantity||1)}장 획득`:`${name} · 획득 없음`;
-         $('[data-result-note]').textContent=(success?'완성된 용병이 보관함에 지급되었습니다.':'투입한 제작 재료와 재화는 소모되었습니다.')+(data.awakenedOmegaCraft?` 실패 누적 ${data.pity.failures} / 10회 · ${data.pity.guaranteed?'다음 제작 100% 성공':success?'누적 초기화':'재접속 후에도 유지'}`:'');
-        const costs=[];if(Number(data.coinSpent)>0)costs.push(`코인 ${fmt.format(data.coinSpent)}`);if(Number(data.masterStarSpent)>0)costs.push(`마스터의 별 ${fmt.format(data.masterStarSpent)}개`);if(Number(data.cardShardSpent)>0)costs.push(`카드 조각 ${fmt.format(data.cardShardSpent)}개`);
+         $('[data-result-note]').textContent=(success?'완성된 용병이 보관함에 지급되었습니다.':data.evolutionCraft?`21레벨 ${data.input.name} 보존 · 1레벨 중복카드와 재화 소모.`:'투입한 제작 재료와 재화는 소모되었습니다.')+(data.awakenedOmegaCraft||data.evolutionCraft?` 실패 누적 ${data.pity.failures} / 10회 · ${data.pity.guaranteed?'다음 제작 100% 성공':success?'누적 초기화':'재접속 후에도 유지'}`:'');
+        const costs=[];if(data.evolutionCraft){costs.push(`${data.input.name} ${success?'21레벨·1레벨 각 1장':'1레벨 1장'}`,'아르덴 에너지 10개');}if(Number(data.coinSpent)>0)costs.push(`코인 ${fmt.format(data.coinSpent)}`);if(Number(data.masterStarSpent)>0)costs.push(`마스터의 별 ${fmt.format(data.masterStarSpent)}개`);if(Number(data.cardShardSpent)>0)costs.push(`카드 조각 ${fmt.format(data.cardShardSpent)}개`);
         $('[data-spent]').textContent=costs.length?`소모 · ${costs.join(' / ')}`:'';
         $('.mc-scene-label').textContent=success?'SSS LIMITED · 영혼의 각인':'결속된 힘이 흩어졌습니다';
         if(success){$('.mc-art').hidden=false;const img=$('.mc-art img');img.alt=name;img.onerror=()=>{img.hidden=true;root.classList.add('mc-art-unavailable');};if(art)img.src=art;else img.onerror();}
         else $('.mc-broken').hidden=false;
+        if(data.evolutionCraft)$('[data-result-note]').textContent+=' 다음 제작 · '+new Date(data.nextAvailableAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' (한국시간)';
         tone('result');$('.mc-done').focus({preventScroll:true});
         later(()=>{cancelAnimationFrame(raf);ctx?.clearRect(0,0,canvas.width,canvas.height);root.classList.add('mc-settled');},3200);
       }

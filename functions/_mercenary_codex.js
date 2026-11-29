@@ -1,4 +1,5 @@
 import {SERKA_ART,serkaCodexSkills} from '../shared/mercenary-serka-v1.mjs';
+import {EVOLUTION_CRAFT,EVOLUTION_RECIPES,evolutionDescription} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {SAINT_ART,saintCodexSkills} from '../shared/mercenary-lightning-saint-v1.mjs';
 import {RYUJIN_ART,ryujinCodexSkills} from '../shared/mercenary-ryujin-v1.mjs';
 import {ASTRA_ART} from '../shared/mercenary-astra-v1.mjs';
@@ -45,7 +46,7 @@ import {MERCENARY_RANK_GROWTH_DESCRIPTION} from '../shared/mercenary-rank-growth
 
 // Public, read-only projection. Never publish operator notes, audit records,
 // account ownership, acquisition drafts, or unassigned skill associations.
-export function mercenaryCodexDocument(row){
+export function mercenaryCodexDocument(row,now=Date.now()){
   const document=expandMercenarySkillCatalog(JSON.parse(row.payload_json),seed.document,seed.catalog);
   const blueGearLimits=row.blue_gear_pack?JSON.parse(row.blue_gear_pack)?.settings?.stockLimits:null;
   const skills=new Map(document.skills.map(skill=>[skill.id,skill]));
@@ -105,13 +106,21 @@ export function mercenaryCodexDocument(row){
       card.combatLinkDescription=(card.combatLinkDescription||'').replace(/현재 (일반 )?획득 불가[.。]?/g,'')+' 블루기어팩에서 한정 발행합니다.';
     }
   }
+  for(const [index,recipe] of EVOLUTION_RECIPES.entries()){
+    const policy=JSON.parse(row['evolution_'+index]||'null');
+    if(!policy?.isPublic)continue;
+    const card=projection.cards.find(c=>c.code===recipe.code),open=policy.isActive===true&&now>=EVOLUTION_CRAFT.opensAt;
+    Object.assign(card,{releaseStatus:'CRAFT_ONLY_RELEASED',acquisition:'CRAFT_ONLY',acquisitionEnabled:open,craftAcquisitionEnabled:open,
+      acquisitionDescription:evolutionDescription(recipe.inputName),workshopRecipe:recipe.recipeCode});
+  }
   return projection;
 }
 
 export async function handleMercenaryCodex({path,request,env,deps}){
   if(path!=='mercenary-codex')return null;
   if(request.method!=='GET')return deps.json({error:'도감은 조회만 가능합니다.'},405,{Allow:'GET'});
-  const row=await env.DB.prepare("SELECT payload_json,revision,updated_at,(SELECT value FROM app_meta WHERE key='mercenary_blue_gear_pack_v1') AS blue_gear_pack FROM mercenary_cms_documents_v1 WHERE doc_key='config'").first();
+  const crafts=EVOLUTION_RECIPES.map((recipe,index)=>`(SELECT value FROM app_meta WHERE key='mercenary_evolution_craft_v1:${recipe.code}') AS evolution_${index}`);
+  const row=await env.DB.prepare(`SELECT payload_json,revision,updated_at,(SELECT value FROM app_meta WHERE key='mercenary_blue_gear_pack_v1') AS blue_gear_pack,${crafts.join(',')} FROM mercenary_cms_documents_v1 WHERE doc_key='config'`).first();
   if(!row)return deps.json({error:'용병 정보를 준비하고 있습니다.'},503);
   return deps.json(mercenaryCodexDocument(row),200,{'cache-control':'no-store'});
 }

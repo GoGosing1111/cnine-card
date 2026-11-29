@@ -10,6 +10,7 @@ import {JOKRO_CODE,jokroAccountAllowed} from '../shared/mercenary-jokro-v1.mjs';
 import {RANKED_SERIES_RULES} from '../shared/ranked-series-v1.mjs';
 import {auctionMetaSelectionContains,auctionMercenarySelected} from './_auction_user_assets.js';
 import {readAuctionPolicy,auctionAssetBlocked} from './_auction_user_policy.js';
+import {isEvolutionOutput} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {AUCTION_TICKET} from '../shared/auction-user-policy-v1.mjs';
 import {readRuntimeData,cacheRuntimeData} from './_runtime_data_cache.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
@@ -20,7 +21,7 @@ const parse=raw=>raw==null?null:JSON.parse(raw);
 const result=p=>p.then(r=>r.results||[]);
 const selected=(value,ref)=>Array.isArray(value)&&value.some(x=>String(x)===String(ref));
 const safeQuantity=n=>Number.isSafeInteger(Number(n))&&Number(n)>0?Number(n):0;
-const item=(kind,ref,name,image,extra={})=>({kind,ref:String(ref),policyRef:String(ref),name,image:image||'',tradeable:true,...extra});
+const item=(kind,ref,name,image,extra={})=>({kind,ref:String(ref),policyRef:String(ref),name,image:image||'',tradeable:true,...(kind==='MERCENARY'&&isEvolutionOutput(ref)?{tradeable:false,bound:true,blockedReason:'진화 용병은 경매장에 등록할 수 없습니다.'}:{}),...extra});
 async function companionCatalog(env){
  const cached=readRuntimeData(env,'auction-companion-catalog-v1');if(cached)return cached;
  const [{document},{state}]=await Promise.all([readMercenaryDocument(env),readPetCms(env)]),mercenaries=new Map(),pets=new Map(PET_ART_CATALOG.map(p=>[p.code,p]));
@@ -56,7 +57,7 @@ export async function auctionOwnedCatalog(env,user,{includeBlocked=false}={}){
  const excluded=[...new Set((v2?Object.values(v2.loadouts).flatMap(modes=>Object.values(modes).flatMap(slots=>Object.values(slots))):['PVE','PVP'].flatMap(mode=>Object.values(meta.get(`mercenary_equipment_v1:${uid}:${mode}`)?.slots||{}))).filter(Boolean).map(String))];
  const gear=await result(p(`SELECT e.* FROM character_equipment_items c JOIN user_equipment_instances e ON e.id=(SELECT b.id FROM user_equipment_instances b WHERE b.user_id=? AND b.equipment_id=c.id AND NOT EXISTS(SELECT 1 FROM equipment_forge_states_v1 f WHERE f.instance_id=b.id) AND NOT EXISTS(SELECT 1 FROM user_equipment_loadout l WHERE l.instance_id=b.id) AND NOT EXISTS(SELECT 1 FROM app_meta m WHERE m.key=('equipment_polish_instance_v1:' || CAST(b.user_id AS TEXT) || ':' || CAST(b.id AS TEXT))) ${excluded.length?'AND CAST(b.id AS TEXT) NOT IN ('+excluded.map(()=>'?').join(',')+')':''} ORDER BY b.id DESC LIMIT 1) WHERE c.is_active=1 AND c.is_public=1`,uid,...excluded).all());
  const inMeta=(kind,ref)=>keys.some(key=>v2&&key.startsWith('mercenary_equipment_v1:')?false:key.includes('loadout')||key.includes('roster')||key.startsWith('mercenary_equipment')?auctionMetaSelectionContains(kind,key,meta.get(key),ref):false);
- const add=(kind,ref,quantity,extra={})=>{const d=defs.get(kind+':'+ref);if(!d)return;const a={...d,quantity:safeQuantity(quantity),...extra};if(auctionAssetBlocked(policy,a)){a.tradeable=false;a.blockedReason='운영자 지정 경매 금지 품목';}if(a.quantity>0&&(includeBlocked||a.tradeable))out.push(a);};
+ const add=(kind,ref,quantity,extra={})=>{const d=defs.get(kind+':'+ref);if(!d)return;const a={...d,quantity:safeQuantity(quantity),...extra};if(auctionAssetBlocked(policy,a)){a.tradeable=false;a.blockedReason||='운영자 지정 경매 금지 품목';}if(a.quantity>0&&(includeBlocked||a.tradeable))out.push(a);};
  for(const c of cards)add('CARD',c.card_id,Number(c.quantity)-(decks.some(d=>selected(parse(d.card_ids),c.card_id))?1:0));
  const [jinmu,jokro]=await Promise.all([readJinmuPackOwners(env,mercs.some(c=>c.mercenary_code===JINMU_CODE)?[uid]:[]),readJokroPackOwners(env,mercs.some(c=>c.mercenary_code===JOKRO_CODE)?[uid]:[])]);
  for(const c of mercs){const code=c.mercenary_code;if(!jinmuAccountAllowed(uid,code,jinmu.has(uid))||!jokroAccountAllowed(uid,code,Date.now(),jokro.has(uid)))continue;

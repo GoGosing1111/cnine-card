@@ -1,6 +1,7 @@
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {garageOwnershipRemoval} from './_garage_tuning.js';
 import {jointInventoryChange} from './_joint_transactions.js';
+import {isEvolutionOutput} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {AUCTION_TICKET,AUCTION_ASSET_TYPES} from '../shared/auction-user-policy-v1.mjs';
 import {RANKED_SERIES_RULES} from '../shared/ranked-series-v1.mjs';
 import {COMPANION_RELEASE} from '../shared/companion-loadout-v2.mjs';
@@ -37,6 +38,26 @@ async function petChange(DB,userId,ref,delta){
   const token=crypto.randomUUID(),baseline=raw??JSON.stringify(value);
   return [...(raw===null?[p(DB,'INSERT OR IGNORE INTO app_meta(key,value) VALUES(?,?)',key,baseline)]:[]),...auctionRowLock(DB,'SELECT key FROM app_meta WHERE key=?',key),jointGuard(DB,token,'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',[key,baseline]),p(DB,'UPDATE app_meta SET value=?,updated_at=CURRENT_TIMESTAMP WHERE key=?',JSON.stringify(next),key),jointGuardEnd(DB,token)];
 }
+export async function readMercenaryRemovalState(DB,userId){
+  const keys=[`mercenary_pvp_loadout_v1:${userId}`,`mercenary_dual_loadout_v2:${userId}`,`ranked_series_roster_v${RANKED_SERIES_RULES.mercenariesPerRound}:${userId}`,`mercenary_equipment_v2:${userId}`];
+  const [legacy,rows]=await Promise.all([
+    p(DB,'SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?',userId).first(),
+    p(DB,'SELECT key,value FROM app_meta WHERE key IN (?,?,?,?)',...keys).all()
+  ]);
+  const byKey=new Map(rows.results.map(row=>[row.key,row.value]));
+  return {legacy,keys,raws:keys.map(key=>byKey.get(key)??null)};
+}
+export function mercenaryRemovalBlock(state,ref){
+  const [pvp,dual,ranked,equipment]=state.raws.map(parse);
+  if(auctionMercenarySelected(state.legacy,pvp,dual,ranked,ref))return '편성 중인 마지막 용병은 편성을 먼저 해제하세요.';
+  if(auctionMetaSelectionContains('MERCENARY',state.keys[3],equipment,ref))return '장비를 착용한 마지막 용병은 장비를 먼저 해제하세요.';
+  return '';
+}
+export function mercenaryRemovalGuards(DB,userId,state){
+  const token=crypto.randomUUID();
+  return [jointGuard(DB,token,"COALESCE((SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?),'')=?",[userId,state.legacy?.mercenary_code||'']),jointGuardEnd(DB,token),
+    ...state.keys.flatMap((key,i)=>metaGuard(DB,key,state.raws[i]))];
+}
 async function protectedLoadouts(DB,userId,kind,ref){
   const checks=[];
   if(kind==='CARD')for(const table of ['pve_decks','pvp_decks','pvp_deck_presets']){
@@ -47,11 +68,9 @@ async function protectedLoadouts(DB,userId,kind,ref){
     checks.push(jointGuard(DB,token,predicates.join(' AND '),args),jointGuardEnd(DB,token));
   }
   if(kind==='MERCENARY'){
-    const old=await p(DB,'SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?',userId).first();
-    const keys=[`mercenary_pvp_loadout_v1:${userId}`,`mercenary_dual_loadout_v2:${userId}`,`ranked_series_roster_v${RANKED_SERIES_RULES.mercenariesPerRound}:${userId}`],raws=await Promise.all(keys.map(key=>meta(DB,key)));
-    if(auctionMercenarySelected(old,...raws.map(parse),ref))fail('편성 중인 마지막 용병은 편성을 해제한 뒤 등록하세요.');
-    const token=crypto.randomUUID();checks.push(jointGuard(DB,token,"COALESCE((SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?),'')=?",[userId,old?.mercenary_code||'']),jointGuardEnd(DB,token));
-    keys.forEach((key,i)=>checks.push(...metaGuard(DB,key,raws[i])));const equipmentKey=`mercenary_equipment_v2:${userId}`,equipmentRaw=await meta(DB,equipmentKey);if(auctionMetaSelectionContains(kind,equipmentKey,parse(equipmentRaw),ref))fail('장비를 착용한 마지막 용병은 장비를 해제한 뒤 등록하세요.');checks.push(...metaGuard(DB,equipmentKey,equipmentRaw));return checks;
+    const state=await readMercenaryRemovalState(DB,userId),reason=mercenaryRemovalBlock(state,ref);
+    if(reason)fail(reason);
+    return mercenaryRemovalGuards(DB,userId,state);
   }
   const v2key=`mercenary_equipment_v2:${userId}`,v2raw=kind==='EQUIPMENT'?await meta(DB,v2key):null;
   if(kind==='EQUIPMENT'&&v2raw!==null){if(auctionMetaSelectionContains(kind,v2key,parse(v2raw),ref))fail('착용 중인 장비는 해제한 뒤 등록하세요.');return [...checks,...metaGuard(DB,v2key,v2raw)];}
@@ -67,7 +86,7 @@ export async function auctionAssetDebit(env,userId,definition,quantity,reference
   const DB=env.DB,kind=definition?.kind,ref=String(definition?.ref||'');
   if(!AUCTION_ASSET_TYPES[kind]||!ref||definition.tradeable!==true)fail('거래 가능한 보유 물품을 선택하세요.');
   if(!Number.isSafeInteger(quantity)||quantity<1||quantity>1e10)fail('판매 수량을 확인하세요.');
-  if(ref===AUCTION_TICKET||definition.bound===true||definition.rental===true)fail('이 물품은 경매에 등록할 수 없습니다.');
+  if(ref===AUCTION_TICKET||definition.bound===true||definition.rental===true||kind==='MERCENARY'&&isEvolutionOutput(ref))fail('이 물품은 경매에 등록할 수 없습니다.');
   const asset={kind,ref,policyRef:definition.policyRef??ref,name:definition.name,image:definition.image||'',quantity,provenance:definition.provenance||null};let statements=[];
   if(kind==='ITEM'||kind==='MASTER_STAR'){
     asset.ref=kind==='MASTER_STAR'?'MASTER_STAR':ref;

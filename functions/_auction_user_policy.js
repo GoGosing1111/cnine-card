@@ -1,6 +1,7 @@
 import {AUCTION_USER_POLICY_KEY,AUCTION_USER_DRAFT,AUCTION_ASSET_TYPES} from '../shared/auction-user-policy-v1.mjs';
 import {saveJointPolicyDraft} from './_joint_transactions.js';
 import {jointError} from './_joint_request.js';
+import {isEvolutionOutput} from '../shared/mercenary-evolution-craft-v1.mjs';
 export const AUCTION_LIVE_DEFAULT=Object.freeze({...AUCTION_USER_DRAFT,revision:0,operatorEnabled:false,blockedAssets:[]});
 export function validateAuctionPolicy(value){
  if(!value||typeof value.enabled!=='boolean'||typeof value.operatorEnabled!=='boolean'||!Number.isSafeInteger(value.revision)||value.revision<0||!Array.isArray(value.blockedAssets)||value.blockedAssets.length>5000)throw jointError('AUCTION_POLICY','경매 설정과 수정 버전을 확인하세요.');
@@ -14,7 +15,7 @@ export async function readAuctionPolicy(env){
  const row=await env.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(AUCTION_USER_POLICY_KEY).first();
  return {raw:row?.value??null,policy:row?{...AUCTION_LIVE_DEFAULT,...JSON.parse(row.value)}:structuredClone(AUCTION_LIVE_DEFAULT)};
 }
-export const auctionAssetBlocked=(policy,asset)=>policy.blockedAssets?.some(x=>x.kind===asset.kind&&x.ref===String(asset.policyRef??asset.ref))===true;
+export const auctionAssetBlocked=(policy,asset)=>(asset.kind==='MERCENARY'&&isEvolutionOutput(asset.ref))||policy.blockedAssets?.some(x=>x.kind===asset.kind&&x.ref===String(asset.policyRef??asset.ref))===true;
 export async function saveAuctionPolicy(env,user,body){
  if(user.role!=='OWNER')throw jointError('AUCTION_PERMISSION','운영자만 경매 설정을 저장할 수 있습니다.',403);
  const current=await readAuctionPolicy(env),next=validateAuctionPolicy(body);

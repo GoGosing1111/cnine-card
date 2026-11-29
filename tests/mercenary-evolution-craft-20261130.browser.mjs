@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import {extname} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {evolutionFixture,user} from './helpers/mercenary-evolution-craft-fixture.mjs';
+import {executeEvolutionCraft} from '../functions/_workshop_evolution.js';
+import {__workshopReadTest} from '../functions/_workshop.js';
+import {EVOLUTION_CRAFT as C,EVOLUTION_RECIPES} from '../shared/mercenary-evolution-craft-v1.mjs';
+
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
+const root=new URL('../',import.meta.url),origin='http://workshop.test',errors=[];
+const html=`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  ${['workshop-v1676','workshop-v1881','workshop-workbench-v1','command-ui-v1','mercenary-craft-reveal-v1'].map(x=>`<link rel="stylesheet" href="/css/${x}.css">`).join('')}
+  <style>*{box-sizing:border-box}body{margin:0;background:#08111c;color:white}.modal{display:none}</style>
+  <main id="view"></main><div id="modal" class="modal"></div><script>localStorage.setItem('cnine_card_api_token','fixture');window.loadUser=()=>({id:2});
+  window.apiRequest=async(p,o={})=>{const r=await fetch('/api/'+p,o),data=await r.json();if(!r.ok)throw new Error(data.error);return data};</script>
+  ${['workshop-recipes-v1','mercenary-craft-reveal-v1','workshop-v1881'].map(x=>`<script src="/js/${x}.js"></script>`).join('')}
+  <script>document.getElementById('view').innerHTML=workshopView();bindWorkshopView()</script></html>`;
+const types={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+try{
+  for(const width of [390,1440]){
+    const f=await evolutionFixture(),page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+    try{
+      let at=C.opensAt-2000,writes=0;
+      await page.clock.install({time:new Date(at-1000)});await page.clock.pauseAt(new Date(at));
+      const state=async()=>({...await __workshopReadTest.userWorkshopState(f.env,user),serverNow:new Date(at).toISOString()});
+      await page.route(origin+'/**',async route=>{
+        const key=new URL(route.request().url()).pathname.slice(1);
+        if(!key)return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+        if(key==='api/workshop')return route.fulfill({json:await state()});
+        if(key==='api/workshop/evolution-craft'){
+          writes++;
+          const result=await executeEvolutionCraft(f.env,user,route.request().postDataJSON(),{now:()=>at,randomInt:()=>9999});
+          return route.fulfill({json:{...result,state:await state()}});
+        }
+        if(!/^(assets|css|js)\/[\w./-]+$/.test(key)||key.includes('..'))return route.fulfill({status:404});
+        let body;try{body=await readFile(new URL(key,root));}catch{
+          try{body=execFileSync('git',['show','HEAD:'+key],{maxBuffer:12e6,stdio:['ignore','pipe','ignore']});}
+          catch{return route.fulfill({status:404});}
+        }
+        return route.fulfill({contentType:types[extname(key)],body});
+      });
+      const confirmations=[];
+      page.on('dialog',async dialog=>{confirmations.push(dialog.message());await dialog.accept();});
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(origin);await page.locator('[data-ws-section="MERCENARY_CRAFT"]').click();
+      const select=async r=>{
+        const catalog=page.locator('#wsRecipeCatalog');
+        if(!await catalog.evaluate(node=>node.open))await catalog.locator('summary').click();
+        await catalog.locator('[data-material-recipe="'+f.ids[r.code]+'"]').click();
+      };
+      for(const r of EVOLUTION_RECIPES){
+        await select(r);
+        const panel=page.locator('.ws-omega-forge');
+        assert.match(await panel.innerText(),/2,000조/);assert.match(await panel.innerText(),/150억/);
+        assert.match(await panel.innerText(),new RegExp('21레벨 '+r.inputName));assert.match(await panel.innerText(),/경매장 등록 불가/);
+        assert(await page.locator('#wsMaterialCraft').isDisabled());
+      }
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      at=C.opensAt;await page.clock.fastForward(2100);
+      const action=page.locator('#wsMaterialCraft');assert(await action.isEnabled());
+      await action.click();await page.locator('.mc-skip').click();await page.locator('.mc-result:not([hidden])').waitFor();
+      assert.match(await page.locator('.mc-result').innerText(),/21레벨 족로 보존/);
+      assert.match(confirmations.at(-1),/두 카드가 모두 소모/);
+      await page.locator('.mc-done').click();
+      for(const r of EVOLUTION_RECIPES){
+        await select(r);
+        assert(await action.isDisabled());assert.match(await page.locator('.ws-kairon-lock').innerText(),/12월 28일/);
+        assert.equal(await page.locator('.ws28-forge-pity strong').innerText(),'1 / 10회');
+      }
+      assert.equal(writes,1);console.log(`${width}px: opening boundary, three costs, failure receipt and shared cooldown passed`);
+    }finally{await page.close();await f.close();}
+  }
+  assert.deepEqual(errors,[]);
+}finally{await browser.close();}

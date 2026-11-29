@@ -38,6 +38,11 @@
   }
   function requirements(recipe, state, choice, attempts = 1) {
     const cost = paymentFor(recipe, choice), rows = [];
+    if (recipe.evolutionInput) {
+      const input = recipe.evolutionInput, card = state.evolutionCraft?.inputs?.[input.code];
+      rows.push({code:input.code + ':main',name:input.level+'레벨 '+input.name,image:input.image,owned:card?.level===input.level?1:0,required:1},
+        {code:input.code + ':duplicate',name:'1레벨 '+input.name+' 중복카드',image:input.image,owned:card?.duplicates||0,required:1});
+    }
     if (recipe.category === 'ITEM_SYNTHESIS' && recipe.output_type === 'EQUIPMENT') {
       const policy = recipe.equipmentCraft, choices=equipmentInputs(policy);
       rows.push({code:'EQUIPMENT', name:'+' + Number(policy?.requiredLevel??10) + ' ' + (choices.map(row=>row.name).join(' 또는 ') || '대상 장비'), image:policy?.inputImage,
