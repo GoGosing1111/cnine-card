@@ -974,6 +974,10 @@
       : info.equipment ? `${outputName} 장비 제작\n이번 성공 확률 ${info.pity.guaranteed ? 100 : 10}% · 실패 누적 ${fmt(info.pity.failures)} / ${fmt(info.pity.pityAfter)}회\n투입 장비 #${info.instanceId} · +${Number(recipe.equipmentCraft.requiredLevel??10)} ${inputName}\n${info.rows.filter(row=>row.code!=='EQUIPMENT').map(row=>`${row.name} ${fmt(row.required)}`).join(' + ')}\n${recipe.equipmentCraft.failureInputPolicy==='CONSUME'?(recipe.equipmentCraft.failureRepairable?`실패하면 투입한 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비가 소모되며 리페어권으로 복구할 수 있습니다. 복구 비용은 강화 센터에서 확인하세요. 제작 재료·재화는 반환되지 않습니다.`:`주의: 실패하면 투입한 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비도 영구 소모됩니다. 재료·재화도 소모됩니다.`):`실패 시 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비는 보존되고 나머지 재료·재화는 소모됩니다.`} 성공 시 투입 장비를 소모하고 결과 장비 +0을 획득합니다.\n제작하시겠습니까?`
       : `${outputName} ${fmt(attempts)}회 제작\n1회 성공 시 ${fmt(recipe.output_quantity || 1)}개 획득 · 매회 성공 확률 ${Number(recipe.success_rate ?? 100)}%\n총 ${info.rows.map(row => `${row.name} ${fmt(row.required)}`).join(' + ')}를 사용합니다.\n실패 시 투입 재료·재화는 반환되지 않으며, 동일한 제작 요청은 중복 차감되지 않습니다. 제작하시겠습니까?`;
     if (!confirm(prompt)) return;
+    if (info.evolution && !recovering) {
+      const warning = `최종 확인 · ${outputName} 제작\n\n흑무, 헬리오스 킹, 진 족로는 제작 대기시간을 공유합니다. 이번 제작이 성공하든 실패하든 4주 동안 세 용병 모두 제작할 수 없습니다.\n\n지금 제작하시겠습니까?`;
+      if (!confirm(warning)) return;
+    }
     const ticket = prepareMutationRequest('material', recovering ? pending.target : `${recipe.id}:${paymentType}:${attempts}${info.equipment ? ':' + info.instanceId : ''}`, 'WORKSHOP-MATERIAL');
     if (ticket.blocked) return alert('이전 재료 제작 결과를 먼저 확인해야 합니다. 이전에 선택한 재료 제작으로 다시 시도해 주세요.');
     const actionVersion = ++workshopActionVersion;
