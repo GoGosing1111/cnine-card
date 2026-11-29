@@ -74,9 +74,9 @@ test('deduplicates SOOP accounts, excludes unlinked/disabled accounts, and repor
   let captured;const client={getWatchRanking:async input=>{captured=input;return {...validResponse,dateLt:input.dateLt,ranking:{data:[validResponse.ranking.data[0]],total:1,page:1,size:100,more:false}};}};
   const report=await collectSoopWatchRanking(f.env,{month:'2026-10',now:Date.parse(at),client});
   assert.deepEqual(captured.userSoopIds,['viewer_a']);
-  assert.equal(captured.streamerIds.length,22);
-  assert.equal(new Set(captured.streamerIds).size,22);
-  for(const id of ['y1026','rlaxordyd','hhy789','myby1221','nerve89','0929kelly','ouo20411','surin1014']) assert(captured.streamerIds.includes(id));
+  assert.equal(captured.streamerIds.length,23);
+  assert.equal(new Set(captured.streamerIds).size,23);
+  for(const id of ['y1026','rlaxordyd','hhy789','myby1221','nerve89','0929kelly','ouo20411','surin1014','lightree']) assert(captured.streamerIds.includes(id));
   assert(!captured.streamerIds.includes('dbstmf3497'));
   assert(!captured.streamerIds.includes('wooooo123'));
   assert(!captured.streamerIds.includes('wkao85guo'));

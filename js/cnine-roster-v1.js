@@ -12,7 +12,8 @@ export const CNINE_GROUPS = Object.freeze([
     Object.freeze({ id: 'hhy789', name: '♡김베리♡' }),
     Object.freeze({ id: 'myby1221', name: 'ε연두з' }),
     Object.freeze({ id: '0929kelly', name: '이다니' }),
-    Object.freeze({ id: 'surin1014', name: '수담' })
+    Object.freeze({ id: 'surin1014', name: '수담' }),
+    Object.freeze({ id: 'lightree', name: '천사랑♥' })
   ]) }),
   Object.freeze({ id: 'star', name: '스타부', label: 'STARCRAFT', members: Object.freeze([
     Object.freeze({ id: 'mew030709', name: '남수댕' }),
