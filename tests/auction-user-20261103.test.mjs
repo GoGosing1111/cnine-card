@@ -1,8 +1,40 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {userAuctionFixture} from './helpers/auction-user-fixture-20261103.mjs';
+import {createUserAuctionService} from '../functions/_auction_user_service.js';
 import {AUCTION_DURATION_MS,AUCTION_MAX_BID,AUCTION_QUICK_BIDS,auctionProceeds,prepareAuctionTicketShop} from '../shared/auction-user-policy-v1.mjs';
 const coin=(f,id)=>f.row(`SELECT coin FROM users WHERE id=${id}`).coin;
 const tickets=(f,id)=>f.row(`SELECT quantity FROM cnine_user_inventory WHERE user_id=${id} AND item_code='AUCTION_HOST_TICKET'`).quantity;
+test('overlapping lobby reads and cron reconcile one expired lot once',async t=>{
+ const f=await userAuctionFixture(t),first=await f.host(1),next=await f.host(2);
+ await f.service.bid(f.user(3),{lotId:first.lot.id,amount:100,requestId:f.requestId()});
+ f.advance(AUCTION_DURATION_MS+1);
+ const entered=Promise.withResolvers(),resume=Promise.withResolvers();
+ let replays=0;
+ const service=()=>createUserAuctionService(f.env,{now:f.now,settlementAccounting:async()=>{
+  if(++replays===1){entered.resolve();await resume.promise;}
+  return {statements:[],reason:''};
+ }});
+ const leader=service().tick();
+ await entered.promise;
+ try{
+  const views=await Promise.all(Array.from({length:12},()=>service().activeLot()));
+  assert.deepEqual(views,Array(12).fill(null));
+ }finally{resume.resolve();await leader;}
+ assert.equal(replays,1);
+ assert.equal((await service().activeLot()).id,next.lot.id);
+ assert.equal(f.row('SELECT COUNT(*) AS n FROM auction_user_settlements_v1').n,1);
+});
+test('an abandoned settlement lease expires and the original lot settles once',async t=>{
+ const f=await userAuctionFixture(t),first=await f.host(1),next=await f.host(2);
+ f.advance(AUCTION_DURATION_MS+1);
+ const key='auction_settlement_lease_v1:'+first.lot.id;
+ f.sql.prepare('INSERT INTO app_meta(key,value) VALUES(?,?)').run(key,String(f.now()+1000).padStart(16,'0')+'|abandoned');
+ assert.equal(await f.service.activeLot(),null);
+ f.advance(1001);
+ assert.equal((await f.service.activeLot()).id,next.lot.id);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM app_meta WHERE key=?').get(key).n,0);
+ assert.equal(f.row('SELECT COUNT(*) AS n FROM auction_user_settlements_v1').n,1);
+});
 test('confirmed prices, 5 exact quick bids, 20% fee and pure shop preparation preserve existing sales',()=>{
  assert.deepEqual(AUCTION_QUICK_BIDS.map(x=>x.amount),[1e7,1e11,1e12,1e13,1e14]);assert.equal(AUCTION_DURATION_MS,7200000);
  assert.deepEqual(auctionProceeds(100_000_000_000_003),{gross:100_000_000_000_003,fee:20_000_000_000_000,net:80_000_000_000_003});

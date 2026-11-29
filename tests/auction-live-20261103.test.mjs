@@ -7,6 +7,28 @@ import {auctionMercenarySelected} from '../functions/_auction_user_assets.js';
 import {createLiveAuctionService} from '../functions/_auction_user_routes.js';
 const body=f=>({kind:'ITEM',ref:'POTION',quantity:3,startPrice:1,requestId:f.requestId()});
 const seedRestricted=(f,id,amount)=>f.sql.prepare('INSERT INTO app_meta(key,value) VALUES(?,?)').run('support_package_coin_v1:'+id,JSON.stringify({version:1,revision:0,cursor:0,restricted:amount,auctionReserved:{},precredited:null}));
+test('package accounting skips ordinary credits and preserves full ledger replay and its final cursor',async t=>{
+ const f=await auctionLiveFixture(t);
+ seedRestricted(f,2,100);
+ const before=JSON.parse(f.row("SELECT value FROM app_meta WHERE key='support_package_coin_v1:2'").value);
+ const add=f.sql.prepare('INSERT INTO coin_logs(user_id,change_amount,balance_after,reason) VALUES(2,?,0,?)');
+ for(let i=0;i<2100;i++)add.run(100,'군단 일반 보상');
+ for(const [delta,reason] of [[30,'시즌패스 패키지 구매 order-1'],[-20,'경매 #37 누적 입찰'],[20,'경매 #37 유찰·차순위 환급'],[15,'유저 경매 U12345678-1234-1234-1234-123456789abc 판매 정산 (수수료 20%; 패키지 코인 10)'],[-7,'일반 지출'],[1,'일반 보상']])add.run(delta,reason);
+ const full=f.sql.prepare('SELECT id,CAST(change_amount AS TEXT) AS change_amount,reason FROM coin_logs WHERE user_id=2 ORDER BY id').all();
+ const fetched=[];
+ const DB={...f.env.DB,prepare(sql){
+  const statement=f.env.DB.prepare(sql);
+  if(!sql.includes('AS change_amount,reason'))return statement;
+  return {bind(...values){
+   const bound=statement.bind(...values);
+   return {async all(){const page=await bound.all();fetched.push(page.results.length);return page;}};
+  }};
+ }};
+ const result=await readPackageCoinAccounting({...f.env,DB},2);
+ assert.equal(result.restricted,133);
+ assert.deepEqual(result.state,reconcilePackageCoinLogs(before,full));
+ assert.deepEqual(fetched,[6]);
+});
 test('10경 HTTP bids retain a one-coin lead, reject excess, and settle wallets and package proceeds exactly once',async t=>{
  const f=await auctionLiveFixture(t);
  const cap='100000000000000000',below='99999999999999999',above='100000000000000001';

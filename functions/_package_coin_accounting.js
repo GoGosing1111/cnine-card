@@ -67,7 +67,12 @@ export async function readPackageCoinAccounting(env,userId){
   // Bounded pages avoid retaining a player's entire spending history in memory.
   let after=state.cursor;
   while(after<lastLog){
-   const rows=await env.DB.prepare('SELECT id,CAST(change_amount AS TEXT) AS change_amount,reason FROM coin_logs WHERE user_id=? AND id>? AND id<=? ORDER BY id LIMIT 2000').bind(userId,after,lastLog).all();
+   // Ordinary credits do not change package restrictions. Always include the
+   // snapshot's last row so a missing ledger endpoint still fails closed.
+   const rows=await env.DB.prepare(`SELECT id,CAST(change_amount AS TEXT) AS change_amount,reason
+    FROM coin_logs WHERE user_id=? AND id>? AND id<=?
+    AND (id=? OR change_amount<=0 OR reason LIKE ? OR reason LIKE '경매 %' OR reason LIKE '유저 경매 %')
+    ORDER BY id LIMIT 2000`).bind(userId,after,lastLog,lastLog,GRANT+'%').all();
    if(!rows.results.length)throw Error('Coin ledger checkpoint is unavailable');
    state=reconcilePackageCoinLogs(state,rows.results);after=state.cursor;
   }

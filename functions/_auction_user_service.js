@@ -81,6 +81,28 @@ export function createUserAuctionService(env,{catalog,operatorCatalog=async()=>[
   const snapshot=await p(`SELECT c.version AS clock_version,${lotColumns} FROM auction_user_clock_v1 c LEFT JOIN auction_user_lots_v1 a ON a.status='ACTIVE' WHERE c.id=1`).first();
   const expected=Number(snapshot.clock_version),active=snapshot.id?snapshot:null,at=now();
   if(active&&Number(active.ends_ms)>at)return active;
+  if(!active)return advanceAuction(expected,null,at);
+
+  // Lobby polling and the minute cron can see the same expired lot. Elect one
+  // reader before replaying the winner's coin history. The clock and wallet
+  // guards in commit still validate the actual transfer.
+  const key='auction_settlement_lease_v1:'+active.id;
+  const lease=String(at+120_000).padStart(16,'0')+'|'+crypto.randomUUID();
+  const acquired=await p(`INSERT INTO app_meta(key,value,updated_at)
+   SELECT ?,?,CURRENT_TIMESTAMP WHERE EXISTS(SELECT 1 FROM auction_user_lots_v1 WHERE id=? AND status='ACTIVE')
+    AND NOT EXISTS(SELECT 1 FROM app_meta WHERE key=? AND CAST(substr(value,1,16) AS BIGINT)>?)
+   ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at
+   WHERE CAST(substr(app_meta.value,1,16) AS BIGINT)<=?`,key,lease,active.id,key,at,at).run();
+  if(!Number(acquired.meta?.changes)){
+   return p(`SELECT ${lotColumns} FROM auction_user_lots_v1 a WHERE a.status='ACTIVE' AND a.ends_ms>?`,now()).first();
+  }
+  try{return await advanceAuction(expected,active,at);}
+  finally{
+   try{await p('DELETE FROM app_meta WHERE key=? AND value=?',key,lease).run();}
+   catch(error){console.warn('AUCTION_LEASE_RELEASE_FAILED',{code:error?.code});}
+  }
+ }
+ async function advanceAuction(expected,active,at){
   const next=await p(`SELECT ${lotColumns} FROM auction_user_lots_v1 a WHERE status='QUEUED' ORDER BY queue_order LIMIT 1`).first();
   const statements=[],changed=[];
   if(active){
