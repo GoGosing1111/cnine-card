@@ -44,8 +44,9 @@ test('all three share the neutral tier and stats, with comparable real PvE damag
  }
 });
 
-test('Heukmu deals bonus damage only to the Apocalypse leader and guards its basic and piercing ultimate',()=>{
+test('Heukmu deals 25% more damage to the Apocalypse leader and takes 40% less from its basic and piercing ultimate',()=>{
  const self='A:MERCENARY:'+HEUKMU_CODE;
+ const bossDamageMultiplier=0.60;
  for(const id of [84,85,98765])for(const season2 of [false,true]){
   const monster=pveDifficultyRuntime({},{id,battle_power:8e9,is_boss:1,pve_tab:'APOCALYPSE'}).engineMonster;
   const simulate=m=>createPveBattleV2({cards:cards(),mercenary:snapshot(HEUKMU_CODE),monster:m,seed:23,
@@ -61,9 +62,9 @@ test('Heukmu deals bonus damage only to the Apocalypse leader and guards its bas
   near(impact(basic(bonus,self,leader.targetId)),impact(basic(plain,self,leader.targetId))*1.25);
   const ultimate=events=>events.find(e=>e.type==='BOSS_ULTIMATE'||(e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate')).hits;
   const baseUlt=ultimate(plain),guarded=ultimate(bonus);
-  near(impact(guarded.find(h=>h.targetId===self)),impact(baseUlt.find(h=>h.targetId===self))*.75,2);
+  near(impact(guarded.find(h=>h.targetId===self)),impact(baseUlt.find(h=>h.targetId===self))*bossDamageMultiplier,2);
   if(adds.length){
-   near(impact(basic(bonus,leader.targetId,self)),impact(basic(plain,leader.targetId,self))*.75,2);
+   near(impact(basic(bonus,leader.targetId,self)),impact(basic(plain,leader.targetId,self))*bossDamageMultiplier,2);
   }
  }
  const classified=m=>buildMonsterFighter(m).isApocalypseHuntBoss===true;

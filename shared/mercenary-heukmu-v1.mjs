@@ -8,7 +8,7 @@ export const HEUKMU_COMBAT=Object.freeze({
  ...HELIOS_KING_BASE_COMBAT,version:3,speedScale:4.5,actionCredit:4.5,areaDamageCapScale:2.75
 });
 export const HEUKMU_PVE_BALANCE=Object.freeze({version:3,damageRatio:41.58,cooldownTurns:2,cost:10});
-export const HEUKMU_APOCALYPSE=Object.freeze({damageBonusPercent:25,damageReductionPercent:25});
+export const HEUKMU_APOCALYPSE=Object.freeze({damageBonusPercent:25,damageReductionPercent:40});
 const apocalypseDescription=`아포칼립스 보스에게 주는 피해가 ${HEUKMU_APOCALYPSE.damageBonusPercent}% 증가하고, 그 보스에게 흑무가 받는 피해가 추가로 ${HEUKMU_APOCALYPSE.damageReductionPercent}% 감소합니다.`;
 export const HEUKMU_BASIC_FORMS=Object.freeze([
  {id:'MS-913',name:'흑룡일섬',visualMode:'attack'},
