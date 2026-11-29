@@ -6,6 +6,8 @@ import {ownedMercenaryLevelCatalog} from './_mercenary_level.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {readJointOperation,runJointOperation,jointInventoryChange} from './_joint_transactions.js';
 import {jointError,jointResponseError,readJointBody} from './_joint_request.js';
+import {AWAKENING_MATERIAL_PACK,AWAKENING_MATERIAL_CHOICES} from '../shared/awakening-material-pack-v1.mjs';
+import {awakeningRewardStatements,ensureAwakeningMaterialPackCatalog} from './_awakening_material_pack.js';
 
 export const EMPEROR_BOX={
   code:'EMPEROR_EQUIPMENT_CHOICE_15',name:'엠퍼러 +15 장비 선택상자',category:'SUPPLY_BOX',rarity:'EMPEROR',
@@ -17,7 +19,7 @@ export const LEVEL_TICKET={
   subtitle:'MERCENARY ASCENSION',image:'assets/items/mercenary-breakthrough-21-v1.webp',
   description:'영구 보유한 용병 1명을 현재 레벨과 경험치에 관계없이 21레벨까지 즉시 성장시킵니다. 5·10·15·20레벨 돌파가 모두 적용됩니다.'
 };
-const items=new Map([EMPEROR_BOX,LEVEL_TICKET].map(item=>[item.code,item]));
+const items=new Map([EMPEROR_BOX,LEVEL_TICKET,AWAKENING_MATERIAL_PACK].map(item=>[item.code,item]));
 const parts=Object.values(EQUIPMENT_SET_PARTS.EMPEROR);
 const fail=(message,status=409)=>Object.assign(jointError('JOINT_CHOICE_UNAVAILABLE',message,status),{terminal:true});
 
@@ -55,8 +57,18 @@ async function mercenaryTargets(env,userId,code){
 }
 
 function selectedReward(target,item){
+  if(item===AWAKENING_MATERIAL_PACK)return {...target,quantity:1};
   return item===EMPEROR_BOX?{code:target.code,name:target.name,level:15,slot:target.slot,artIndex:target.artIndex}:
     {code:target.code,name:target.name,rank:target.rank,identityLabel:target.identityLabel,beforeLevel:target.level,level:21,breakthroughMask:15};
+}
+
+function currentTarget(db,userId,item,target){
+  if(item===AWAKENING_MATERIAL_PACK)return null; // Fixed choices do not depend on the player's roster.
+  if(item===EMPEROR_BOX)return db.prepare('SELECT id FROM character_equipment_items WHERE id=? AND code=? AND slot=? AND is_active=1 AND is_public=1')
+    .bind(target.equipmentId,target.code,target.slot).first();
+  return db.prepare(`SELECT c.total_copies,COALESCE(l.revision,0) AS revision,COALESCE(l.breakthrough_mask,0) AS mask
+    FROM user_mercenary_cards_v1 c LEFT JOIN user_mercenary_levels_v1 l ON l.user_id=c.user_id AND l.mercenary_code=c.mercenary_code
+    WHERE c.user_id=? AND c.mercenary_code=?`).bind(userId,target.code).first();
 }
 
 function equipmentGrant(db,userId,requestId,target){
@@ -105,7 +117,12 @@ export async function handleInventoryChoice({path,request,env,deps}){
     const user=await deps.authenticate(request,env);
     if(!user)throw jointError('JOINT_AUTH','로그인이 필요합니다.',401);
     const db=env.DB;
-    const targets=targetCode=>item===EMPEROR_BOX?equipmentTargets(db):mercenaryTargets(env,user.id,targetCode);
+    if(item===AWAKENING_MATERIAL_PACK)await ensureAwakeningMaterialPackCatalog(env);
+    const targets=targetCode=>{
+      if(item===AWAKENING_MATERIAL_PACK)return AWAKENING_MATERIAL_CHOICES;
+      if(item===EMPEROR_BOX)return equipmentTargets(db);
+      return mercenaryTargets(env,user.id,targetCode);
+    };
     if(action==='options'){
       const [state,choices]=await Promise.all([ticketState(db,user.id,code),targets()]);
       return reply({userId:Number(user.id),item,...state,choices:choices.map(({equipmentId,...choice})=>choice)});
@@ -114,9 +131,11 @@ export async function handleInventoryChoice({path,request,env,deps}){
       const op=await readJointOperation(env,user.id,new URL(request.url).searchParams.get('requestId'),code);
       return reply(receipt({...op,replayed:true}));
     }
-    const body=await readJointBody(request,{fields:item===EMPEROR_BOX?['requestId','targetCode']:['requestId','targetCode','revision']});
-    const validTarget=item===EMPEROR_BOX?parts.includes(body.targetCode):
-      typeof body.targetCode==='string'&&/^V-\d{3}$/.test(body.targetCode)&&Number.isSafeInteger(body.revision)&&body.revision>=0;
+    const promoting=item===LEVEL_TICKET;
+    const body=await readJointBody(request,{fields:promoting?['requestId','targetCode','revision']:['requestId','targetCode']});
+    const validTarget=promoting
+      ? typeof body.targetCode==='string'&&/^V-\d{3}$/.test(body.targetCode)&&Number.isSafeInteger(body.revision)&&body.revision>=0
+      : item===EMPEROR_BOX?parts.includes(body.targetCode):AWAKENING_MATERIAL_CHOICES.some(card=>card.code===body.targetCode);
     if(!validTarget)
       throw fail('사용할 대상을 다시 선택하세요.',400);
     const input={itemCode:code,targetCode:body.targetCode,...(item===LEVEL_TICKET?{revision:body.revision}:{})};
@@ -138,24 +157,24 @@ export async function handleInventoryChoice({path,request,env,deps}){
         const {target,reward}=plan;
         const p=(sql,...values)=>db.prepare(sql).bind(...values);
         // A prepared use can be resumed after an outage. Cancel stale plans before charging.
-        const locks=[],promoting=item===LEVEL_TICKET;
-        const targetQuery=promoting?p(`SELECT c.total_copies,COALESCE(l.revision,0) AS revision,COALESCE(l.breakthrough_mask,0) AS mask
-          FROM user_mercenary_cards_v1 c LEFT JOIN user_mercenary_levels_v1 l ON l.user_id=c.user_id AND l.mercenary_code=c.mercenary_code
-          WHERE c.user_id=? AND c.mercenary_code=?`,user.id,target.code):
-          p('SELECT id FROM character_equipment_items WHERE id=? AND code=? AND slot=? AND is_active=1 AND is_public=1',target.equipmentId,target.code,target.slot);
-        const [stock,current]=await Promise.all([ticketState(db,user.id,code),targetQuery.first()]);
+        const locks=[];
+        const [stock,current]=await Promise.all([ticketState(db,user.id,code),currentTarget(db,user.id,item,target)]);
         if(!stock.enabled||stock.quantity<1)throw fail('보유 수량이 변경됐습니다. 아이템을 다시 확인하세요.');
+        let grant;
         if(promoting){
           if(!preparedHere&&!(await targets(target.code)).some(c=>c.code===target.code))throw fail('현재 성장시킬 수 있는 용병을 다시 선택하세요.');
           if(!current||Number(current.total_copies)<1||Number(current.mask)===15||Number(current.revision)!==target.revision)throw fail('용병의 보유 또는 성장 상태가 바뀌었습니다. 다시 선택하세요.');
           if(db.dialect==='postgres')locks.push(p('SELECT mercenary_code FROM user_mercenary_cards_v1 WHERE user_id=? AND mercenary_code=? FOR UPDATE',user.id,target.code));
-        }else{
+          grant=mercenaryPromotion(db,user.id,target,reward);
+        }else if(item===EMPEROR_BOX){
           if(!current)throw fail('선택한 장비의 등록 상태가 바뀌었습니다. 다시 선택하세요.');
           if(db.dialect==='postgres')locks.push(p('SELECT id FROM character_equipment_items WHERE id=? FOR SHARE',target.equipmentId));
+          grant=equipmentGrant(db,user.id,body.requestId,target);
+        }else{
+          grant=awakeningRewardStatements(db,user.id,body.requestId,target.code);
         }
         if(db.dialect==='postgres')locks.push(p('SELECT item_code FROM cnine_user_inventory WHERE user_id=? AND item_code=? FOR UPDATE',user.id,code));
-        return [...locks,...jointInventoryChange(db,user.id,code,-1,item.name+' 사용',body.requestId),
-          ...(item===EMPEROR_BOX?equipmentGrant(db,user.id,body.requestId,target):mercenaryPromotion(db,user.id,target,reward))];
+        return [...locks,...jointInventoryChange(db,user.id,code,-1,item.name+' 사용',body.requestId),...grant];
       }
     }));
     return reply(receipt(result));

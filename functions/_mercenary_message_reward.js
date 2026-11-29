@@ -1,4 +1,4 @@
-import {mercenaryCardAcquisitionStatements} from './_mercenary_draw_accounting.js';
+import {mercenaryCardAcquisitionStatements,fixedMercenaryAcquisitionStatements} from './_mercenary_draw_accounting.js';
 import {SHIRANUI_RANK_CAMPAIGN,SHIRANUI_MESSAGE_REWARD,shiranuiRankRewardKey} from './_account_rank_shiranui.js';
 
 // A fixed, administrator-delivered card attachment. No draw, coupon or equip side effects.
@@ -7,17 +7,6 @@ export const claimShiranuiMercenaryMessageReward=(env,user,reward,messageId)=>cl
 const DAEJI_JOKRO_CAMPAIGN='ops:daeji-jokro-message:20261107:v1';
 export const claimJokroMercenaryMessageReward=(env,user,reward,messageId)=>claimFixedMercenaryMessageReward(env,user,reward,messageId,{type:'MERCENARY_JOKRO',code:'V-979',label:'족로 SSS 리미티드',campaign:DAEJI_JOKRO_CAMPAIGN});
 // A campaign grants its fixed card from the reserved receipt, independently of pack stock.
-function limitedMessageAcquisitionStatements(DB,{userId,mercenaryCode,acquisitionId,createdAt}){
- const p=(s,...v)=>DB.prepare(s).bind(...v);
- return [
-  p(`INSERT INTO user_mercenary_cards_v1(user_id,mercenary_code,total_copies,duplicate_count,first_obtained_at,last_obtained_at)
-    SELECT ?,?,1,0,?,? WHERE NOT EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=?)
-    ON CONFLICT(user_id,mercenary_code) DO UPDATE SET total_copies=user_mercenary_cards_v1.total_copies+1,duplicate_count=user_mercenary_cards_v1.total_copies,last_obtained_at=excluded.last_obtained_at`,userId,mercenaryCode,createdAt,createdAt,acquisitionId),
-  p(`INSERT INTO mercenary_card_acquisitions_v1(acquisition_id,user_id,mercenary_code,is_duplicate,total_copies_after,duplicate_count_after,created_at)
-    SELECT ?,user_id,mercenary_code,CASE WHEN total_copies>1 THEN 1 ELSE 0 END,total_copies,duplicate_count,?
-    FROM user_mercenary_cards_v1 WHERE user_id=? AND mercenary_code=? AND NOT EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=?) ON CONFLICT(acquisition_id) DO NOTHING`,acquisitionId,createdAt,userId,mercenaryCode,acquisitionId)
- ];
-}
 async function claimFixedMercenaryMessageReward(env,user,reward,messageId,{type,code,label,campaign}){
   const DB=env.DB,p=(sql,...v)=>DB.prepare(sql).bind(...v),userId=Number(user.id),rewardId=Number(reward.id);
   messageId=Number(messageId);
@@ -73,7 +62,7 @@ async function claimFixedMercenaryMessageReward(env,user,reward,messageId,{type,
       SELECT 1 FROM user_message_reward_claim_receipts_v1222 r WHERE ${receiptMatch} AND (claim_token=? OR EXISTS(
         SELECT 1 FROM mercenary_card_acquisitions_v1 a WHERE a.acquisition_id=? AND a.user_id=r.user_id AND a.mercenary_code=?
         AND a.total_copies_after=r.balance_after AND r.balance_after=r.balance_before+1))) THEN 1 ELSE 0 END`,guardId,...match,token,acquisitionId,code),
-    ...(campaign?limitedMessageAcquisitionStatements:mercenaryCardAcquisitionStatements)(DB,{userId,mercenaryCode:code,acquisitionId,createdAt:now}),
+    ...(campaign?fixedMercenaryAcquisitionStatements:mercenaryCardAcquisitionStatements)(DB,{userId,mercenaryCode:code,acquisitionId,createdAt:now}),
     p(`UPDATE user_message_reward_claim_receipts_v1222 SET balance_after=(SELECT total_copies_after FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=?),credited_at=CURRENT_TIMESTAMP WHERE ${receiptMatch} AND claim_token=?`,acquisitionId,...match,token),
     p(`UPDATE user_message_rewards SET claimed_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=? AND ${tokenExists}`,rewardId,userId,...match,token),
     p(`UPDATE user_messages SET is_read=1,read_at=COALESCE(read_at,CURRENT_TIMESTAMP),hidden_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=? AND ${tokenExists}`,messageId,userId,...match,token),

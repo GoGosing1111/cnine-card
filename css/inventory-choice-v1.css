@@ -35,3 +35,11 @@
 .choice-surface output { display: block; color: #f5d494; margin-top: 5px; }
 .choice-result { display: grid; justify-items: center; text-align: center; gap: 8px; padding-top: 18px; }
 .choice-result img, .choice-result .choice-part { width: 98px; height: 98px; object-fit: contain; }
+
+.awakening-choice { border: 0; border-radius: 0; }
+.awakening-choice .choice-parts { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.awakening-choice .choice-parts button { grid-template-rows: auto 1fr; align-items: center; padding: 3px 3px 8px; min-width: 0; }
+.awakening-choice .choice-portrait { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; }
+.awakening-choice .choice-parts b { padding-inline: 2px; line-height: 1.4; word-break: keep-all; }
+.awakening-choice .choice-parts button[aria-pressed=true] { outline: 2px solid #efc46d; outline-offset: -1px; }
+.awakening-choice .choice-result .choice-portrait { width: min(160px, 48vw); height: auto; }

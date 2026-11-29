@@ -51,14 +51,22 @@ export function mercenaryCardAcquisitionStatements(DB,{userId,mercenaryCode,acqu
   const weightKey=DB.dialect==='postgres'?mercenaryCode:`$.cardRules.cardWeights."${mercenaryCode}"`;
   list.push(
     stmt(`${prefix}INSERT INTO mercenary_card_atomic_guard_v1(id,verified) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM users WHERE id=?) AND NOT EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=? AND (user_id<>? OR mercenary_code<>?)) AND (EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE ${matches}) OR NOT EXISTS(SELECT 1 FROM ${policyTable} WHERE ${DB.dialect==='postgres'?'':'id=1 AND '}COALESCE(${weight},1)=0)) THEN 1 ELSE 0 END`,guardId,userId,acquisitionId,userId,mercenaryCode,acquisitionId,userId,mercenaryCode,weightKey),
+    ...fixedMercenaryAcquisitionStatements(DB,{userId,mercenaryCode,acquisitionId,createdAt}),
+    stmt(`UPDATE mercenary_card_atomic_guard_v1 SET verified=CASE WHEN EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE ${matches}) THEN 1 ELSE 0 END WHERE id=?`,acquisitionId,userId,mercenaryCode,guardId),
+    stmt('DELETE FROM mercenary_card_atomic_guard_v1 WHERE id=?',guardId)
+  );
+  return list;
+}
+
+// The caller authorizes the card and includes the debit or claim in the same transaction.
+export function fixedMercenaryAcquisitionStatements(DB,{userId,mercenaryCode,acquisitionId,createdAt=new Date().toISOString()}){
+  const stmt=(sql,...args)=>DB.prepare(sql).bind(...args);
+  return [
     stmt(`INSERT INTO user_mercenary_cards_v1(user_id,mercenary_code,total_copies,duplicate_count,first_obtained_at,last_obtained_at)
       SELECT ?,?,1,0,?,? WHERE NOT EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=?)
       ON CONFLICT(user_id,mercenary_code) DO UPDATE SET total_copies=user_mercenary_cards_v1.total_copies+1,duplicate_count=user_mercenary_cards_v1.duplicate_count+1,last_obtained_at=excluded.last_obtained_at`,userId,mercenaryCode,createdAt,createdAt,acquisitionId),
     stmt(`INSERT INTO mercenary_card_acquisitions_v1(acquisition_id,user_id,mercenary_code,is_duplicate,total_copies_after,duplicate_count_after,created_at)
       SELECT ?,user_id,mercenary_code,CASE WHEN total_copies>1 THEN 1 ELSE 0 END,total_copies,duplicate_count,?
-      FROM user_mercenary_cards_v1 WHERE user_id=? AND mercenary_code=? AND NOT EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=?) ON CONFLICT(acquisition_id) DO NOTHING`,acquisitionId,createdAt,userId,mercenaryCode,acquisitionId),
-    stmt(`UPDATE mercenary_card_atomic_guard_v1 SET verified=CASE WHEN EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE ${matches}) THEN 1 ELSE 0 END WHERE id=?`,acquisitionId,userId,mercenaryCode,guardId),
-    stmt('DELETE FROM mercenary_card_atomic_guard_v1 WHERE id=?',guardId)
-  );
-  return list;
+      FROM user_mercenary_cards_v1 WHERE user_id=? AND mercenary_code=? AND NOT EXISTS(SELECT 1 FROM mercenary_card_acquisitions_v1 WHERE acquisition_id=?) ON CONFLICT(acquisition_id) DO NOTHING`,acquisitionId,createdAt,userId,mercenaryCode,acquisitionId)
+  ];
 }

@@ -1,0 +1,44 @@
+{
+  "generator": "ImageGen",
+  "reference": "assets/ui/brand/reverse-call-20261016/icon-512.png",
+  "referenceSha256": "7d18d7ccd347a2cfb46deac38b49ceb540d69c910a4bc1837eeb70abaf1197c9",
+  "prompt": "Use case: compositing. Create a square transparent game inventory item illustration for Reverse Call. The supplied image is the official violet crystal R crest: place that same crest on the front, faithfully preserving its distinctive four-point star, crystalline R and orbital ring. Build a single premium sealed mercenary card booster around it, not a chest: compact, broad, upright midnight-indigo metallic foil envelope with visibly folded corners, ribbed silver crimped ends and a slight three-quarter turn. Below the prominent crest, three distinct, simple enamel seals suggest the three possible cards: a cyan blade stroke, a jade dragon curl and an amber sun disc. Use restrained champagne-gold edging, violet reflections against deep blue foil, a bright silhouette and bold shapes that remain legible at inventory thumbnail size. Korean fantasy RPG item art, polished illustrated metal with accurate specular highlights. One centered complete pack fills roughly 85 percent of a square, zero cropped corners. Genuine transparent alpha outside the pack. No text, lettering beyond the supplied R crest, numerals, loose cards, characters, scenery, watermarks, frame or background glow.",
+  "files": [
+    {
+      "file": "assets/items/awakening-material-pack-v1/pack.webp",
+      "width": 384,
+      "height": 384,
+      "bytes": 40668,
+      "sha256": "80ba820ee3807bdeadf0454eb05aa1ef13b37e852581e983c27e117365a8b1d3",
+      "source": "docs/qa/awakening-material-pack-v1/pack-source.png",
+      "sourceSha256": "da44dd5fc545970c139a4007fdbd5d65ba829eb38cb89210119fb6e12f1258de"
+    },
+    {
+      "file": "assets/items/awakening-material-pack-v1/jokro.webp",
+      "width": 240,
+      "height": 360,
+      "bytes": 45778,
+      "sha256": "9ff35087ea254dc16e48666e8a5073278b70f582d290acac855d8154da4f7e2a",
+      "source": "assets/ui/project-v/mercenaries/jokro-20261018/source-art.png",
+      "sourceSha256": "82297d41e879dab7df179345875ebf329a3e825bb20bd76c68bfbe91667dfbdb"
+    },
+    {
+      "file": "assets/items/awakening-material-pack-v1/jinmu.webp",
+      "width": 240,
+      "height": 360,
+      "bytes": 31564,
+      "sha256": "abdef5666a562cdbd5fe0b377488f21ab4fb5c580470c28f9000e3e56ae868de",
+      "source": "assets/ui/project-v/mercenaries/jinmu-20261012/source-art.png",
+      "sourceSha256": "263725dd2b2b568cf5091b864bea537161f6d7a4d3123db0e9a2a0d040cff21b"
+    },
+    {
+      "file": "assets/items/awakening-material-pack-v1/helios.webp",
+      "width": 240,
+      "height": 360,
+      "bytes": 39046,
+      "sha256": "6abfb5f4054945bd1139af934e1cd33ac0f618638355be9c81f90c8634d383e4",
+      "source": "assets/ui/project-v/mercenaries/approved-20261009/solar-sword-sss-limited-source-art.png",
+      "sourceSha256": "be6bf7819c24c53a7cdb0c2c86d85802afa1e39fdf62d8f4306b8013cce62492"
+    }
+  ]
+}

@@ -111,6 +111,7 @@ import {handleIconFusion} from '../_icon_fusion.js';
 import {handleIconEnhancement} from '../_icon_enhancement.js';
 import {iconEnhancementPower} from '../../shared/icon-enhancement-v1.mjs';
 import {handleIconCardChoice} from '../_icon_card_choice.js';
+import {ensureAwakeningMaterialPackCatalog,grantAwakeningMaterialPack} from '../_awakening_material_pack.js';
 import {handleInventoryChoice,EMPEROR_BOX,LEVEL_TICKET} from '../_inventory_choice.js';
 import {handlePetPumpkinChoice} from '../_pet_pumpkin_choice.js';
 import {handleRankExpPotion} from '../_rank_exp_potion.js';
@@ -5484,6 +5485,7 @@ async function handleRequest(context){
       await ensureReversecallStreamerGiftCatalog(env);
       await ensureCnineStreamerBoxCatalog(env);
       await ensureCnineWinterBoxCatalog(env);
+      await ensureAwakeningMaterialPackCatalog(env);
       await ensureRecruitmentGiftCatalog(env);
       await ensurePingduThanksGiftCatalog(env);
       await ensureForgeProtectionCatalog(env);
@@ -5520,7 +5522,7 @@ async function handleRequest(context){
       if(itemCode===RETIRED_HYPER_TICKET)return json({code:'HYPER_TICKET_RETIRED',error:HYPER_TICKET_RETIRED_MESSAGE},410);
       if(itemCode==='AUCTION_HOST_TICKET')return json({code:'AUCTION_TICKET_HOST_ONLY',error:'경매장 → 경매 개최에서 판매할 물품을 등록하면 자동 사용됩니다.'},409);
       // inventory/use already holds the request-level user lock. A second lock rejects the same request.
-      if(itemCode===EMPEROR_BOX.code||itemCode===LEVEL_TICKET.code)return json({code:'ITEM_CHOICE_REQUIRED',error:'인벤토리에서 대상을 선택한 뒤 사용하세요.'},400);
+      if(itemCode===EMPEROR_BOX.code||itemCode===LEVEL_TICKET.code||itemCode==='AWAKENING_MATERIAL_PACK')return json({code:'ITEM_CHOICE_REQUIRED',error:'인벤토리에서 대상을 선택한 뒤 사용하세요.'},400);
       if(itemCode==='MERCENARY_XP_TRANSFER_POTION')return json({code:'MERCENARY_TRANSFER_SELECTION_REQUIRED',error:'경험치 이전 화면에서 보낼 용병과 받을 용병을 선택하세요. 별도로 획득한 물약 1개가 필요합니다.',url:'/mercenary-codex/leveling/transfer.html'},400);
       if(itemCode==='PET_SEAL_ORB'){
         try{return json(await openPetSeal(env,user,{requestId:body.requestId,count:body.count,expectedRevision:body.expectedRevision}));}catch(error){return json({code:error.code||'PET_OPEN_RETRYABLE',error:error.status?error.message:'개봉 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인하세요.',retryable:!error.status||error.status>=500},error.status||503);}
@@ -8522,6 +8524,12 @@ async function handleRequest(context){
         if(itemCode==='SIG_HUNTER_BOX'){try{return json(await withJointUserMutationLock(env,userId,'admin/sig-hunter-box/grant',()=>grantSigHunterBox(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));}catch(error){return json({error:error.status?error.message:'지급을 완료하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}}
         if(itemCode==='REVERSECALL_STREAMER_GIFT_BOX'){try{return json(await withJointUserMutationLock(env,userId,'admin/reversecall-streamer-gift/grant',()=>grantReversecallStreamerGift(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));}catch(error){return json({error:error.status?error.message:'지급을 완료하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}}
         if(itemCode==='CNINE_STREAMER_BOX'){try{return json(await withJointUserMutationLock(env,userId,'admin/cnine-streamer-box/grant',()=>grantCnineStreamerBox(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));}catch(error){return json({error:error.status?error.message:'지급을 완료하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}}
+        if(itemCode==='AWAKENING_MATERIAL_PACK'){
+          try{
+            return json(await withJointUserMutationLock(env,userId,'admin/awakening-material-pack/grant',
+              ()=>grantAwakeningMaterialPack(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));
+          }catch(error){return json({error:error.status?error.message:'지급 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}
+        }
         if(itemCode==='CNINE_WINTER_BOX'){try{return json(await withJointUserMutationLock(env,userId,'admin/cnine-winter-box/grant',()=>grantCnineWinterBox(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));}catch(error){return json({error:error.status?error.message:'지급을 완료하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}}
         if(itemCode==='WORM_CONTEST_GIFT_BOX'){try{return json(await withJointUserMutationLock(env,userId,'admin/worm-contest-gift/grant',()=>grantWormContestGift(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));}catch(error){return json({error:error.status?error.message:'지급을 완료하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}}
         if(itemCode==='FUNDING_GIFT_BOX'){try{return json(await withJointUserMutationLock(env,userId,'admin/funding-gift/grant',()=>grantFundingGift(env,admin,{userId,amount,reason:p.reason,requestId:p.requestId})));}catch(error){return json({error:error.status?error.message:'지급을 완료하지 못했습니다. 같은 요청으로 다시 확인하세요.'},error.status||409);}}

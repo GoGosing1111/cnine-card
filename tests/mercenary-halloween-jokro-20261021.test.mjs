@@ -8,7 +8,7 @@ import {readHalloweenPackState} from '../functions/_mercenary_halloween_pack.js'
 import {createHalloweenPackService} from '../functions/_mercenary_halloween_opening.js';
 import {ensureLimitedPackSchema} from '../functions/_mercenary_limited_pack.js';
 import {readJokroPackOwners} from '../functions/_mercenary_jokro_access.js';
-import {mercenaryAccountState,saveMercenaryLoadout,loadMercenaryBattleSnapshot,releasedMercenarySnapshots,rankedOwnedMercenaries} from '../functions/_mercenary_account.js';
+import {mercenaryAccountState,saveMercenaryLoadout,selectedMercenaryBattleSnapshots,releasedMercenaryFormations,rankedOwnedMercenaries} from '../functions/_mercenary_account.js';
 import {handleMercenaryLevel,previewMercenaryTraining} from '../functions/_mercenary_level.js';
 import {ensureMercenaryLevelSchema} from '../functions/_mercenary_level_policy.js';
 import {mercenaryLevelDraft,mercenaryGrowthDraft,MERCENARY_LEVEL_KEY} from '../shared/mercenary-level-v1.mjs';
@@ -96,14 +96,16 @@ test('a completed Jokro pack recipient can view, equip, battle and train; stray/
  assert.equal((await mercenaryAccountState(f.env,{id:4977})).cards.length,0);assert.equal((await mercenaryAccountState(f.env,{id:1})).cards[0].exclusiveGrant,true);
  const card=(await mercenaryAccountState(f.env,f.user)).cards[0];assert.equal(card.code,'V-979');assert.equal(card.canDeploy,true);assert.equal(card.exclusiveGrant,false);assert.equal(card.excludedFromLimitedCount,false);assert.equal((await rankedOwnedMercenaries(f.env,[7])).get(7)[0].code,'V-979');
  for(const mode of ['PVE','PVP']){
-  await saveMercenaryLoadout(f.env,f.user,{requestId:crypto.randomUUID(),mode,mercenaryCode:'V-979',revision:0});assert.equal((await loadMercenaryBattleSnapshot(f.env,f.user,mode)).code,'V-979');assert.equal((await releasedMercenarySnapshots(f.env,[7,4977],mode)).get(7).code,'V-979');
-  await assert.rejects(saveMercenaryLoadout(f.env,{id:4977},{requestId:crypto.randomUUID(),mode,mercenaryCode:'V-979',revision:0}),e=>e.code==='MERCENARY_NOT_OWNED');
+  await saveMercenaryLoadout(f.env,f.user,{requestId:crypto.randomUUID(),mode,mercenaryCodes:['V-979'],revision:0});
+  assert.equal((await selectedMercenaryBattleSnapshots(f.env,f.user,['V-979'],mode))[0].code,'V-979');
+  assert.equal((await releasedMercenaryFormations(f.env,[7,4977],mode)).get(7).mercenaries[0].code,'V-979');
+  await assert.rejects(saveMercenaryLoadout(f.env,{id:4977},{requestId:crypto.randomUUID(),mode,mercenaryCodes:['V-979'],revision:0}),e=>e.code==='MERCENARY_NOT_OWNED');
  }
  const level=mercenaryLevelDraft();level.mode='ON';level.xpPerCard=Object.fromEntries(Object.keys(level.xpPerCard).map(r=>[r,100]));level.levels.forEach(r=>r.requiredXp=300);level.milestones.forEach(r=>r.successChancePpm=100000);level.growth=mercenaryGrowthDraft();for(const k in level.growth.perLevel)level.growth.perLevel[k]=0;for(const m of level.growth.milestones)for(const k in m)if(k!=='level')m[k]=0;await f.setting(MERCENARY_LEVEL_KEY,level);
  const response=await handleMercenaryLevel({path:'mercenaries/v3/leveling/state',request:new Request('https://qa.test/api/mercenaries/v3/leveling/state'),env:f.env,deps:{authenticate:async()=>f.user,json:body=>body}});assert.ok(response.cards.some(c=>c.code==='V-979'));
  // A second copy can be training material without consuming the recipient's final copy.
  await f.p("UPDATE user_mercenary_cards_v1 SET total_copies=2,duplicate_count=1 WHERE user_id=7 AND mercenary_code='V-979'").run();
  const preview=await previewMercenaryTraining(f.env,f.user,{mercenaryCode:'V-979',revision:0,materials:[{code:'V-979',quantity:1}]});assert.ok(preview.after.level>=1);
- await f.p("UPDATE joint_operations_v1 SET status='CANCELLED' WHERE kind='MERCENARY_HALLOWEEN_OPEN'").run();assert.equal((await mercenaryAccountState(f.env,f.user)).cards.length,0);await assert.rejects(loadMercenaryBattleSnapshot(f.env,f.user),e=>e.code==='MERCENARY_NOT_OWNED');
+ await f.p("UPDATE joint_operations_v1 SET status='CANCELLED' WHERE kind='MERCENARY_HALLOWEEN_OPEN'").run();assert.equal((await mercenaryAccountState(f.env,f.user)).cards.length,0);await assert.rejects(selectedMercenaryBattleSnapshots(f.env,f.user,['V-979']),e=>e.code==='MERCENARY_NOT_OWNED');
 });
 
