@@ -615,6 +615,7 @@ const VERIFIED_MESSAGE_REWARD_TYPES={
   SIG_HUNTER_BOX:{label:'시그헌터 박스',icon:'🎁',inventory:true,messageOnly:true,max:9999,messageType:'ITEM_REWARD'},
   REVERSECALL_STREAMER_GIFT_BOX:{label:'리버스콜 스트리머 선물',icon:'🎁',inventory:true,messageOnly:true,max:9999,messageType:'ITEM_REWARD'},
   CNINE_STREAMER_BOX:{label:'씨나인 스트리머 박스',icon:'🎁',inventory:true,messageOnly:true,max:9999,messageType:'ITEM_REWARD'},
+  AWAKENING_MATERIAL_PACK:{label:'각성 재료 팩',icon:'🎁',inventory:true,messageOnly:true,max:9999,messageType:'ITEM_REWARD'},
   MERCENARY_SSS_REROLL_TICKET:{label:'SSS 재뽑기권',icon:'🎟️',inventory:true,messageOnly:true,max:1,messageType:'ITEM_REWARD'},
   WORM_CONTEST_GIFT_BOX:{label:'지렁이대회 사은품',icon:'🎁',inventory:true,messageOnly:true,max:9999,messageType:'ITEM_REWARD'},
   MERCENARY_SSS_CARD_SHARD:{label:'SSS 용병 카드 조각',icon:'🧩',inventory:true,messageOnly:true,max:100000,messageType:'ITEM_REWARD'},
@@ -696,6 +697,7 @@ async function claimMessageRewardDirectV1222(env,user,reward,messageId,{allowCla
   if(rewardType==='SIG_HUNTER_BOX')await ensureSigHunterBoxCatalog(env);
   if(rewardType==='REVERSECALL_STREAMER_GIFT_BOX')await ensureReversecallStreamerGiftCatalog(env);
   if(rewardType==='CNINE_STREAMER_BOX')await ensureCnineStreamerBoxCatalog(env);
+  if(rewardType==='AWAKENING_MATERIAL_PACK')await ensureAwakeningMaterialPackCatalog(env);
   if(rewardType==='WORM_CONTEST_GIFT_BOX')await ensureWormContestGiftCatalog(env);
   if(rewardType==='FUNDING_GIFT_BOX')await ensureFundingGiftCatalog(env);
   if(rewardType==='RECRUITMENT_GIFT_BOX')await ensureRecruitmentGiftCatalog(env);

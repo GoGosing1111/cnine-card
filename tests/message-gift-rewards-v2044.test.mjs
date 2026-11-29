@@ -35,6 +35,7 @@ function fixture(t){
   }
   const DB={prepare,async batch(statements){sqlite.exec('BEGIN');try{const results=statements.map(execute);sqlite.exec('COMMIT');return results}catch(error){sqlite.exec('ROLLBACK');throw error}}};
   const context=vm.createContext({crypto:webcrypto,ensureVerifiedRewardMessageV1276:async()=>{},ensureForgeScrollCatalog:async()=>{},ensureTournamentGiftCatalog:async()=>{},ensureFundingGiftCatalog:async()=>{},ensureRecruitmentGiftCatalog:async()=>{},ensurePingduThanksGiftCatalog:async()=>{},ensureEmperorEnergyCatalog:async()=>{},ensureMercenarySssShardCatalog:async()=>{},ensureWormContestGiftCatalog:async()=>{},messageRewardClaimToken:()=>webcrypto.randomUUID()});
+  context.ensureAwakeningMaterialPackCatalog = async () => {};
   vm.runInContext(`${specs}\n${claim}\nthis.claim=claimMessageRewardDirectV1222;this.spec=verifiedMessageRewardSpec;`,context);
   function reward(code,amount,id=1){
     sqlite.prepare('INSERT INTO user_messages(id,user_id) VALUES(?,1)').run(id);
@@ -92,6 +93,23 @@ test('대회 성황리 기념: two-message bulk claim recovers failed stars with
   assert.equal(f.sqlite.prepare("SELECT quantity FROM cnine_user_inventory WHERE item_code='MASTER_STAR'").get().quantity,1_500_000);
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM coin_logs').get().n,1);
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM inventory_logs').get().n,1);
+});
+
+test('주간 보상 일괄 수령은 코인, 아르덴 에너지와 미개봉 각성 재료 팩을 한 번씩 지급한다',async t=>{
+  const f=fixture(t);
+  f.reward('AWAKENING_MATERIAL_PACK',1,1);
+  f.reward('COIN',1_500_000_000_000_000,2);
+  f.reward('ARDEN_ENERGY',20,3);
+  const claimAll=()=>claimMessageRewardBatch({DB:f.DB},{id:1},[1,2,3],{
+    specFor:f.context.spec, canRecover:async()=>false, claim:f.context.claim
+  });
+  assert.equal(f.context.spec('AWAKENING_MATERIAL_PACK').label,'각성 재료 팩');
+  assert.ok((await claimAll()).every(entry=>entry.ok));
+  assert.ok((await claimAll()).every(entry=>entry.alreadyClaimed));
+  const items=f.sqlite.prepare('SELECT item_code,quantity,unseen_quantity FROM cnine_user_inventory WHERE user_id=1 ORDER BY item_code').all();
+  assert.deepEqual(items.map(row=>Object.values(row)),[['ARDEN_ENERGY',20,20],['AWAKENING_MATERIAL_PACK',1,1]]);
+  assert.equal(f.sqlite.prepare('SELECT coin FROM users WHERE id=1').get().coin,1_500_010_000_000_000);
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM user_message_reward_claim_receipts_v1222').get().n,3);
 });
 
 test('초신성 플디 기념 보상 세 통을 일괄 수령하고 재시도해도 한 번씩만 지급한다',async t=>{
