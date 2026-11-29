@@ -24,6 +24,10 @@
 /events/golden-axe /?screen=home 302
 /events/golden-axe/* /?screen=home 302
 /admin/monster-siege-participation-bonus-v1 /admin/ 302
+/pve-v3/cms /admin/ 302
+/pve-v3/cms.html /admin/ 302
+/pve-v3/runtime-cms /admin/ 302
+/pve-v3/runtime-cms.html /admin/ 302
 /preview/monster-siege-ai-v1883/* /?screen=home 302
 
 /assets/ui/mercenary-equipment/unique-20261109/11-weapon.webp /assets/ui/mercenary-equipment/unique-regalia-20261109/1-weapon.webp 301
