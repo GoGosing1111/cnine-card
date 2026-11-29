@@ -8,6 +8,7 @@ import {loadScrapyardV3Snapshot} from './_scrapyard_v3.js';
 import {SCRAPYARD_V3_OPERATION_TABLE} from './_scrapyard_v3_runs.js';
 import {encodeScrapyardRecord,decodeScrapyardRecord} from './_scrapyard_v3_record.js';
 import {fieldDailyQuota} from './_field_operation_quota.js';
+import {drawScrapyardTuningParts} from './_garage_tuning.js';
 import {jointError,readJointBody} from './_joint_request.js';
 
 const yardRuns='scrapyard_runs_v1676', yardReceipts='scrapyard_run_receipts_v1676';
@@ -66,6 +67,7 @@ function rewardStatements(db,userId,rid,mode,s) {
       statements.push(p(db,"INSERT INTO inventory_items(code,name,description,category,rarity,image_url,sort_order,is_active) VALUES(?,?,?,'MATERIAL','EPIC',?,?,1) ON CONFLICT(code) DO NOTHING",code,name,description,image,sort));
     }
     items.push([materials[0][0],s.scrap],[materials[1][0],s.frames]);
+    for(const part of s.tuningParts || []) items.push([part.ref,part.quantity]);
   }
   for(const [code,quantity] of items){
     statements.push(
@@ -80,14 +82,21 @@ function rewardStatements(db,userId,rid,mode,s) {
 
 // The receipt, admission, ledger, inventory and rank updates share one DB transaction.
 // An admission race trips the NOT NULL user_id constraint before any payout is made.
-export async function settleFieldOperation(env,user,result,requestId,cfg,at,rankAward=accountRankAward) {
-  const db=env.DB,uid=user.id,mode=result.mode,rid=receiptKey(user,mode,requestId),s=result.settlement,tier=result.tier.id;
-  const response={...result,ok:true,requestId,engineVersion:'FIELD_OPERATIONS_V3',difficulty:tier};
+export async function settleFieldOperation(env,user,result,requestId,cfg,at,rankAward=accountRankAward,tuningRandomInt) {
+  const db=env.DB,uid=user.id,mode=result.mode,rid=receiptKey(user,mode,requestId),tier=result.tier.id;
+  const s={...result.settlement};
+  if(mode==='yard' && s.won) s.tuningParts=await drawScrapyardTuningParts(env,tuningRandomInt);
+  const response={...result,settlement:s,ok:true,requestId,engineVersion:'FIELD_OPERATIONS_V3',difficulty:tier};
   const stored=await encodeScrapyardRecord(response);
   const rankStatements=mode==='yard'||s.won?await rankAward(env,uid,mode==='yard'?'SCRAPYARD':'ESCORT',rid):[];
   // Use one admission and payout timestamp after all preparatory I/O.
   at??=Date.now();
   const checks=admission(mode,user,cfg,at);
+  if(s.tuningParts?.length){
+    const codes=s.tuningParts.map(part=>part.ref);
+    checks.push({sql:`(SELECT COUNT(*) FROM inventory_items WHERE is_active=1 AND code IN (${codes.map(()=>'?').join(',')}))=?`,
+      args:[...codes,codes.length],message:'튜닝 부품 지급 설정이 변경되었습니다. 다시 입장하세요.'});
+  }
   if(s.won)checks.push({sql:'EXISTS(SELECT 1 FROM users WHERE id=? AND coin<=CAST(? AS BIGINT))',
     args:[uid,coinCreditLimit(s.coin)],message:'코인 보유 한도를 초과해 입장 횟수와 보상을 정산할 수 없습니다.'});
   const guard=`CASE WHEN ${checks.map(c=>'('+c.sql+')').join(' AND ')} THEN CAST(? AS BIGINT) ELSE NULL END`;
@@ -99,7 +108,7 @@ export async function settleFieldOperation(env,user,result,requestId,cfg,at,rank
       p(db,`INSERT INTO ${yardReceipts}(request_id,user_id,difficulty,status,ticket_consumed,response_json,created_at,updated_at)
         VALUES(?,${guard},?,'COMPLETED',0,?,?,?)`,rid,...args,tier,stored,now,now),
       p(db,`INSERT INTO ${yardRuns}(request_id,user_id,difficulty,deck_power,waves_total,waves_cleared,success,rewards_json,created_at)
-        VALUES(?,?,?,?,2,?,?,?,?)`,rid,uid,tier,result.deckPower,s.defeated,won,JSON.stringify({coin:s.coin,masterStars:s.masterStars,scrap:s.scrap,frames:s.frames}),now)
+        VALUES(?,?,?,?,2,?,?,?,?)`,rid,uid,tier,result.deckPower,s.defeated,won,JSON.stringify({coin:s.coin,masterStars:s.masterStars,scrap:s.scrap,frames:s.frames,...(s.tuningParts?.length?{tuningParts:s.tuningParts}:{})}),now)
     );
   }else{
     const week=escortWeekKey(at);

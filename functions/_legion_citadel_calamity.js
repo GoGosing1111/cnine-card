@@ -1,5 +1,6 @@
 import {CITADEL_ITEM_MULTIPLIER} from './_legion_citadel_tiers.js';
 import {POLISH_ITEM_CODE} from '../shared/equipment-polish-v1.mjs';
+import {legionTuningDropTiers} from './_garage_tuning.js';
 
 export function calamityMaterialCodes(regions){
  const codes=new Set(regions.flatMap(r=>(r.fieldDrops?.items||[]).filter(v=>v.type==='INVENTORY_ITEM').map(v=>v.ref)));
@@ -10,15 +11,23 @@ export function calamityMaterialCodes(regions){
 // Compile when the room departs. Each roll is per player and per confirmed kill.
 // Map-specific gear retains the chance in its own map. Common field rows occur
 // only once, using the best available individual rate if the source maps differ.
-export function calamityPartyDrops(regions,loot,ascendant,gear,stone,soloPercent,itemMultiplier=CITADEL_ITEM_MULTIPLIER){
+export function calamityPartyDrops(regions,loot,ascendant,gear,stone,soloPercent,itemMultiplier=CITADEL_ITEM_MULTIPLIER,tuningParts=[]){
  const groups=[[],[],[]],fields=[new Map(),new Map(),new Map()];
  const entry=(item,chance,min=1,max=min)=>({item,percent:Math.min(100,chance*itemMultiplier),min,max});
  function uniform(kind,items,base){
   if(!items.length||!base)return;
-  groups[kind].push(items.map(item=>entry(item,soloPercent(base,item)/items.length)));
+  const group=items.map(item=>entry(item,soloPercent(base,item)/items.length));
+  groups[kind].push(group);
+  return group;
  }
  for(const {tier,expectedRuns} of [...ascendant].reverse()){
-  uniform(2,gear.filter(g=>g.kind==='ASCENDANT'&&g.tier===tier),100/expectedRuns);
+  const group=uniform(2,gear.filter(g=>g.kind==='ASCENDANT'&&g.tier===tier),100/expectedRuns);
+  if(tier===10 && group){
+   const bossPercent=group.reduce((sum,row)=>sum+row.percent,0);
+   for(const {parts,percent} of legionTuningDropTiers(tuningParts,bossPercent)){
+    groups[2].push(parts.map(item=>({item,percent:percent/parts.length,min:1,max:1})));
+   }
+  }
  }
  for(const region of regions){
   const local=gear.filter(g=>g.regionId===region.id);

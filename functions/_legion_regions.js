@@ -83,7 +83,7 @@ export function publicRegionLoot(loot){
 }
 export function publicRegionHuntPayload(payload){
   if(!payload?.huntPolicy?.regionId)return payload;
-  const {ascendantDrops,...policy}=payload.huntPolicy;
+  const {ascendantDrops,tuningDrops,...policy}=payload.huntPolicy;
   return {...payload,huntPolicy:{...policy,loot:publicRegionLoot(policy.loot),regionLoot:publicRegionLoot(policy.regionLoot)}};
 }
 export function regionBootstrap(policy,user,catalog=[]){

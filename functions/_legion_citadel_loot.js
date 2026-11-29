@@ -13,19 +13,12 @@ import {UNIQUE_MERCENARY_EQUIPMENT} from '../shared/mercenary-unique-equipment-v
 import {createLegionCoins} from '../shared/legion-hunt-coins-v1.mjs';
 import {readCitadelBonuses} from './_legion_citadel_bonuses.js';
 import {readMiracleDropPercent} from './_miracle_burning.js';
+import {secureLegionRolls as secureRolls} from '../shared/legion-region-loot-v1.mjs';
+import {readGarageTuningDropParts} from './_garage_tuning.js';
 import {DOCKYARD,FIRST_TIER,tierById,CITADEL_ITEM_MULTIPLIER,CITADEL_COIN_MULTIPLIER,CITADEL_UNIQUE_REWARDS} from './_legion_citadel_tiers.js';
 import {jointError} from './_joint_request.js';
 import {defaultCitadelPolicy,SUPPLIES} from './_legion_citadel_policy.js';
 export {SUPPLIES};
-// Room-local batches avoid a WebCrypto call for every kill. Keep 53 random bits
-// per roll because configurable equipment odds can be smaller than one in 2^32.
-function secureRolls(){
- const words=new Uint32Array(256);let next=words.length;
- return ()=>{
-  if(next===words.length){crypto.getRandomValues(words);next=0;}
-  return (words[next++]*2097152+(words[next++]>>>11))/9007199254740992;
- };
-}
 function splitPool(rows,random){
  const sorted=[...rows];
  for(let i=sorted.length-1;i>0;i--){
@@ -173,7 +166,10 @@ export async function citadelLoot(env,users,drops=defaultCitadelPolicy().drops,t
  const sources=[...REGION_EQUIPMENT.filter(g=>regionIds.has(g.regionId)),...(ascendant.length?ASCENDANT_EQUIPMENT:[])];
  const unique=tier10?UNIQUE_MERCENARY_EQUIPMENT:[];
  const gearCodes=[...sources,...unique].map(g=>g.code);
- const gearRows=await activeCatalogRows(env.DB,'SELECT id,code,name,image_url FROM character_equipment_items WHERE is_active=1 AND is_public=1',gearCodes);
+ const [gearRows,tuningParts]=await Promise.all([
+  activeCatalogRows(env.DB,'SELECT id,code,name,image_url FROM character_equipment_items WHERE is_active=1 AND is_public=1',gearCodes),
+  tier10?readGarageTuningDropParts(env):[]
+ ]);
  const gearByCode=new Map(gearRows.map(r=>[r.code,{ref:String(r.id),type:'EQUIPMENT',name:r.name,image:r.image_url}]));
  if(gearByCode.size!==gearCodes.length)throw jointError('CITADEL_CATALOG','재앙 또는 성주 장비의 등록·공개 상태를 확인하세요.',503);
  const stoneRow=inventory.find(r=>r.code===POLISH_ITEM_CODE);
@@ -192,7 +188,7 @@ export async function citadelLoot(env,users,drops=defaultCitadelPolicy().drops,t
   const uniqueBase=tier10?ascendantBossPercent(tier10.expectedRuns,miracle,dropPercent+(hideout?.mercenaryEquipmentPercent||0))*uniqueScale:0;
   const {revision,cap,referenceUnits,multiplier}=createLegionCoins('coast','calamity',{bonusPercent:coinPercent});
   return {...parties[i],...(resourceMultiplier?{resourceMultiplier,challengerResourceCodes}:{}),itemMultiplier,supplyDropMultiplier:miracle===100?2:1,rates:{normalPercent,elitePercent,bossPercent,bossMultiplier},
-   calamity:regions.length?calamityPartyDrops(regions,calamity,ascendant,gear,material(stoneRow),(base,item)=>legionDropPercent(base,miracle,dropPercent+(item?.type==='EQUIPMENT'?(hideout?.mercenaryEquipmentPercent||0):0)),itemMultiplier):null,
+   calamity:regions.length?calamityPartyDrops(regions,calamity,ascendant,gear,material(stoneRow),(base,item)=>legionDropPercent(base,miracle,dropPercent+(item?.type==='EQUIPMENT'?(hideout?.mercenaryEquipmentPercent||0):0)),itemMultiplier,tuningParts):null,
    unique:uniquePools.map(row=>({pieces:row.seats[i],percent:Math.min(100,uniqueBase/row.divisor*(cow?COW_DROP_FACTOR:area===DOCKYARD.id?DOCKYARD.itemMultiplier:1))})),
    coins:{revision,cap:cow?COW_PARTY_CAP:cap,referenceUnits,multiplier,huntDurationMs:regionalDifficulty('calamity').huntDurationMs,partyMultiplier:cow?1:CITADEL_COIN_MULTIPLIER*(resourceMultiplier??1)}};
  });

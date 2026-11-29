@@ -7,10 +7,9 @@ import {CAPACITY,DIFFICULTIES,PARTIES,MONSTERS,BOSSES,LOOT_ITEMS,selectDifficult
 import {compactHuntTimeline} from './timeline.mjs';
 import {COW_REGION,COW_AREA} from '../../shared/legion-cow-room.mjs';
 import {regionById,regionalDifficulty} from '../../shared/legion-regions-v1.mjs';
-import {regionKillLoot,regionBossGuarantee} from '../../shared/legion-region-loot-v1.mjs';
+import {regionKillLoot,regionBossGuarantee,secureLegionRolls} from '../../shared/legion-region-loot-v1.mjs';
 export {DIFFICULTIES,PARTIES};
-const secureRandom=()=>randomInt(0,0x100000000)/0x100000000;
-export function createHuntSession({snapshot,catalog,equipment,difficulty='normal',regionId=null,regionDifficulty=null,party='standard',seed=randomInt(1,0x7fffffff),now=Date.now,random=secureRandom,limitMs,dropPolicy}={}){
+export function createHuntSession({snapshot,catalog,equipment,difficulty='normal',regionId=null,regionDifficulty=null,party='standard',seed=randomInt(1,0x7fffffff),now=Date.now,random=secureLegionRolls(),limitMs,dropPolicy}={}){
   const region=regionId?regionById(regionId===COW_AREA?dropPolicy?.sourceRegionId:regionId):null;
   const displayRegion=regionId===COW_AREA?COW_REGION:region;
   if(regionId&&!region)throw Error('INVALID_HUNT_REGION');
@@ -77,7 +76,7 @@ export function createHuntSession({snapshot,catalog,equipment,difficulty='normal
   return Object.assign(restoreHuntSession({id,policy,timeLimit,magnet:snapshot?.pet?.magnet===true,eventTimes:timeline.map(e=>Math.floor(e.combatAtMs)),timeline:timeline.filter(e=>e.huntKill||e.type==='RESULT').map(({seq,combatAtMs,huntKill,boss,elite,type,winner,reason})=>({seq,combatAtMs,huntKill,boss,elite,type:type==='RESULT'?type:undefined,winner,reason})),outcome:{winner:result.winner,reason:result.reason,events:timeline.length,combatMs:timeline.at(-1)?.combatAtMs}},{now,random}),{payload});
 }
 // Compact, JSON-safe state is persisted by the account API; no isolate-local session map.
-export function restoreHuntSession(state,{now=Date.now,random=secureRandom}={}){
+export function restoreHuntSession(state,{now=Date.now,random=secureLegionRolls()}={}){
   const {id,timeLimit,timeline,outcome}=state,magnet=state.magnet===true;
   const policy={...state.policy,...(state.policy.items?{items:withoutHyperTickets(state.policy.items)}:{}),
     ...(state.policy.fieldDrops?.items?{fieldDrops:{...state.policy.fieldDrops,items:withoutHyperTickets(state.policy.fieldDrops.items)}}:{})};

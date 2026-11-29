@@ -1,10 +1,20 @@
 import {CHALLENGER_REWARD_MULTIPLIER,isChallengerResource,scaledStackQuantity} from './challenger-pve-rewards-v1.mjs';
 
+// Keep 53 bits per sample for the rarest boss drops. Fill lazily in batches.
+export function secureLegionRolls(){
+  const words=new Uint32Array(256);
+  let next=words.length;
+  return ()=>{
+    if(next===words.length){crypto.getRandomValues(words);next=0;}
+    return (words[next++]*2097152+(words[next++]>>>11))/9007199254740992;
+  };
+}
+
 // RNG is injected from the server. The client cannot select a table or outcome.
 export function regionKillLoot(policy,event,random){
   const loot=policy.regionLoot,items=policy.items||[],region=policy.sourceRegionId||policy.regionId;
   if(!loot||!region)return [];
-  const result=[],roll=p=>random()*100<p;
+  const result=[],roll=p=>random()<p/100;
   const stone=items.find(row=>row.kind==='STONE');
   if(!event.boss&&stone&&roll(event.elite?loot.eliteStonePercent:loot.stonePercent))result.push({...stone,quantity:1});
   if(event.boss||event.elite){
@@ -28,6 +38,9 @@ export function regionKillLoot(policy,event,random){
   }
   if(policy.id==='ruin')for(const item of result){
     if(isChallengerResource(item.type,item.ref,policy.challengerResourceCodes))item.quantity=scaledStackQuantity(item.quantity,CHALLENGER_REWARD_MULTIPLIER,random);
+  }
+  if(event.boss)for(const {parts,percent} of policy.tuningDrops||[]){
+    if(roll(percent))result.push({...parts[Math.floor(random()*parts.length)]});
   }
   return result.sort((a,b)=>Number(b.kind==='UNIQUE')-Number(a.kind==='UNIQUE'));
 }

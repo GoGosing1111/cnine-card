@@ -12,6 +12,7 @@ import {LEGION_ENERGY_MAXIMUM,CONTENT_ENERGY_RECHARGE_MS} from '../shared/conten
 import {legionHuntEnergyView,legionHuntEnergyBalance as contentEnergy} from '../shared/legion-hunt-energy-v1.mjs';
 import {legionRechargeLabel} from '../shared/legion-hunt-energy-v1.mjs';
 import {readMiracleDropPercent} from './_miracle_burning.js';
+import {readGarageTuningDropParts,legionTuningDropTiers} from './_garage_tuning.js';
 import {additionalChallengerResources} from './_challenger_pve_resources.js';
 import {readRegionPolicy,saveRegionPolicy,regionAccess,regionBootstrap,regionRewardCatalog,publicRegionHuntPayload,ascendantBossPercent,legionDropPercent} from './_legion_regions.js';
 import {LEGION_REGIONS_KEY,regionalDifficulty,regionById} from '../shared/legion-regions-v1.mjs';
@@ -240,9 +241,16 @@ export async function handleLegionHunt({path,request,env,deps}){
         if(cow)coins.cap=COW_SOLO_CAP;
         const regionLoot=regionDifficulty?{...regionDifficulty.loot}:null;
         if(regionLoot)for(const key of ['stonePercent','eliteStonePercent','eliteSetPercent','bossSetPercent','bossUniquePercent'])regionLoot[key]=boosted(regionLoot[key],['eliteSetPercent','bossSetPercent','bossUniquePercent'].includes(key));
-        const dropPolicy=regionPolicy?{regionLoot,dropLifeMs:regionLoot.lifetimeSeconds*1000,items:await regionRewardCatalog(env,{live:paying,ascendant:regionPolicy.ascendantDrops?.enabled===true})}:{dropChance:boosted(d.dropPercent)/100,bossDropChance:boosted(d.bossDropPercent)/100,dropLifeMs:d.lifetimeSeconds*1000,items:policy.items};
-        if(regionPolicy?.ascendantDrops?.enabled){
+        const ascendant=regionPolicy?.ascendantDrops?.enabled===true;
+        const [items,tuningParts]=await Promise.all([
+          regionPolicy?regionRewardCatalog(env,{live:paying,ascendant}):policy.items,
+          ascendant?readGarageTuningDropParts(env):[]
+        ]);
+        const dropPolicy=regionPolicy?{regionLoot,dropLifeMs:regionLoot.lifetimeSeconds*1000,items}:{dropChance:boosted(d.dropPercent)/100,bossDropChance:boosted(d.bossDropPercent)/100,dropLifeMs:d.lifetimeSeconds*1000,items};
+        if(ascendant){
           dropPolicy.ascendantDrops=regionPolicy.ascendantDrops.tiers.map(row=>({tier:row.tier,bossPercent:scale(ascendantBossPercent(row.expectedRuns,miracleDropPercent,collectionPercent+(collection.hideout?.mercenaryEquipmentPercent||0)))}));
+          const tier10=dropPolicy.ascendantDrops.find(row=>row.tier===10);
+          dropPolicy.tuningDrops=legionTuningDropTiers(tuningParts,tier10.bossPercent);
         }
         if(cow)dropPolicy.sourceRegionId=sourceRegionId;
         const fieldDrops=regionPolicy?.regions.find(r=>r.id===sourceRegionId)?.fieldDrops;

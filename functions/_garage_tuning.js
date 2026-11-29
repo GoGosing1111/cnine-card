@@ -1,4 +1,5 @@
 import { ensureRuntimeFoundation } from './_runtime_foundation.js';
+import { randomInt as secureRandomInt } from 'node:crypto';
 
 const ROUTE = 'character/garage/tuning';
 const MIGRATION = 'safe_runtime_upgrade_garage_tuning_v2';
@@ -89,6 +90,39 @@ export function ensureGarageTuning(env) {
       markMigration(env.DB, MIGRATION)
     ]);
   });
+}
+
+export async function readGarageTuningDropParts(env) {
+  await ensureGarageTuning(env);
+  const { results } = await env.DB.prepare(`SELECT code,name,image_url FROM inventory_items
+    WHERE is_active=1 AND code IN (${catalog.map(() => '?').join(',')})`).bind(...catalog.map(part => part.code)).all();
+  const active = new Map(results.map(row => [row.code, row]));
+  const stages = STAGES.map(() => []);
+  for (const part of catalog) {
+    const row = active.get(part.code);
+    if (!row) continue;
+    stages[part.stage - 1].push({
+      type: 'INVENTORY_ITEM', code: 'INVENTORY_ITEM:' + part.code, ref: part.code,
+      name: row.name || part.name, image: (row.image_url || part.image).replace(/^assets\//, '/assets/'),
+      stage: part.stage, rarity: STAGES[part.stage - 1], quantity: 1
+    });
+  }
+  return stages;
+}
+
+export function legionTuningDropTiers(partsByStage, tier10Percent) {
+  const base = Math.min(100, tier10Percent);
+  return partsByStage.map((parts, index) => ({ parts, percent: base / 2 ** index }))
+    .filter(tier => tier.parts.length && tier.percent > 0);
+}
+
+const scrapyardTuningIntervals = [500, 1000, 1500, 2000, 5000];
+
+export async function drawScrapyardTuningParts(env, randomInt = secureRandomInt) {
+  const hits = scrapyardTuningIntervals.map(interval => randomInt(interval) === 0);
+  if (!hits.includes(true)) return [];
+  const stages = await readGarageTuningDropParts(env);
+  return stages.flatMap((parts, i) => hits[i] && parts.length ? [parts[randomInt(parts.length)]] : []);
 }
 
 async function readTuning(env, userId, vehicleId) {

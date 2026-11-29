@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {citadelFixture,veteranCitadelSquads} from './helpers/legion-citadel-fixture.mjs';
+import {addTuningCatalogColumns} from './helpers/legion-regions-fixture.mjs';
 import {citadelEnemies} from '../functions/_legion_citadel_battle.js';
 import {citadelLoot,personalFarm,farmView,collectCitadelPile,citadelGrantStatements} from '../functions/_legion_citadel_loot.js';
 import {defaultCitadelPolicy} from '../functions/_legion_citadel_policy.js';
@@ -12,6 +13,8 @@ import {legionRegionDefaults,LEGION_REGIONS_KEY,REGION_EQUIPMENT,regionalDifficu
 import {ASCENDANT_EQUIPMENT} from '../shared/mercenary-ascendant-equipment-v1.mjs';
 import {createLegionCoins,advanceLegionCoins} from '../shared/legion-hunt-coins-v1.mjs';
 import {UNIQUE_MERCENARY_EQUIPMENT as equipment} from '../shared/mercenary-unique-equipment-v1.mjs';
+import {COW_AREA} from '../shared/legion-cow-room.mjs';
+import {DOCKYARD} from '../functions/_legion_citadel_tiers.js';
 
 const stages=['gate','keep','throne'],users=[{id:1},{id:2}];
 // Synthetic CMS inputs; live odds belong to the private operator catalog.
@@ -19,6 +22,7 @@ const syntheticTenth=280;
 const getMeta=async(f,key)=>JSON.parse((await f.db.prepare('SELECT value FROM app_meta WHERE key=?').bind(key).first())?.value||'null');
 const saveMeta=(f,key,value)=>f.exec('INSERT INTO app_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key,JSON.stringify(value));
 async function seedGear(f){
+ await addTuningCatalogColumns(f.db);
  const region=legionRegionDefaults();region.mode='ON';
  region.ascendantDrops={enabled:true,tiers:Array.from({length:10},(_,i)=>({tier:i+1,expectedRuns:100+20*i}))};
  await saveMeta(f,LEGION_REGIONS_KEY,region);
@@ -173,6 +177,38 @@ test('each seat inherits all open Calamity gear and weighted fields once; distin
  }finally{await f.close();}
 });
 
+test('both seats roll all tuning slots only on bosses, at their effective tier ten rate and successive halves',async t=>{
+ const f=await citadelFixture();t.after(f.close);
+ const region=await seedGear(f),drops=defaultCitadelPolicy().drops;
+ for(const expectedRuns of [280,1_000_000_000,1]){
+  region.ascendantDrops.tiers[9].expectedRuns=expectedRuns;
+  await saveMeta(f,LEGION_REGIONS_KEY,region);
+  for(const [tier,area] of [['gate',null],['crucible',null],['throne',COW_AREA],['throne',DOCKYARD.id]]){
+   const pools=await citadelLoot(f.env,users,drops,tier,area);
+   for(const pool of pools){
+    const [normal,elite,boss]=pool.calamity.groups.map(groups=>groups.flat());
+    const isTuning=row=>row.item.ref.startsWith('GARAGE_TUNING_');
+    assert.equal([...normal,...elite].filter(isTuning).length,0);
+    const tenth=boss.filter(row=>row.item.kind==='ASCENDANT'&&row.item.tier===10);
+    const reference=Math.min(100,tenth.reduce((sum,row)=>sum+row.percent,0));
+    assert.ok(reference>0);
+    for(let stage=1;stage<=5;stage++){
+     const parts=boss.filter(row=>isTuning(row)&&row.item.stage===stage);
+     assert.equal(new Set(parts.map(row=>row.item.ref)).size,3);
+     for(const row of parts){
+      assert.equal(row.percent,reference/2**(stage-1)/3);
+      assert.equal(row.min,1);assert.equal(row.max,1);
+     }
+    }
+   }
+  }
+ }
+ region.ascendantDrops.enabled=false;await saveMeta(f,LEGION_REGIONS_KEY,region);
+ for(const pool of await citadelLoot(f.env,users,drops)){
+  assert.ok(pool.calamity.groups[2].flat().every(row=>!row.item.ref.startsWith('GARAGE_TUNING_')));
+ }
+});
+
 test('each confirmed kill rolls, overflowing ground piles remain collectible, and guaranteed boss stones bypass pickup',()=>{
  const item={type:'INVENTORY_ITEM',ref:'X',name:'X'},stone={type:'INVENTORY_ITEM',ref:'STONE',name:'STONE'};
  const row={item,percent:100,min:2,max:2};
@@ -279,15 +315,20 @@ for(const postgres of [false,true])test((postgres?'PostgreSQL':'SQLite')+' exact
   f.clock.now=active.startsAt+active.duration+10;
   const end=await state(f,1,'state?id='+id);assert.equal(end.coins,expectCoins(active.duration));assert.ok(end.coins>0&&end.coins<=300_000_000_000);
   assert.ok(end.drops.some(i=>i.name===drop.name&&i.quantity===1));
+  const tuning=end.drops.filter(item=>item.ref.startsWith('GARAGE_TUNING_'));
+  assert.deepEqual(tuning.map(item=>item.ref).sort(),[1,2,3,4,5].map(n=>'GARAGE_TUNING_ENGINE_'+n));
+  const tuningCount=async uid=>Number((await f.db.prepare("SELECT COALESCE(SUM(quantity),0) n FROM cnine_user_inventory WHERE user_id=? AND item_code LIKE 'GARAGE_TUNING_%'").bind(uid).first()).n);
   assert.equal((await f.action(2,'leave',{id})).status,409);
   f.fail('INSERT INTO coin_logs');assert.equal((await f.action(1,'claim',{id})).status,503);f.fail('');
   assert.equal(await balance(1),before);assert.equal(await gearCount(1),0);assert.equal((await state(f,1,'state?id='+id)).claimed,false);
+  assert.equal(await tuningCount(1),0);
   for(let n=0;n<2;n++)assert.equal((await state(f,1,'claim',{id})).coins,end.coins);
   assert.equal(await balance(1),before+BigInt(end.coins));
   assert.equal(await gearCount(1),end.drops.filter(d=>d.type==='EQUIPMENT').reduce((sum,d)=>sum+d.quantity,0));
   assert.equal(await balance(2),before);
   const peer=await state(f,2,'claim',{id});assert.deepEqual(peer.drops.map(v=>[v.ref,v.quantity]),[['EQUIPMENT_POLISH_STONE',20]]);
   assert.equal(peer.coins,end.coins);assert.equal(await gearCount(2),0);
+  assert.equal(await tuningCount(1),5);assert.equal(await tuningCount(2),0);
   for(const uid of [1,2]){await state(f,uid,'leave',{id});assert.equal(await balance(uid),before+BigInt(end.coins));}
   assert.equal((await state(f,1,'claim',{id})).coins,end.coins);
   assert.equal(Number((await f.db.prepare('SELECT COUNT(*) AS n FROM coin_logs').first()).n),2);

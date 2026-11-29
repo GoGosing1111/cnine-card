@@ -9,6 +9,7 @@ import {__postgresCompatTest} from '../functions/_postgres_d1_compat.js';
 import {__scrapyardTest} from '../functions/_scrapyard.js';
 import {__dropPoolTest,invalidateUnifiedDropPoolCache,planUnifiedDropRoll} from '../functions/_drop_pool.js';
 import {settleFieldOperation} from '../functions/_field_operations.js';
+import {drawScrapyardTuningParts} from '../functions/_garage_tuning.js';
 import {ensureEscortSchema} from '../functions/_escort_operation.js';
 import {fieldDailyQuota,readFieldDay} from '../functions/_field_operation_quota.js';
 import {operationTiers} from '../shared/field-operation-tiers.mjs';
@@ -66,7 +67,7 @@ async function fixture(t,postgres=false){
     'CREATE TABLE avatar_user_ownership_v1(user_id INTEGER,avatar_code TEXT,expires_at TEXT,PRIMARY KEY(user_id,avatar_code))',
     'CREATE TABLE avatar_user_loadout_v1(user_id INTEGER PRIMARY KEY,avatar_code TEXT)',
     'CREATE TABLE avatar_effect_options_v1(avatar_code TEXT,option_order INTEGER,effect_type TEXT,effect_value INTEGER,PRIMARY KEY(avatar_code,option_order))',
-    'CREATE TABLE inventory_items(code TEXT PRIMARY KEY,name TEXT,rarity TEXT,image_url TEXT,is_active INTEGER DEFAULT 1)',
+    'CREATE TABLE inventory_items(code TEXT PRIMARY KEY,name TEXT,rarity TEXT,image_url TEXT,is_active INTEGER DEFAULT 1,subtitle TEXT,description TEXT,category TEXT,sort_order INTEGER)',
     'CREATE TABLE cnine_user_inventory(user_id INTEGER,item_code TEXT,quantity INTEGER DEFAULT 0,unseen_quantity INTEGER DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,item_code))',
     'CREATE TABLE inventory_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER,item_code TEXT,change_amount INTEGER,balance_after INTEGER,reason TEXT,reference_type TEXT,reference_id TEXT)',
     'CREATE TABLE coin_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER,change_amount INTEGER,balance_after INTEGER,reason TEXT)',
@@ -394,15 +395,38 @@ test('a failed battle keeps its checkpoint coins without rolling completion loot
   assert.fail('Expected at least one deck to reach a checkpoint and lose');
 });
 
+test('scrapyard tuning intervals count one stage hit per target number of wins, with one uniform active part',async t=>{
+  const f=await fixture(t),counts=Array(5).fill(0);
+  const intervals=[500,1000,1500,2000,5000];
+  const pieces=new Set();
+  for(let ticket=0;ticket<30000;ticket++){
+    const bounds=[];
+    const parts=await drawScrapyardTuningParts(f.env,bound=>{
+      bounds.push(bound);
+      return bound===3?Math.floor(ticket/5000)%3:ticket%bound;
+    });
+    assert.deepEqual(bounds.slice(0,5),intervals);
+    for(const part of parts){
+      counts[part.stage-1]++;
+      pieces.add(part.ref);
+      assert.equal(part.quantity,1);
+    }
+  }
+  assert.deepEqual(counts,[60,30,20,15,6]);
+  assert.equal(pieces.size,15);
+  await f.p("UPDATE inventory_items SET is_active=0 WHERE code='GARAGE_TUNING_ENGINE_1'").run();
+  const [part]=await drawScrapyardTuningParts(f.env,bound=>bound===500||bound===2?0:1);
+  assert.equal(part.ref,'GARAGE_TUNING_FRAME_1');
+});
+
 for(const postgres of [false,true])test('independent V3 payouts, admission and rollback on '+(postgres?'PostgreSQL':'SQLite'),async t=>{
   const f=await fixture(t,postgres),cfg={mode:'ON',dailyRuns:2,dailyRunLimit:3,dailyRewardLimit:2};
-  const ddl=['ALTER TABLE inventory_items ADD COLUMN description TEXT','ALTER TABLE inventory_items ADD COLUMN category TEXT','ALTER TABLE inventory_items ADD COLUMN sort_order INTEGER'];
-  if(postgres)await f.pg.exec(ddl.join(';'));else f.DB.sql.exec(ddl.join(';'));
   await ensureEscortSchema(f.env);
   const at=Date.UTC(2026,10,28,9),tier=operationTiers.at(-1),userQA={...user,role:'USER'};
   const result=(mode,won=true)=>({mode,tier,deckPower:100000,settlement:{won,defeated:won?2:0,hull:won?97:0,cargo:won?95:0,grade:won?'S':'—',
     frames:won?6:0,scrap:won?60:0,coin:won?tier.coin:0,masterStars:won?tier.masterStars:0}});
-  const run=(mode,key,won=true)=>settleFieldOperation(f.env,userQA,result(mode,won),key,cfg,at);
+  const run=(mode,key,won=true)=>settleFieldOperation(f.env,userQA,result(mode,won),key,cfg,at,undefined,
+    ()=>{assert.ok(mode==='yard'&&won);return 0;});
   const scalar=async(sql,...args)=>Number(Object.values(await f.p(sql,...args).first())[0]);
   const stars=()=>scalar("SELECT quantity FROM cnine_user_inventory WHERE item_code='MASTER_STAR' AND user_id=7");
   // A failure between currency and inventory must roll back the quota and the receipt.
@@ -410,9 +434,14 @@ for(const postgres of [false,true])test('independent V3 payouts, admission and r
   await assert.rejects(run('yard','rollback-001'),/INJECTED_FAILURE/);f.fail('');
   assert.equal(await f.coin(),10);assert.equal(await f.count('scrapyard_runs_v1676'),0);
   const receipt=await run('yard','rollback-001');assert.equal(receipt.settlement.coin,30000000000000);
+  assert.deepEqual(receipt.settlement.tuningParts.map(item=>item.stage),[1,2,3,4,5]);
   assert.equal(await f.coin(),30000000000010);assert.equal(await stars(),300000000);
   assert.equal(await scalar("SELECT quantity FROM cnine_user_inventory WHERE item_code='SCRAPYARD_HYDRAULIC_FRAME'"),6);
   assert.equal((await run('yard','rollback-001')).replayed,true);
+  const recorded=await f.p('SELECT rewards_json FROM scrapyard_runs_v1676 WHERE user_id=7').first();
+  assert.deepEqual(JSON.parse(recorded.rewards_json).tuningParts,receipt.settlement.tuningParts);
+  assert.equal(await scalar("SELECT SUM(quantity) FROM cnine_user_inventory WHERE item_code LIKE 'GARAGE_TUNING_%'"),5);
+  assert.equal(await scalar("SELECT COUNT(*) FROM inventory_logs WHERE item_code LIKE 'GARAGE_TUNING_%'"),5);
   await run('yard','yard-loss-02',false);
   await assert.rejects(run('yard','yard-cap-003'),e=>e.code==='PVE_V3_ENTRY');
   assert.equal(await f.count('scrapyard_runs_v1676'),2);assert.equal(await stars(),300000000);
@@ -438,8 +467,6 @@ test('field operation tiers use the approved fixed settlements in both modes',()
 for(const postgres of [false,true])test('field daily quotas are independent, roll over at KST midnight, count prior runs and replay once on '+(postgres?'PostgreSQL':'SQLite'),async t=>{
   const f=await fixture(t,postgres),cfg={mode:'ON'},owner={...user,role:'OWNER'};
   const playerId=Number(user.id);
-  const sql='ALTER TABLE inventory_items ADD COLUMN description TEXT; ALTER TABLE inventory_items ADD COLUMN category TEXT; ALTER TABLE inventory_items ADD COLUMN sort_order INTEGER';
-  if(postgres)await f.pg.exec(sql);else f.DB.sql.exec(sql);
   await ensureEscortSchema(f.env);
   const midnight=Date.UTC(2026,10,25,15),before=midnight-1;
   const day=(mode,at)=>readFieldDay(f.DB,fieldDailyQuota(mode,user.id,cfg,at));

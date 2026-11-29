@@ -26,6 +26,7 @@ function settlement(f,s){
  const rows=[['코인',formatRewardAmount(s.coin)],['마별',formatRewardAmount(s.masterStars)]];
  if(yard)rows.push(['격파',s.defeated+' / '+s.total],['고철',s.scrap+'개'],['유압 프레임',s.frames+'개']);
  else rows.push(['잔여 차체',s.hull+'%'],['화물 보존',s.cargo+'%'+(s.won?' · '+s.grade+'등급':'')]);
+ for(const part of s.tuningParts||[])rows.push(['차량 튜닝 '+part.stage+'단계',part.name]);
  if(!s.won)rows.unshift(['종료 사유',reason]);
  $('receiptMode').textContent=catalog[mode].name+' / '+f.tier.name;$('stamp').textContent=s.won?'완료':'실패';$('receiptTitle').textContent=yard?'부품 회수 정산':'화물 인계 정산';
  for(const [key,value] of rows){const row=el('div');if(key==='코인'||key==='마별')row.className='currency';row.append(el('dt',key),el('dd',value));$('receiptRows').append(row);}
