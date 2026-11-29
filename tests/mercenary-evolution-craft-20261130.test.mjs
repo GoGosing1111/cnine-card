@@ -8,7 +8,7 @@ import {__workshopCraftTest,handleWorkshop} from '../functions/_workshop.js';
 import {executeEvolutionCraft} from '../functions/_workshop_evolution.js';
 import {auctionAssetBlocked} from '../functions/_auction_user_policy.js';
 import {auctionAssetDebit} from '../functions/_auction_user_assets.js';
-import {registerEvolutionRecipes,updateEvolutionStarCost,verifyEvolutionRecipes} from '../scripts/ops/mercenary-evolution-craft-20261130.mjs';
+import {registerEvolutionRecipes,updateEvolutionRetryDescriptions,updateEvolutionStarCost,verifyEvolutionRecipes} from '../scripts/ops/mercenary-evolution-craft-20261130.mjs';
 import {userAuctionFixture} from './helpers/auction-user-fixture-20261103.mjs';
 import {createUserAuctionService} from '../functions/_auction_user_service.js';
 import {handleMercenaryCodex,mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
@@ -94,6 +94,42 @@ for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'} midni
   assert.equal((await f.craft(king,'other-account',()=>999,8)).success,true);
   const log=await f.p('SELECT COUNT(*) n,SUM(success) successes FROM workshop_craft_logs_v1668 WHERE user_id=2').first();
   assert.deepEqual([Number(log.n),Number(log.successes)],[11,1]);
+});
+
+for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'} same-recipe retries reach pity immediately, including accounts with an old failure`,async t=>{
+  const f=await fixture(t,postgres);
+  let start=C.opensAt;
+  for(const r of EVOLUTION_RECIPES){
+    const other=EVOLUTION_RECIPES.find(other=>other!==r);
+    await f.p('UPDATE user_mercenary_cards_v1 SET total_copies=12,duplicate_count=11 WHERE user_id=2 AND mercenary_code=?',r.inputCode).run();
+    for(let i=1;i<=10;i++){
+      const id=r.code+'-retry-'+i;
+      f.time(start+i);await f.fund();
+      const result=await f.craft(r,id,()=>9999);
+      assert.equal(result.success,false);assert.equal(result.pity.failures,i);
+      assert.equal(result.nextAvailableAt,start+1+C.cooldownMs);
+      if(i===1){
+        // The launch version saved the counter and deadline without the chosen recipe.
+        await f.p('UPDATE app_meta SET value=? WHERE key=?',JSON.stringify({failures:i,nextAvailableAt:result.nextAvailableAt}),'workshop_mercenary_evolution_v1:2').run();
+      }
+      const progress=await f.account();
+      assert.equal(progress.retryRecipeCode,r.recipeCode);assert.equal(progress.failures,i);
+      assert.equal((await f.craft(r,id,()=>{throw Error('duplicate roll');})).replayed,true);
+      await assert.rejects(f.craft(other,id+'-switch'),/4주/);
+      assert.equal(await f.cards(r.inputCode),12-i);
+      assert.equal(await f.coin(2),17);
+    }
+    assert.equal((await f.account()).guaranteed,true);
+    f.time(start+11);await f.fund();
+    const win=await f.craft(r,r.code+'-pity',()=>{throw Error('pity rerolled');});
+    assert.equal(win.guaranteed,true);assert.equal(win.output.ref,r.code);assert.equal(win.pity.failures,0);
+    assert.equal(win.nextAvailableAt,start+11+C.cooldownMs);
+    assert.equal((await f.account()).retryRecipeCode,null);
+    assert.equal(await f.cards(r.code),1);
+    f.time(win.nextAvailableAt-1);
+    for(const choice of EVOLUTION_RECIPES)await assert.rejects(f.craft(choice,r.code+'-blocked-'+choice.code),/4주/);
+    start=win.nextAvailableAt;
+  }
 });
 
 test('level, matching duplicate, individual costs, active config, single attempt and normal workshop routing',async t=>{
@@ -183,6 +219,13 @@ test('all three saved launch prices migrate together and a replay preserves the 
   assert.equal((await verifyEvolutionRecipes(f.pg)).length,3);
   const updated=(await decorateMercenaryCraft(f.env,[])).filter(r=>r.craftScope==='EVOLUTION');
   assert.deepEqual(updated.map(r=>r.craftRevision),[2,2,2]);
+  const oldText='세 제작식 공통 4주에 1회';
+  await f.pg.query('UPDATE workshop_recipes_v1668 SET description=$1 WHERE id=ANY($2::bigint[])',[oldText,ids]);
+  assert.equal((await updateEvolutionRetryDescriptions(f.pg,{releaseCommit})).committed,false);
+  assert.equal((await f.pg.query('SELECT description FROM workshop_recipes_v1668 WHERE id=$1',[ids[0]])).rows[0].description,oldText);
+  const descriptions=await updateEvolutionRetryDescriptions(f.pg,{releaseCommit,commit:true});
+  assert.equal((await updateEvolutionRetryDescriptions(f.pg,{releaseCommit,commit:true})).auditId,descriptions.auditId);
+  assert.equal((await verifyEvolutionRecipes(f.pg)).length,3);
 });
 
 test('authenticated workshop route uses the shared account lock and returns refreshed state',async t=>{
@@ -193,5 +236,6 @@ test('authenticated workshop route uses the shared account lock and returns refr
   assert.equal((await call('Bearer local-account-8',{...f.deps,withUserMutationLock:null})).status,503);
   const response=await call('Bearer local-account-8');const payload=await response.json();assert.equal(response.status,200,JSON.stringify(payload.error));
   assert.equal(payload.state.evolutionCraft.nextAvailableAt,C.opensAt+C.cooldownMs);assert.equal(payload.state.wallet.coin,17);
+  assert.equal(payload.state.evolutionCraft.retryRecipeCode,payload.success?null:king.recipeCode);
   assert.equal((await (await call('Bearer local-account-8')).json()).replayed,true);
 });

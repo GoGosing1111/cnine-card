@@ -4,6 +4,7 @@ import {mercenaryCraftDefinition,validateMercenaryCraft} from '../../shared/merc
 
 const key='ops:mercenary-evolution-craft:20261130:v1';
 const starCostKey='ops:mercenary-evolution-craft:100eok:20261130:v1';
+const retryKey='ops:mercenary-evolution-craft:same-recipe-retry:20261130:v1';
 const rows=async(client,sql,args=[]) => (await client.query(sql,args)).rows;
 const recipes=EVOLUTION_RECIPES.map(r=>mercenaryCraftDefinition(r.recipeCode));
 const policy=r=>validateMercenaryCraft({...evolutionCraftDraft(),revision:1,isActive:true,isPublic:true},r);
@@ -61,6 +62,21 @@ export function registerEvolutionRecipes(client,options={}){
       await client.query('INSERT INTO app_meta(key,value) VALUES($1,$2)',[r.key,JSON.stringify(policy(r))]);
     }
     return {before:[],opensAt:new Date(C.opensAt).toISOString()};
+  });
+}
+
+export function updateEvolutionRetryDescriptions(client,options={}){
+  return recipeOperation(client,options,retryKey,'MERCENARY_EVOLUTION_RETRY_DESCRIPTION',async()=>{
+    const before=[];
+    for(const r of recipes){
+      const [row]=await rows(client,'SELECT id,description FROM workshop_recipes_v1668 WHERE code=$1 AND output_ref=$2 FOR UPDATE',[r.recipeCode,r.code]);
+      assert(row,r.recipeCode);
+      before.push({id:Number(row.id),description:row.description});
+      if(row.description===r.description)continue;
+      assert(row.description.includes('세 제작식 공통 4주에 1회'),r.recipeCode);
+      await client.query('UPDATE workshop_recipes_v1668 SET description=$1,updated_at=CURRENT_TIMESTAMP WHERE id=$2',[r.description,row.id]);
+    }
+    return {before};
   });
 }
 

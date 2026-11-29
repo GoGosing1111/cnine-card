@@ -388,7 +388,9 @@
     let evolutionBlock = '';
     if (evolution) {
       if (!progress) evolutionBlock = '제작 정보를 다시 불러오세요.';
-      else if (workshopNow() < progress.nextAvailableAt) evolutionBlock = koreanTime(progress.nextAvailableAt) + ' (한국시간)부터 제작할 수 있습니다.';
+      else if (workshopNow() < progress.opensAt || (workshopNow() < progress.nextAvailableAt && recipe.code !== progress.retryRecipeCode)) {
+        evolutionBlock = (progress.retryRecipeCode ? '다른 용병은 ' : '') + koreanTime(progress.nextAvailableAt) + ' (한국시간)부터 제작할 수 있습니다.';
+      }
       else evolutionBlock = progress.inputs[recipe.evolutionInput.code]?.blockedReason || '';
     }
     const equipment = recipe.category === 'ITEM_SYNTHESIS' && recipe.output_type === 'EQUIPMENT';
@@ -455,7 +457,7 @@
     const rate = pity.guaranteed ? 100 : Number(recipe.success_rate);
     return `<section class="ws-kairon-forge ws-omega-forge cn-command-ui" aria-label="${name} 용병 제작">
       <div class="ws-kairon-art"><img src="${esc(asset(recipe.output_image))}" alt="${name}"><span>SSS <small>LIMITED</small></span></div>
-      <div class="ws-kairon-contract cn-ui-panel"><h2>${name}</h2><p class="ws-jokro-facts">경매장 등록 불가 · 세 용병 중 4주에 한 번 제작</p>
+      <div class="ws-kairon-contract cn-ui-panel"><h2>${name}</h2><p class="ws-jokro-facts">경매장 등록 불가 · 실패 시 같은 용병 즉시 재도전 · 성공 후 4주 대기</p>
       <div class="ws-kairon-condition"><b>1회 제작 재료</b><span>이번 성공률 ${rate}%</span></div>
       ${window.WorkshopRecipes.costRows(info.rows)}
       <p>실패하면 21레벨 ${input}은 보존됩니다. 1레벨 중복카드와 재화는 매 시도 소모됩니다.</p>
@@ -969,13 +971,13 @@
     const inputName = info.equipment ? window.WorkshopRecipes.equipmentInputs(recipe.equipmentCraft).find(item => item.id === Number(info.candidates.find(row => row.id === info.instanceId)?.equipmentId))?.name || recipe.equipmentCraft?.inputName || '대상 장비' : '';
     const prompt = recovering
       ? `${outputName} 제작 결과를 동일 요청번호로 안전하게 재확인합니다.`
-      : info.evolution ? `${outputName} 제작 · 이번 성공률 ${info.pity.guaranteed?100:recipe.success_rate}%\n${info.rows.map(row=>row.name+' '+fmt(row.required)).join(' + ')}\n성공하면 두 카드가 모두 소모됩니다. 실패하면 21레벨 ${recipe.evolutionInput.name}은 보존됩니다.\n결과와 관계없이 다음 세 용병 제작은 4주 뒤에 가능합니다. 제작하시겠습니까?`
+      : info.evolution ? `${outputName} 제작 · 이번 성공률 ${info.pity.guaranteed?100:recipe.success_rate}%\n${info.rows.map(row=>row.name+' '+fmt(row.required)).join(' + ')}\n성공하면 두 카드가 모두 소모됩니다. 실패하면 21레벨 ${recipe.evolutionInput.name}은 보존되고 같은 용병에 즉시 재도전할 수 있습니다. 제작하시겠습니까?`
       : info.omega ? `각성 오메가 제작\n오메가-X 50장 + 100조 코인\n이번 성공률 ${info.pity.guaranteed?100:10}% · 실패 누적 ${info.pity.failures} / 10회\n10회 연속 실패 후 11회째 확정 성공, 성공 시 누적 초기화.\n성공·실패 모두 카드 50장과 코인이 소모됩니다.${workshopState.awakenedOmegaCraft.quantity===50?' 보유한 오메가-X 50장 전부를 소모합니다.':''} 제작하시겠습니까?`
       : info.equipment ? `${outputName} 장비 제작\n이번 성공 확률 ${info.pity.guaranteed ? 100 : 10}% · 실패 누적 ${fmt(info.pity.failures)} / ${fmt(info.pity.pityAfter)}회\n투입 장비 #${info.instanceId} · +${Number(recipe.equipmentCraft.requiredLevel??10)} ${inputName}\n${info.rows.filter(row=>row.code!=='EQUIPMENT').map(row=>`${row.name} ${fmt(row.required)}`).join(' + ')}\n${recipe.equipmentCraft.failureInputPolicy==='CONSUME'?(recipe.equipmentCraft.failureRepairable?`실패하면 투입한 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비가 소모되며 리페어권으로 복구할 수 있습니다. 복구 비용은 강화 센터에서 확인하세요. 제작 재료·재화는 반환되지 않습니다.`:`주의: 실패하면 투입한 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비도 영구 소모됩니다. 재료·재화도 소모됩니다.`):`실패 시 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비는 보존되고 나머지 재료·재화는 소모됩니다.`} 성공 시 투입 장비를 소모하고 결과 장비 +0을 획득합니다.\n제작하시겠습니까?`
       : `${outputName} ${fmt(attempts)}회 제작\n1회 성공 시 ${fmt(recipe.output_quantity || 1)}개 획득 · 매회 성공 확률 ${Number(recipe.success_rate ?? 100)}%\n총 ${info.rows.map(row => `${row.name} ${fmt(row.required)}`).join(' + ')}를 사용합니다.\n실패 시 투입 재료·재화는 반환되지 않으며, 동일한 제작 요청은 중복 차감되지 않습니다. 제작하시겠습니까?`;
     if (!confirm(prompt)) return;
     if (info.evolution && !recovering) {
-      const warning = `최종 확인 · ${outputName} 제작\n\n흑무, 헬리오스 킹, 진 족로는 제작 대기시간을 공유합니다. 이번 제작이 성공하든 실패하든 4주 동안 세 용병 모두 제작할 수 없습니다.\n\n지금 제작하시겠습니까?`;
+      const warning = `최종 확인 · ${outputName} 제작\n\n흑무, 헬리오스 킹, 진 족로 중 ${outputName}에 도전합니다. 실패하면 같은 용병은 즉시 재도전할 수 있고, 다른 용병은 선택일로부터 4주 뒤에 도전할 수 있습니다. 성공하면 세 용병 모두 성공일로부터 4주간 대기합니다.\n\n지금 제작하시겠습니까?`;
       if (!confirm(warning)) return;
     }
     const ticket = prepareMutationRequest('material', recovering ? pending.target : `${recipe.id}:${paymentType}:${attempts}${info.equipment ? ':' + info.instanceId : ''}`, 'WORKSHOP-MATERIAL');
@@ -1047,8 +1049,11 @@
     const attempts = Number(data?.attempts || 1), successCount = Number(data?.successCount ?? (success ? 1 : 0));
     const summary = `<div class="ws28-material-summary"><span>제작 <b>${fmt(attempts)}회</b></span><span>성공 <b>${fmt(successCount)}회</b></span><span>실패 <b>${fmt(data?.failureCount ?? attempts - successCount)}회</b></span></div>`;
     if (data?.category === 'MERCENARY_CRAFT') {
+      const evolutionTiming = data.evolutionCraft
+        ? `<p>${success ? '다음 제작 · ' + esc(koreanTime(data.nextAvailableAt)) + ' (한국시간)' : '같은 용병은 재료를 갖추면 즉시 재도전할 수 있습니다.'}</p>`
+        : '';
       modal.className = `modal show ws76-simple-result ws81-material-result ${success ? 'is-success' : 'is-failed'}`;
-      modal.innerHTML = `<section><small>SSS LIMITED · MERCENARY CRAFT</small><h2>${success?'용병 제작 성공':'용병 제작 실패'}</h2>${success?`<img src="${esc(asset(output.image))}" alt="${esc(outputName)}"><b>${esc(outputName)}</b><p>용병 보관함에 ${esc(outputName)} ${fmt(output.quantity || 1)}장이 지급되었습니다.</p>`:`<div class="ws76-result-failure-mark"><b>FAILED</b></div><b>${esc(outputName)}</b><p>${data.evolutionCraft?'21레벨 '+esc(data.input.name)+' 보존 · 1레벨 중복카드와 재화 소모':'투입한 재료와 비용이 소모되었습니다.'}</p>`}${data.evolutionCraft?`<p>다음 제작 · ${esc(koreanTime(data.nextAvailableAt))} (한국시간)</p>`:''}${data.awakenedOmegaCraft||data.evolutionCraft?`<p>실패 누적 ${fmt(data.pity.failures)} / 10회 · ${data.pity.guaranteed?'다음 제작 100% 성공':success?'성공으로 누적 초기화':'재접속 후에도 유지'}</p>`:''}<button type="button">확인</button></section>`;
+      modal.innerHTML = `<section><small>SSS LIMITED · MERCENARY CRAFT</small><h2>${success?'용병 제작 성공':'용병 제작 실패'}</h2>${success?`<img src="${esc(asset(output.image))}" alt="${esc(outputName)}"><b>${esc(outputName)}</b><p>용병 보관함에 ${esc(outputName)} ${fmt(output.quantity || 1)}장이 지급되었습니다.</p>`:`<div class="ws76-result-failure-mark"><b>FAILED</b></div><b>${esc(outputName)}</b><p>${data.evolutionCraft?'21레벨 '+esc(data.input.name)+' 보존 · 1레벨 중복카드와 재화 소모':'투입한 재료와 비용이 소모되었습니다.'}</p>`}${evolutionTiming}${data.awakenedOmegaCraft||data.evolutionCraft?`<p>실패 누적 ${fmt(data.pity.failures)} / 10회 · ${data.pity.guaranteed?'다음 제작 100% 성공':success?'성공으로 누적 초기화':'재접속 후에도 유지'}</p>`:''}<button type="button">확인</button></section>`;
       modal.querySelector('button').onclick=()=>{modal.className='modal';modal.innerHTML='';renderWorkshop();};return;
     }
     if (data?.equipmentCraft) {

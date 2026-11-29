@@ -25,7 +25,24 @@ async function readProgress(db,uid){
   const value=raw===null?{failures:0,nextAvailableAt:C.opensAt}:JSON.parse(raw);
   if(!Number.isInteger(value.failures)||value.failures<0||value.failures>C.pityAfter||
     !Number.isSafeInteger(value.nextAvailableAt)||value.nextAvailableAt<C.opensAt)throw fail('용병 제작 기록을 확인할 수 없습니다.');
-  return {key,raw,...value};
+  let retryRecipeCode=value.retryRecipeCode??null;
+  if(value.failures>0&&value.retryRecipeCode===undefined){
+    // Earlier progress stored the shared counter and date, but the craft log identifies the recipe.
+    const last=await p(db,`SELECT r.code,l.success FROM workshop_craft_logs_v1668 l
+      JOIN workshop_recipes_v1668 r ON r.id=l.recipe_id AND r.output_ref=l.output_ref
+      WHERE l.user_id=? AND r.code IN (?,?,?) AND l.output_type='MERCENARY'
+      ORDER BY l.created_at DESC,l.id DESC LIMIT 1`,uid,...EVOLUTION_RECIPES.map(r=>r.recipeCode)).first();
+    if(last&&Number(last.success)===0)retryRecipeCode=last.code;
+  }
+  if(retryRecipeCode!==null&&(!value.failures||!evolutionRecipe(retryRecipeCode)))throw fail('용병 제작 기록을 확인할 수 없습니다.');
+  return {key,raw,failures:value.failures,nextAvailableAt:value.nextAvailableAt,retryRecipeCode};
+}
+
+function requireAvailable(progress,recipeCode,at){
+  if(at<C.opensAt)throw fail('11월 30일 0시(한국시간)부터 제작할 수 있습니다.');
+  if(at<progress.nextAvailableAt&&recipeCode!==progress.retryRecipeCode){
+    throw fail(progress.retryRecipeCode?'4주 선택 기간에는 실패한 용병만 다시 제작할 수 있습니다.':'세 용병은 제작 성공 후 4주 뒤에 다시 도전할 수 있습니다.');
+  }
 }
 
 async function permanentAccess(env,uid,code){
@@ -65,7 +82,7 @@ export async function evolutionCraftAccountState(env,user,rows){
   const recipes=rows.filter(r=>Number(r.is_active)&&Number(r.is_public)).map(r=>evolutionRecipe(r.code)).filter(Boolean);
   if(!recipes.length)return null;
   const [{inputs},progress]=await Promise.all([readInputs(env,user.id,recipes),readProgress(env.DB,user.id)]);
-  return {inputs,opensAt:C.opensAt,nextAvailableAt:progress.nextAvailableAt,failures:progress.failures,pityAfter:C.pityAfter,guaranteed:progress.failures===C.pityAfter};
+  return {inputs,opensAt:C.opensAt,nextAvailableAt:progress.nextAvailableAt,retryRecipeCode:progress.retryRecipeCode,failures:progress.failures,pityAfter:C.pityAfter,guaranteed:progress.failures===C.pityAfter};
 }
 
 const recipePredicate=`EXISTS(SELECT 1 FROM workshop_recipes_v1668 WHERE id=? AND code=? AND category='MERCENARY_CRAFT' AND output_type='MERCENARY'
@@ -119,7 +136,7 @@ export async function executeEvolutionCraft(env,user,body,{now=Date.now,randomIn
       readProgress(db,uid),readInputs(env,uid,[recipe]),p(db,fundsSql,C.energyCode,uid).first()
     ]);
     if(!enabled||!config.value||!config.policy.isActive||!config.policy.isPublic)throw fail('현재 이 용병의 제작이 잠겨 있습니다.');
-    if(at<progress.nextAvailableAt)throw fail('세 용병은 제작 대기시간을 공유합니다. 이전 시도 4주 후 다시 제작하세요.');
+    requireAvailable(progress,recipe.recipeCode,at);
     const card=inputs[recipe.inputCode];
     if(card?.level!==C.level||card.duplicates<1)throw fail(`21레벨 ${recipe.inputName} 1장과 같은 용병의 1레벨 중복카드 1장이 필요합니다.`);
     if(card.blockedReason)throw fail(card.blockedReason);
@@ -137,9 +154,11 @@ export async function executeEvolutionCraft(env,user,body,{now=Date.now,randomIn
     if(progress.raw!==plan.progressRaw||config.value!==plan.configRaw||card?.total!==plan.total||card.revision!==plan.revision||card.level!==C.level||card.blockedReason)throw fail('제작 조건 또는 보유 상태가 변경되었습니다. 다시 확인하세요.',true);
     requireFunds(funds,true);
     const at=now();
-    if(at<progress.nextAvailableAt)throw fail('아직 다음 제작 시각이 되지 않았습니다.');
+    requireAvailable(progress,r.recipeCode,at);
     const {success,guaranteed}=plan,remaining=card.total-(success?2:1);
-    const next={failures:success?0:plan.failures+1,nextAvailableAt:at+C.cooldownMs};
+    const continuing=!success&&progress.retryRecipeCode===r.recipeCode&&at<progress.nextAvailableAt;
+    const next={failures:success?0:plan.failures+1,retryRecipeCode:success?null:r.recipeCode,
+      nextAvailableAt:continuing?progress.nextAvailableAt:at+C.cooldownMs};
     const result={ok:true,requestId,recipeId,recipeName:r.name,category:'MERCENARY_CRAFT',evolutionCraft:true,success,guaranteed,
       attempts:1,successCount:Number(success),failureCount:Number(!success),successRate:C.successRate,effectiveSuccessRate:guaranteed?100:C.successRate,
       input:{code,name:r.inputName,level:C.level,preserved:!success},consumed:[{code,quantity:success?2:1},{code:C.energyCode,quantity:C.energyQuantity}],

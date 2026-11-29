@@ -79,7 +79,9 @@
         $('.mc-scene-label').textContent=success?'SSS LIMITED · 영혼의 각인':'결속된 힘이 흩어졌습니다';
         if(success){$('.mc-art').hidden=false;const img=$('.mc-art img');img.alt=name;img.onerror=()=>{img.hidden=true;root.classList.add('mc-art-unavailable');};if(art)img.src=art;else img.onerror();}
         else $('.mc-broken').hidden=false;
-        if(data.evolutionCraft)$('[data-result-note]').textContent+=' 다음 제작 · '+new Date(data.nextAvailableAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' (한국시간)';
+        if(data.evolutionCraft)$('[data-result-note]').textContent+=success
+          ? ' 다음 제작 · '+new Date(data.nextAvailableAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})+' (한국시간)'
+          : ' 같은 용병은 재료를 갖추면 즉시 재도전할 수 있습니다.';
         tone('result');$('.mc-done').focus({preventScroll:true});
         later(()=>{cancelAnimationFrame(raf);ctx?.clearRect(0,0,canvas.width,canvas.height);root.classList.add('mc-settled');},3200);
       }
