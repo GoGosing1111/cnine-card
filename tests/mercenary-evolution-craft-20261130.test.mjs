@@ -10,7 +10,7 @@ import {auctionAssetDebit} from '../functions/_auction_user_assets.js';
 import {registerEvolutionRecipes,verifyEvolutionRecipes} from '../scripts/ops/mercenary-evolution-craft-20261130.mjs';
 import {userAuctionFixture} from './helpers/auction-user-fixture-20261103.mjs';
 import {createUserAuctionService} from '../functions/_auction_user_service.js';
-import {mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
+import {handleMercenaryCodex,mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
 import {MERCENARY_CMS_SEED} from '../functions/_mercenary_cms_seed.js';
 import {validateCatalog} from '../mercenary-codex/model.mjs';
 
@@ -25,6 +25,24 @@ test('public codex validates the scheduled and open craft-only cards with packs 
       const card=doc.cards.find(c=>c.code===r.code);
       assert.equal(card.acquisition,'CRAFT_ONLY');assert.equal(card.craftAcquisitionEnabled,instant>=C.opensAt);
       assert.equal(card.packAcquisitionEnabled,false);assert.match(card.acquisitionDescription,/경매장 등록 불가/);
+    }
+  }
+});
+
+test('public endpoint serves cached codex clients and opts updated clients into craft-only acquisition',async()=>{
+  const row={payload_json:JSON.stringify(MERCENARY_CMS_SEED.document),revision:1,updated_at:'2026-11-29'};
+  for(const i of EVOLUTION_RECIPES.keys())row['evolution_'+i]=JSON.stringify({isPublic:true,isActive:true});
+  const env={DB:{prepare:()=>({first:async()=>row})}},deps={json:body=>body};
+  for(const query of ['','?evolutionCraft=1']){
+    const request=new Request('https://example.test/api/mercenary-codex'+query);
+    const doc=validateCatalog(await handleMercenaryCodex({path:'mercenary-codex',request,env,deps}));
+    for(const recipe of EVOLUTION_RECIPES){
+      const card=doc.cards.find(c=>c.code===recipe.code);
+      assert.equal(card.workshopRecipe,recipe.recipeCode);
+      assert.equal(card.acquisition,query?'CRAFT_ONLY':'LOCKED');
+      assert.equal(card.releaseStatus,query?'CRAFT_ONLY_RELEASED':'BATTLE_RELEASED_ACQUISITION_LOCKED');
+      assert.equal(card.packAcquisitionEnabled,false);
+      if(!query){assert.equal(card.acquisitionEnabled,false);assert.equal(card.craftAcquisitionEnabled,false);}
     }
   }
 });

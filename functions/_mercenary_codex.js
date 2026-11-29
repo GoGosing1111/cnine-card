@@ -46,7 +46,7 @@ import {MERCENARY_RANK_GROWTH_DESCRIPTION} from '../shared/mercenary-rank-growth
 
 // Public, read-only projection. Never publish operator notes, audit records,
 // account ownership, acquisition drafts, or unassigned skill associations.
-export function mercenaryCodexDocument(row,now=Date.now()){
+export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true}={}){
   const document=expandMercenarySkillCatalog(JSON.parse(row.payload_json),seed.document,seed.catalog);
   const blueGearLimits=row.blue_gear_pack?JSON.parse(row.blue_gear_pack)?.settings?.stockLimits:null;
   const skills=new Map(document.skills.map(skill=>[skill.id,skill]));
@@ -110,8 +110,9 @@ export function mercenaryCodexDocument(row,now=Date.now()){
     const policy=JSON.parse(row['evolution_'+index]||'null');
     if(!policy?.isPublic)continue;
     const card=projection.cards.find(c=>c.code===recipe.code),open=policy.isActive===true&&now>=EVOLUTION_CRAFT.opensAt;
-    Object.assign(card,{releaseStatus:'CRAFT_ONLY_RELEASED',acquisition:'CRAFT_ONLY',acquisitionEnabled:open,craftAcquisitionEnabled:open,
-      acquisitionDescription:evolutionDescription(recipe.inputName),workshopRecipe:recipe.recipeCode});
+    Object.assign(card,{acquisitionDescription:evolutionDescription(recipe.inputName),workshopRecipe:recipe.recipeCode});
+    // Older clients validate the entire catalog against their original acquisition flags.
+    if(evolutionAcquisition)Object.assign(card,{releaseStatus:'CRAFT_ONLY_RELEASED',acquisition:'CRAFT_ONLY',acquisitionEnabled:open,craftAcquisitionEnabled:open});
   }
   return projection;
 }
@@ -122,5 +123,6 @@ export async function handleMercenaryCodex({path,request,env,deps}){
   const crafts=EVOLUTION_RECIPES.map((recipe,index)=>`(SELECT value FROM app_meta WHERE key='mercenary_evolution_craft_v1:${recipe.code}') AS evolution_${index}`);
   const row=await env.DB.prepare(`SELECT payload_json,revision,updated_at,(SELECT value FROM app_meta WHERE key='mercenary_blue_gear_pack_v1') AS blue_gear_pack,${crafts.join(',')} FROM mercenary_cms_documents_v1 WHERE doc_key='config'`).first();
   if(!row)return deps.json({error:'용병 정보를 준비하고 있습니다.'},503);
-  return deps.json(mercenaryCodexDocument(row),200,{'cache-control':'no-store'});
+  const evolutionAcquisition=Boolean(request.url&&new URL(request.url).searchParams.get('evolutionCraft')==='1');
+  return deps.json(mercenaryCodexDocument(row,Date.now(),{evolutionAcquisition}),200,{'cache-control':'no-store'});
 }

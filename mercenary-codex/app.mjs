@@ -1,5 +1,5 @@
 import {mercenaryLoadoutCodes,replaceMercenarySlot} from '../shared/mercenary-dual-client-v1.mjs';
-import {requestPublicCodex,loadCodexPanels} from './loading.mjs?v=20261023-v1';
+import {requestPublicCodex,loadCodexPanels} from './loading.mjs?v=20261130-evolution';
 import {CODEX_MEDIA} from './media-map.mjs?v=20261023-v1';
 import {jointAccountRequest as api} from '/js/joint-account-transport.mjs';
 import {withMercenaryDeadline} from '/shared/mercenary-loading-v1.mjs?v=20260925';
