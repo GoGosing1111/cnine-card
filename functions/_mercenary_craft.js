@@ -1,6 +1,7 @@
 import {AWAKENED_OMEGA_CRAFT,isAwakenedOmegaCraft,MERCENARY_CRAFTS,KAIRON_RECIPE_CODE,PRIME_RECIPE_CODE,mercenaryCraftDefinition,mercenaryCraftStock,mercenaryCraftDraft,validateMercenaryCraft,mercenaryCraftReady,mercenaryCraftRecipe,isMercenaryCraft} from '../shared/mercenary-craft-v1.mjs';
 import {MERCENARY_ACCOUNTING_SCHEMA} from './_mercenary_draw_accounting.js';
 import {LIMITED_CRAFT_SHARD,isLimitedShardCraft} from '../shared/mercenary-limited-shard-craft-v1.mjs';
+import {EVOLUTION_CRAFT,previousEvolutionStarCost} from '../shared/mercenary-evolution-craft-v1.mjs';
 // Successful committed outputs count against each mercenary's independent craft
 // allowance. Pack issues, direct gifts, failed and pending attempts never count.
 const CRAFTED_SQL="SELECT COALESCE(SUM(output_quantity),0) crafted FROM workshop_craft_logs_v1668 WHERE output_type='MERCENARY' AND output_ref=? AND success=1 AND recipe_id=(SELECT id FROM workshop_recipes_v1668 WHERE code=?)";
@@ -17,9 +18,15 @@ export function mercenaryCraftStockGuard(DB,guardId,definition){
  return DB.prepare(`UPDATE workshop_craft_guards_v1668 SET verified=0 WHERE guard_id=? AND (${CRAFTED_SQL})>=?`).bind(guardId,definition.code,definition.recipeCode,definition.limit);
 }
 export const kaironCraftStockGuard=(DB,guardId)=>mercenaryCraftStockGuard(DB,guardId,MERCENARY_CRAFTS[0]);
+function validateStoredCraft(raw,definition){
+ // Keep the workshop readable while the three saved launch prices are migrated.
+ if(definition.scope==='EVOLUTION'&&raw.masterStarCost===previousEvolutionStarCost)
+  raw={...raw,masterStarCost:EVOLUTION_CRAFT.masterStarCost};
+ return validateMercenaryCraft(raw,definition);
+}
 export async function readMercenaryCraft(env,definition){
  const row=await env.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(definition.key).first();
- const policy=validateMercenaryCraft(row?JSON.parse(row.value):mercenaryCraftDraft(definition),definition);return {policy,value:row?.value??null};
+ const policy=validateStoredCraft(row?JSON.parse(row.value):mercenaryCraftDraft(definition),definition);return {policy,value:row?.value??null};
 }
 export const readKaironCraft=env=>readMercenaryCraft(env,MERCENARY_CRAFTS[0]);
 export async function decorateMercenaryCraft(env,rows,{admin=false}={}){
@@ -36,7 +43,7 @@ export async function decorateMercenaryCraft(env,rows,{admin=false}={}){
  ]);
  const storedByCode=new Map(storedRows.results.map(r=>[r.code,r])),countByCode=new Map(counts.results.map(r=>[r.code,r.crafted]));
  for(const definition of visible){
-  const policy=validateMercenaryCraft(policies.get(definition.key)||mercenaryCraftDraft(definition),definition);
+  const policy=validateStoredCraft(policies.get(definition.key)||mercenaryCraftDraft(definition),definition);
   const stored=rows.find(r=>r.code===definition.recipeCode)||storedByCode.get(definition.recipeCode)||{};
   rest.push(mercenaryCraftRecipe(definition,policy,stored,mercenaryCraftStock({...definition,limit:policy.stockLimit??definition.limit},countByCode.get(definition.recipeCode)||0)));
  }

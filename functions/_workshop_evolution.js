@@ -1,4 +1,4 @@
-import {EVOLUTION_CRAFT as C,EVOLUTION_RECIPES,evolutionRecipe} from '../shared/mercenary-evolution-craft-v1.mjs';
+import {EVOLUTION_CRAFT as C,EVOLUTION_RECIPES,evolutionCostText,evolutionRecipe} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {mercenaryCraftDefinition} from '../shared/mercenary-craft-v1.mjs';
 import {mercenaryLevelStateFromStorage} from '../shared/mercenary-level-v1.mjs';
 import {mercenaryTransferState} from '../shared/mercenary-experience-transfer-v1.mjs';
@@ -80,7 +80,7 @@ const fundsSql=`SELECT u.coin,
 
 function requireFunds(funds,terminal=false){
   if(!funds||BigInt(funds.coin)<BigInt(C.coinCost)||Number(funds.stars)<C.masterStarCost||Number(funds.energy)<C.energyQuantity)
-    throw fail('2,000조 코인, 아르덴 에너지 10개, 마스터의 별 150억 개가 필요합니다.',terminal);
+    throw fail(`${evolutionCostText}가 필요합니다.`,terminal);
 }
 
 function paymentStatements(db,uid,requestId){

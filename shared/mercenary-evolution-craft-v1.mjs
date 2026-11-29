@@ -5,7 +5,7 @@ export const EVOLUTION_CRAFT = Object.freeze({
   pityAfter: 10,
   level: 21,
   coinCost: 2_000_000_000_000_000,
-  masterStarCost: 15_000_000_000,
+  masterStarCost: 10_000_000_000,
   energyCode: 'ARDEN_ENERGY',
   energyQuantity: 10
 });
@@ -18,8 +18,10 @@ export const EVOLUTION_RECIPES = Object.freeze([
 
 export const evolutionRecipe = code => EVOLUTION_RECIPES.find(recipe => recipe.recipeCode === code);
 export const isEvolutionOutput = code => EVOLUTION_RECIPES.some(recipe => recipe.code === code);
+export const previousEvolutionStarCost = 15_000_000_000;
+export const evolutionCostText = `${(EVOLUTION_CRAFT.coinCost / 1_000_000_000_000).toLocaleString('ko-KR')}조 코인, 아르덴 에너지 ${EVOLUTION_CRAFT.energyQuantity}개, 마스터의 별 ${EVOLUTION_CRAFT.masterStarCost / 100_000_000}억 개`;
 export const evolutionDescription = name =>
-  `11월 30일 0시(한국시간) 개방 · ${name} 21레벨 1장과 1레벨 중복카드 1장, 2,000조 코인, 아르덴 에너지 10개, 마스터의 별 150억 개. 실패 시 21레벨 용병 보존. 세 제작식 공통 4주에 1회, 성공률 10%, 10회 연속 실패 후 다음 제작 확정. 경매장 등록 불가.`;
+  `11월 30일 0시(한국시간) 개방 · ${name} 21레벨 1장과 1레벨 중복카드 1장, ${evolutionCostText}. 실패 시 21레벨 용병 보존. 세 제작식 공통 4주에 1회, 성공률 10%, 10회 연속 실패 후 다음 제작 확정. 경매장 등록 불가.`;
 
 export const evolutionCraftDraft = () => ({
   revision:0, isActive:false, isPublic:false, coinCost:EVOLUTION_CRAFT.coinCost,

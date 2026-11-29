@@ -55,7 +55,7 @@ try{
       for(const r of EVOLUTION_RECIPES){
         await select(r);
         const panel=page.locator('.ws-omega-forge');
-        assert.match(await panel.innerText(),/2,000조/);assert.match(await panel.innerText(),/150억/);
+        assert.match(await panel.innerText(),/2,000조/);assert.match(await panel.innerText(),/100억/);
         assert.match(await panel.innerText(),new RegExp('21레벨 '+r.inputName));assert.match(await panel.innerText(),/경매장 등록 불가/);
         assert(await page.locator('#wsMaterialCraft').isDisabled());
       }
@@ -84,6 +84,7 @@ try{
         const name=await page.locator('.ws-omega-forge h2').innerText();
         const [cost,warning]=await clickCraft(2,2);
         assert.match(cost,/두 카드가 모두 소모/);
+        assert.match(cost,/마스터의 별 100억/);
         assert(warning.includes('최종 확인 · '+name));
         assert.match(warning,/흑무, 헬리오스 킹, 진 족로/);
         assert.match(warning,/성공하든 실패하든 4주 동안 세 용병 모두/);

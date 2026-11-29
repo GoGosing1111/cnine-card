@@ -5,9 +5,10 @@ import {saveMercenaryCraft,decorateMercenaryCraft} from '../functions/_mercenary
 import {EVOLUTION_CRAFT as C,EVOLUTION_RECIPES} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {mercenaryCraftDefinition,validateMercenaryCraft} from '../shared/mercenary-craft-v1.mjs';
 import {__workshopCraftTest,handleWorkshop} from '../functions/_workshop.js';
+import {executeEvolutionCraft} from '../functions/_workshop_evolution.js';
 import {auctionAssetBlocked} from '../functions/_auction_user_policy.js';
 import {auctionAssetDebit} from '../functions/_auction_user_assets.js';
-import {registerEvolutionRecipes,verifyEvolutionRecipes} from '../scripts/ops/mercenary-evolution-craft-20261130.mjs';
+import {registerEvolutionRecipes,updateEvolutionStarCost,verifyEvolutionRecipes} from '../scripts/ops/mercenary-evolution-craft-20261130.mjs';
 import {userAuctionFixture} from './helpers/auction-user-fixture-20261103.mjs';
 import {createUserAuctionService} from '../functions/_auction_user_service.js';
 import {handleMercenaryCodex,mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
@@ -25,6 +26,7 @@ test('public codex validates the scheduled and open craft-only cards with packs 
       const card=doc.cards.find(c=>c.code===r.code);
       assert.equal(card.acquisition,'CRAFT_ONLY');assert.equal(card.craftAcquisitionEnabled,instant>=C.opensAt);
       assert.equal(card.packAcquisitionEnabled,false);assert.match(card.acquisitionDescription,/경매장 등록 불가/);
+      assert.match(card.acquisitionDescription,/마스터의 별 100억 개/);
     }
   }
 });
@@ -69,6 +71,7 @@ for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'} midni
     f.time(at);
     const receipt=await f.craft(r,'loss-'+i,()=>1000);
     assert.equal(receipt.success,false);assert.equal(receipt.input.preserved,true);
+    assert.equal(receipt.masterStarSpent,10_000_000_000);
     assert.equal(receipt.pity.failures,i+1);assert.equal(receipt.nextAvailableAt,at+C.cooldownMs);
     assert.equal(await f.cards(r.inputCode),2);assert.equal(Number((await f.growth(r.inputCode)).revision),22);
     assert.equal(await f.coin(2),17);
@@ -83,6 +86,7 @@ for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'} midni
   await f.fund();f.time(C.opensAt+10*C.cooldownMs);
   const guaranteed=await f.craft(king,'eleventh',()=>{throw Error('guaranteed rolls are forbidden');});
   assert.equal(guaranteed.guaranteed,true);assert.equal(guaranteed.success,true);assert.equal(guaranteed.pity.failures,0);
+  assert.equal(guaranteed.masterStarSpent,10_000_000_000);
   assert.equal(guaranteed.output.ref,king.code);assert.equal(await f.cards(king.code),1);assert.equal(await f.cards(king.inputCode),beforeRemainder-2);
   assert.equal(Number((await f.growth(king.inputCode)).level),1);assert.equal(Number((await f.growth(king.inputCode)).revision),23);
   assert.equal((await f.craft(king,'eleventh')).replayed,true);
@@ -104,7 +108,7 @@ test('level, matching duplicate, individual costs, active config, single attempt
     await f.fund();
     if(code==='COIN')await f.p('UPDATE users SET coin=? WHERE id=2',cost-1).run();
     else await f.p('UPDATE cnine_user_inventory SET quantity=? WHERE user_id=2 AND item_code=?',cost-1,code).run();
-    await assert.rejects(f.craft(king,'insufficient-'+code),/150억/);
+    await assert.rejects(f.craft(king,'insufficient-'+code),/마스터의 별 100억/);
   }
   await assert.rejects(f.craft(king,'bulk',()=>0,2,{attempts:2}),/1회/);
   await assert.rejects(__workshopCraftTest.craft(f.env,user,{recipeId:f.ids[king.code],requestId:'qa-other-workshop-route'}),/전용/);
@@ -151,6 +155,34 @@ test('auction permanently excludes only the three outputs, and scheduled registr
   assert.equal((await f.pg.query("SELECT id FROM workshop_recipes_v1668 WHERE code='WORKSHOP_HEUKMU'")).rows.length,0);
   assert.equal((await registerEvolutionRecipes(f.pg,{releaseCommit,commit:true})).recipes.length,3);
   assert.equal((await verifyEvolutionRecipes(f.pg)).length,3);assert.equal((await registerEvolutionRecipes(f.pg,{releaseCommit,commit:true})).replayed,true);
+});
+
+test('all three saved launch prices migrate together and a replay preserves the revised policies',async t=>{
+  const f=await fixture(t,true,{register:false}),releaseCommit='b'.repeat(40);
+  await f.pg.exec("ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'ACTIVE'");
+  const initial=await registerEvolutionRecipes(f.pg,{releaseCommit,commit:true});
+  const ids=initial.recipes.map(r=>r.id);
+  for(const r of EVOLUTION_RECIPES){
+    const d=mercenaryCraftDefinition(r.recipeCode);
+    const meta=(await f.pg.query('SELECT value FROM app_meta WHERE key=$1',[d.key])).rows[0];
+    const saved={...JSON.parse(meta.value),masterStarCost:15_000_000_000};
+    await f.pg.query('UPDATE app_meta SET value=$1 WHERE key=$2',[JSON.stringify(saved),d.key]);
+    await f.pg.query('UPDATE workshop_recipes_v1668 SET master_star_cost=$1,description=$2 WHERE code=$3',[saved.masterStarCost,d.description.replace('100억','150억'),r.recipeCode]);
+  }
+  const readPrices=async()=>(await f.pg.query('SELECT master_star_cost FROM workshop_recipes_v1668 WHERE id=ANY($1::bigint[]) ORDER BY id',[ids])).rows.map(r=>Number(r.master_star_cost));
+  const visible=(await decorateMercenaryCraft(f.env,[])).filter(r=>r.craftScope==='EVOLUTION');
+  assert.deepEqual(visible.map(r=>r.master_star_cost),Array(3).fill(10_000_000_000));
+  await assert.rejects(executeEvolutionCraft(f.env,user,{recipeId:ids[0],requestId:'qa-evolution-legacy-price'},{now:()=>C.opensAt}),/잠겨/);
+  assert.equal(await f.coin(user.id),C.coinCost+17);
+  assert.equal((await updateEvolutionStarCost(f.pg,{releaseCommit})).committed,false);
+  assert.deepEqual(await readPrices(),Array(3).fill(15_000_000_000));
+  const result=await updateEvolutionStarCost(f.pg,{releaseCommit,commit:true});
+  assert.deepEqual(result.recipes.map(r=>r.id),ids);
+  assert.deepEqual(await readPrices(),Array(3).fill(10_000_000_000));
+  assert.equal((await updateEvolutionStarCost(f.pg,{releaseCommit,commit:true})).auditId,result.auditId);
+  assert.equal((await verifyEvolutionRecipes(f.pg)).length,3);
+  const updated=(await decorateMercenaryCraft(f.env,[])).filter(r=>r.craftScope==='EVOLUTION');
+  assert.deepEqual(updated.map(r=>r.craftRevision),[2,2,2]);
 });
 
 test('authenticated workshop route uses the shared account lock and returns refreshed state',async t=>{
