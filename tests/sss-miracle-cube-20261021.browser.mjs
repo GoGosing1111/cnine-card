@@ -53,19 +53,32 @@ test('SSS cube CMS, opening, receipt recovery and art layout on desktop/mobile',
   for(const code of SSS_CUBE_LIMITED_CODES)assert.equal(await page.locator(`[data-limit="${code}"]`).count(),1);
   const [addedCode,addedName]=width===1440?['V-957','하츠']:['V-958','류진'];
   await page.locator('[data-group="limited"]').click();
+  const unlockedLimitsAndRates=[
+   {code:'V-976',limit:'2',rate:'20.25'},
+   {code:'V-987',limit:'3',rate:'0.00000001'},
+   {code:'V-988',limit:'4',rate:'9.74999999'}
+  ];
+  for(const {code,limit,rate} of unlockedLimitsAndRates){
+   await page.locator(`[data-limit="${code}"]`).fill(limit);
+   await page.locator(`[data-card="${code}"]`).fill(rate);
+  }
   await page.locator('#search').fill(addedName);
   assert.equal(await page.locator('#card-inputs article').count(),1);
   const addedRate=page.locator(`[data-card="${addedCode}"]`),addedLimit=page.locator(`[data-limit="${addedCode}"]`);
   assert.equal(await addedRate.inputValue(),'');
   assert.equal(await addedLimit.inputValue(),'');
-  await addedRate.fill('100');
+  await addedRate.fill('70');
   await addedLimit.fill('1');
   await page.locator('#mode').selectOption('ON');
   await page.locator('#save').click();
   await page.waitForFunction(()=>document.querySelector('#admin-status').textContent.includes('저장 완료'));
   await page.reload();
-  assert.equal(await addedRate.inputValue(),'100');
+  assert.equal(await addedRate.inputValue(),'70');
   assert.equal(await addedLimit.inputValue(),'1');
+  for(const {code,limit,rate} of unlockedLimitsAndRates){
+   assert.equal(await page.locator(`[data-limit="${code}"]`).inputValue(),limit);
+   assert.equal(await page.locator(`[data-card="${code}"]`).inputValue(),rate);
+  }
   await page.goto(origin+'/sss-miracle-cube/');
   await page.locator('#open-one').click();
   await page.locator('#result-dialog[open]').waitFor();
@@ -74,6 +87,7 @@ test('SSS cube CMS, opening, receipt recovery and art layout on desktop/mobile',
   await page.locator('#result-confirm').click();
   await page.goto(origin+'/admin/sss-miracle-cube.html');
   await addedRate.fill('');
+  for(const {code} of unlockedLimitsAndRates)await page.locator(`[data-card="${code}"]`).fill('');
   await page.locator('[data-limit="V-973"]').fill('6');
   const normal=page.locator('[data-card="V-021"]');await normal.fill('0.000000001');await page.locator('[data-group="limited"]').click();assert.equal(await page.locator('#save').isDisabled(),true);
   await page.locator('[data-group="normal"]').click();assert.equal(await normal.inputValue(),'0.000000001');await normal.fill('100');await page.locator('#mode').selectOption('ON');

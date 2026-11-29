@@ -22,7 +22,6 @@ for(const postgres of [false,true])test('configured cube stocks ignore sold-out 
  const state=await sssCubeState(f.env,f.user);assert.deepEqual(state.catalog.filter(c=>c.limited&&c.available).map(c=>c.code).sort(),[...SSS_CUBE_LIMITED_CODES].sort());
  for(const code of SSS_CUBE_LIMITED_CODES){await f.save(code);const r=await f.open();assert.equal(r.draws[0].mercenaryCode,code);assert.equal(r.draws[0].serial,1);assert.equal(r.draws[0].stockScope,'SSS_MIRACLE_CUBE');assert.equal(Number((await f.p('SELECT total_copies FROM user_mercenary_cards_v1 WHERE user_id=7 AND mercenary_code=?',code).first()).total_copies),1);}
  assert.deepEqual((await f.p("SELECT * FROM mercenary_limited_stock_v1 WHERE code NOT LIKE 'SSS_MIRACLE_CUBE:%' ORDER BY code").all()).results,before);
- for(const code of ['V-976','V-987','V-988'])assert.equal(state.catalog.find(c=>c.code===code)?.available??false,false);
  assert.equal(await f.p("SELECT quantity FROM cnine_user_inventory WHERE user_id=7 AND item_code='PRIME_REQUIEM_DRAINED_CARD'").first(),null);
  assert.equal((await readJinmuPackOwners(f.env,[7])).has(7),true);assert.equal((await readJokroPackOwners(f.env,[7])).has(7),true);
 });
@@ -35,16 +34,16 @@ test('the cube lists every limited SSS in the codex and adds no odds or stock to
  const limited=codex.cards.filter(card=>card.rank==='SSS'&&card.edition==='LIMITED');
  const rows=state.catalog.filter(card=>card.limited);
  assert.deepEqual(rows.map(c=>c.code).sort(),limited.map(c=>c.code).sort());
- const locked=new Set(['V-976','V-987','V-988']);
  for(const card of limited){
   const row=rows.find(c=>c.code===card.code);
   assert.equal(row.name,card.name);
   assert.equal(row.sourceArt,'/'+card.sourceArt);
-  assert.equal(row.cubeEligible,!locked.has(card.code));
+  assert.equal(row.cubeEligible,true,card.name);
   if(card.code==='V-996')continue;
   assert.equal(row.stockLimit,null);
   assert.equal(row.units,null);
   assert.equal(row.available,false);
+  assert.equal(row.lockReason,'큐브 전용 한도를 등록하세요.');
  }
  assert.equal(state.openingEnabled,true);
  assert.deepEqual(state.policy.cards,{'V-996':SSS_CUBE_TOTAL});
@@ -63,7 +62,7 @@ test('the cube lists every limited SSS in the codex and adds no odds or stock to
 test('CMS limits and odds save together, cannot lower below issued, and stock edits roll back on audit failure',async t=>{
  const f=await setup(t,true);await f.save('V-973');await f.open();let state=await sssCubeState(f.env,f.user);
  await assert.rejects(f.save('V-973',{stockLimits:{...state.policy.stockLimits,'V-973':0}}),{code:'SSS_CUBE_POLICY'});
- assert.throws(()=>validateSssCubePolicy({...state.policy,stockLimits:{'V-976':5}},state.catalog));
+ assert.throws(()=>validateSssCubePolicy({...state.policy,stockLimits:{'V-021':5}},state.catalog));
  const before=(await f.p('SELECT * FROM mercenary_limited_stock_v1 ORDER BY code').all()).results,raw=(await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value;
  f.fail('INSERT INTO admin_logs');await assert.rejects(f.save('V-973',{stockLimits:{...state.policy.stockLimits,'V-973':8}}));f.fail('');
  assert.deepEqual((await f.p('SELECT * FROM mercenary_limited_stock_v1 ORDER BY code').all()).results,before);assert.equal((await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value,raw);

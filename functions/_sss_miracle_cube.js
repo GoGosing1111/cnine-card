@@ -3,9 +3,6 @@ import {MERCENARY_CMS_SEED} from './_mercenary_cms_seed.js';
 import {expandMercenarySkillCatalog} from '../shared/mercenary-cms-model-v1.mjs';
 import {SSS_CUBE_LIMITED_CODES,SSS_CUBE_STOCK_SCOPE,sssCubeStockCode,sssCubeCatalogWithLimits} from '../shared/sss-miracle-cube-stock-v1.mjs';
 import {limitedDeploymentSnapshot} from '../shared/mercenary-limited-deployment-v1.mjs';
-import {ZERO_CODE} from '../shared/mercenary-zero-v1.mjs';
-import {SHIRANUI_CODE} from '../shared/mercenary-shiranui-v1.mjs';
-import {KAIRON_CODE} from '../shared/mercenary-kairon-v1.mjs';
 import {mercenaryAcquisitionEnabled} from '../shared/mercenary-acquisition-release-v1.mjs';
 import {mercenaryCardAcquisitionStatements} from './_mercenary_draw_accounting.js';
 import {limitedPackRandomInt} from './_mercenary_limited_pack.js';
@@ -14,9 +11,7 @@ import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {jointError,readJointBody} from './_joint_request.js';
 
 export const SSS_CUBE_KEY='sss_miracle_cube_policy_20261021_v1',SSS_CUBE_KIND='SSS_MIRACLE_CUBE_OPEN';
-const releasedLimited=new Set(SSS_CUBE_LIMITED_CODES);
-// The three locked entries stay visible alongside the configurable cube rewards.
-const limitedCards=[...releasedLimited,ZERO_CODE,SHIRANUI_CODE,KAIRON_CODE]
+const limitedCards=SSS_CUBE_LIMITED_CODES
  .map(limitedDeploymentSnapshot)
  .filter(card=>card?.rank==='SSS'&&card.edition==='LIMITED');
 const fail=(code,message,status=409)=>jointError('SSS_CUBE_'+code,message,status);
@@ -43,9 +38,9 @@ export async function readSssCubeCatalog(env){
  for(const c of limitedCards){
   const stockCode=sssCubeStockCode(c.code),s=stock.results.find(s=>s.code===stockCode),stockLimit=s?Number(s.stock_limit):null,issued=s?Number(s.issued):0;
   const prepared=Number.isSafeInteger(stockLimit)&&stockLimit>0&&stockLimit<=1_000_000&&Number.isSafeInteger(issued)&&issued>=0&&issued<=stockLimit;
-  const remaining=prepared?stockLimit-issued:null,unlocked=releasedLimited.has(c.code),available=unlocked&&prepared&&remaining>0;
-  catalog.push({code:c.code,name:c.name,rank:'SSS',limited:true,cubeEligible:unlocked,stockCode,stockScope:SSS_CUBE_STOCK_SCOPE,sourceArt:'/'+c.sourceArt.replace(/^\//,''),available,stockLimit,issued,remaining,
-   lockReason:!unlocked?'현재 획득 경로가 잠긴 리미티드입니다.':!prepared?'큐브 전용 한도를 등록하세요.':remaining===0?'큐브 전용 한정 수량이 소진됐습니다.':''});
+  const remaining=prepared?stockLimit-issued:null;
+  catalog.push({code:c.code,name:c.name,rank:'SSS',limited:true,cubeEligible:true,stockCode,stockScope:SSS_CUBE_STOCK_SCOPE,sourceArt:'/'+c.sourceArt.replace(/^\//,''),available:prepared&&remaining>0,stockLimit,issued,remaining,
+   lockReason:!prepared?'큐브 전용 한도를 등록하세요.':remaining===0?'큐브 전용 한정 수량이 소진됐습니다.':''});
  }
  return {catalog,cmsRevision:Number(cms.revision),drawRevision:Number(draw.revision)};
 }
