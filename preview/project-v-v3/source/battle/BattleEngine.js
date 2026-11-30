@@ -34,6 +34,8 @@ import {XBodySwordAnimation} from './XBodySwordAnimation.js';
 import {isXBody} from './XBodySwordModel.mjs';
 import {OverlordSuitAnimation} from './OverlordSuitAnimation.js';
 import {isOverlord} from '../../../../shared/overlord-suit-v1.mjs';
+import {isZsSuit} from '../../../../shared/zs-body-v1.mjs';
+import {ZsBodyAnimation} from './ZsBodyAnimation.js';
 import {SXSuitAnimation} from './SXSuitAnimation.js';
 import {isSxSuit} from '../../../../shared/sx-suit-v1.mjs';
 import {withOccupiedGrid} from './OccupiedGridLayout.js';
@@ -1220,7 +1222,7 @@ export class BaseBattleEngine{
       :null;
     const suitSource=appearanceUrl(battleSuit);
     const weaponSource=weaponAppearanceUrl(weapon);
-    const eligible=pveAllowed&&Boolean(battleSuit&&(isSxSuit(equipmentCode(battleSuit))||isOverlord(equipmentCode(battleSuit))||isZBody(equipmentCode(battleSuit))||isXBody(equipmentCode(battleSuit))||authoredProfile||suitSource));
+    const eligible=pveAllowed&&Boolean(battleSuit&&(isZsSuit(equipmentCode(battleSuit))||isSxSuit(equipmentCode(battleSuit))||isOverlord(equipmentCode(battleSuit))||isZBody(equipmentCode(battleSuit))||isXBody(equipmentCode(battleSuit))||authoredProfile||suitSource));
     this.accountBattleUnitEquipment={battleSuit,weapon};
     this.accountBattleUnitEnabled=false;
     this.syncAccountBattleUnitTile();
@@ -1233,6 +1235,15 @@ export class BaseBattleEngine{
     const unit=this.ensureAccountBattleUnit();
     const suitAppearance=appearanceObject(battleSuit)||{};
     const weaponAppearance=appearanceObject(weapon)||{};
+    if(isZsSuit(equipmentCode(battleSuit))){
+      const epoch=this.playbackEpoch,selection=this.accountBattleUnitEquipment;
+      unit.clearAppearance();
+      const current=()=>epoch===this.playbackEpoch&&!unit.root.destroyed&&this.accountBattleUnitEquipment===selection;
+      const animation=await ZsBodyAnimation.attach(this,unit,current);
+      if(!animation||!current()){animation?.destroy();return false;}
+      unit.setName('');this.accountBattleUnitEnabled=unit.setActive(true,{deployed:false});
+      this.syncAccountBattleUnitTile();this.layoutAccountBattleUnit();this.sortCombatDepth();return this.accountBattleUnitEnabled;
+    }
     if(isSxSuit(equipmentCode(battleSuit))){
       const epoch=this.playbackEpoch;
       unit.clearAppearance();
@@ -1539,6 +1550,9 @@ export class BaseBattleEngine{
       }
       this.triggerAccountBattleUnitBallisticHit(victim,{cameraShake:mode==='area'?4:3.2},this.paceScale||1);
       if(total)this.showAccountBattleUnitDamage(victim,{damage:total,critical,playbackRate:this.paceScale||1});
+      if(isZsSuit(equipmentCode(this.accountBattleUnitEquipment?.battleSuit))){
+        this.updateStatus('ZS-BODY '+(mode==='area'?'랜스 지원 사격':mode==='charge'?'랜스 돌진':'섬광 관통')+' · '+Math.round(total).toLocaleString());return true;
+      }
       const sx=isSxSuit(equipmentCode(this.accountBattleUnitEquipment?.battleSuit));
       if(sx){this.updateStatus('SX슈트 '+(mode==='area'?'창천멸진':mode==='skill'?'청령 검무':'청령 일섬')+' · '+Math.round(total).toLocaleString());return true;}
       const overlord=isOverlord(equipmentCode(this.accountBattleUnitEquipment?.battleSuit));

@@ -144,20 +144,21 @@ export class BattleSuitSkillChipPlayback{
     // Normal receipts during that pose use its active lightning, not a second
     // sword animation waiting behind the body lock.
     const continuousArea=Boolean(this.engine.continuousAreaPlayback&&chip.targeting==='ALL_LIVING_ENEMIES');
-    const started=continuousArea||Boolean(fx.cosmeticOnly)||(!this.sequential&&!fx.deferUntilImpact);
+    const started=fx.startOnCast||continuousArea||Boolean(fx.cosmeticOnly)||(!this.sequential&&!fx.deferUntilImpact);
     const continuousVolley=chip.effectKey==='octaseeker';
     const entry={fx,chip,at,castId,castAtMs:event.combatAtMs,started,continuousArea,continuousVolley,targetId:target.id,targetIds,impacts:new Map(),scheduledImpacts:new Map()};
     this.fx.set(castId,entry);
     if(started&&!chip.silent)this.audio.schedule(chip.effectKey,0,this.rate,{append:true,phase:'launch'});
     if(started)this.reserveVolley(entry);
   }
+  impactKey(entry,hit){return entry.fx.targetImpactTime?String(hit.targetId):Number(hit.hitIndex)||0;}
   reserveVolley(entry){
     if(!(entry.continuousArea||entry.continuousVolley)||entry.scheduledImpacts.size)return;
     // Arm the whole flight before launch. Adding audio lead separately at each
     // contact stretched eight missiles into a queue of frozen arrival frames.
     const {chip,fx,castId}=entry;
-    for(const index of new Set((this.castHits.get(castId)||[]).map(hit=>Number(hit.hitIndex)||0))){
-      const contact=chip.impactOffsetsMs[index]/1000;
+    for(const index of new Set((this.castHits.get(castId)||[]).map(hit=>this.impactKey(entry,hit)))){
+      const contact=fx.targetImpactTime?.(index)??chip.impactOffsetsMs[index]/1000;
       entry.scheduledImpacts.set(index,contact);fx.scheduleImpact?.(index,contact);
     }
     if(!chip.silent)this.audio.schedule(chip.effectKey,0,this.rate,{append:true,phase:'impact',impactTimes:entry.scheduledImpacts,indices:[...entry.scheduledImpacts.keys()]});
@@ -233,7 +234,7 @@ export class BattleSuitSkillChipPlayback{
       if(group.areaDispatched||!(group.areaImpact||group.octaImpact)||group.at>this.clock.time*1000+.001)continue;
       const hits=group.events.filter(e=>e.type==='SKILL_CHIP_HIT');
       if(!hits.every(event=>{
-        const entry=this.fx.get(event.castId||event.chipCode),index=Number(event.hitIndex)||0;
+        const entry=this.fx.get(event.castId||event.chipCode),index=entry?this.impactKey(entry,event):0;
         // Keep the existing lethal-shot drain and area-collision safeguards.
         if(pendingShots&&(entry?.continuousArea||finite(event.targetHpAfter)&&Number(event.targetHpAfter)<=0))return false;
         return (entry?.continuousArea||entry?.continuousVolley)&&entry.started&&this.engine.combatantById(event.targetId)?.id===event.targetId&&
@@ -321,9 +322,9 @@ export class BattleSuitSkillChipPlayback{
             this.reserveVolley(other);
           }
         }
-        const index=Number(event.hitIndex)||0,from=this.clock.time-entry.at;
+        const index=this.impactKey(entry,event),from=this.clock.time-entry.at;
         if(!entry.scheduledImpacts.has(index)){
-          entry.scheduledImpacts.set(index,Math.max(entry.chip.impactOffsetsMs[index]/1000,from+Math.max(entry.fx.impactLeadSeconds?.(index)||0,entry.chip.silent?0:this.audio.presentationLead(this.rate))));
+          entry.scheduledImpacts.set(index,Math.max(entry.fx.targetImpactTime?.(index)??entry.chip.impactOffsetsMs[index]/1000,from+Math.max(entry.fx.impactLeadSeconds?.(index)||0,entry.chip.silent?0:this.audio.presentationLead(this.rate))));
           entry.fx.scheduleImpact?.(index,entry.scheduledImpacts.get(index));
           if(!entry.chip.silent)this.audio.schedule(entry.chip.effectKey,from,this.rate,{append:true,phase:'impact',impactTimes:entry.scheduledImpacts,indices:[index]});
         }
@@ -335,7 +336,11 @@ export class BattleSuitSkillChipPlayback{
       for(const event of group.events){
         if(event.type==='SKILL_CHIP_CAST'){this.cast(event);this.notify(event);}
         else if(event.type==='SKILL_CHIP_HIT'){this.remember(event);this.hit(event);this.notify(event);}
-        else regular.push(event);
+        else if(event.type==='BATTLE_SUIT_WARD'){
+          this.engine.accountBattleUnit?.swordAnimation?.ward?.();
+          for(const row of event.targets||[]){const member=this.engine.combatantById(row.targetId);if(member)this.engine.syncTargetShield(member,row.targetShieldAfter,row.targetMaxShieldAfter);}
+          this.remember(event);this.engine.updateStatus(event.label+' · 아군 전체 보호');this.notify(event);
+        }else regular.push(event);
       }
       if(regular.length){
         const run=(async()=>{

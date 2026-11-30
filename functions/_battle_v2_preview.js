@@ -36,6 +36,7 @@ import {PVP_POWER_BALANCE,pvpPowerEnabled,PVP_POWER_BALANCE_REVIEW,applyPvpPower
 import {Z_BODY_AREA_RELEASE_ENABLED,Z_BODY_AREA_REVIEW,isZBodyAreaActor,createBattleSuitCombatSchedule} from '../shared/z-body-area-skill.mjs';
 import {X_BODY_AREA_RELEASE_ENABLED,X_BODY_AREA_REVIEW,isXBodyAreaActor} from '../shared/x-body-area-skill.mjs';
 import {OVERLORD_RELEASE_ENABLED,isOverlordAreaActor} from '../shared/overlord-suit-v1.mjs';
+import {ZS_BODY,ZS_AREA_SKILL,ZS_AEGIS,isZsSuit,isZsActor,zsVolleyImpactMs} from '../shared/zs-body-v1.mjs';
 import {SX_RELEASE_ENABLED,SX_ATTACK_SPEED,isSxSuit,isSxAreaActor} from '../shared/sx-suit-v1.mjs';
 import {battleSuitIntrinsicDamage} from '../shared/z-body-area-skill.mjs';
 import {buildApocalypseLegion,castApocalypseAction,apocalypseSealed,apocalypseCursed,clearApocalypseStatus,finishApocalypseAction} from './_apocalypse_legion.js';
@@ -534,8 +535,11 @@ const BATTLE_SUIT_SKILL_CHIP_DAMAGE_MULTIPLIER = 4;
 // X-BODY and SX share the PvE firepower adjustment. Apply it once to each
 // regular and shield-piercing component, before skill defense and hit splitting.
 const X_AND_SX_PVE_DAMAGE_MULTIPLIER = 32;
-const battleSuitOutgoingDamageScale = actor =>
-  actor?.battleMode === 'PVE' && (isXBodyAreaActor(actor) || isSxAreaActor(actor)) ? X_AND_SX_PVE_DAMAGE_MULTIPLIER : 1;
+function battleSuitOutgoingDamageScale(actor){
+  if(actor?.battleMode!=='PVE')return 1;
+  if(isZsActor(actor))return X_AND_SX_PVE_DAMAGE_MULTIPLIER*ZS_BODY.relativeShotDamage;
+  return isXBodyAreaActor(actor)||isSxAreaActor(actor)?X_AND_SX_PVE_DAMAGE_MULTIPLIER:1;
+}
 const BATTLE_SUIT_PVE_FIREPOWER = BATTLE_SUIT_PREVIOUS_PVE_FIREPOWER * BATTLE_SUIT_DAMAGE_MULTIPLIER;
 const BATTLE_SUIT_APOCALYPSE_GATE_EXPONENT = 3;
 const APOCALYPSE_FLOOR_GAIN = 1.7;
@@ -1390,10 +1394,11 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
   const independentSupports=[...a,...b].filter(isBattleSuitSupport);
   const zAreaEnabled=Z_BODY_AREA_RELEASE_ENABLED||zAreaReview===true;
   const xAreaEnabled=X_BODY_AREA_RELEASE_ENABLED||xAreaReview===true;
-  const chipActor=SKILL_CHIP_RUNTIME_ENABLED&&isPveBattle?independentSupports.find(actor=>normalizeSkillChipCodes(actor.skillChips).length||(zAreaEnabled&&isZBodyAreaActor(actor))||(xAreaEnabled&&isXBodyAreaActor(actor))||(OVERLORD_RELEASE_ENABLED&&isOverlordAreaActor(actor))||(SX_RELEASE_ENABLED&&isSxAreaActor(actor))):null;
+  const chipActor=SKILL_CHIP_RUNTIME_ENABLED&&isPveBattle?independentSupports.find(actor=>normalizeSkillChipCodes(actor.skillChips).length||(zAreaEnabled&&isZBodyAreaActor(actor))||(xAreaEnabled&&isXBodyAreaActor(actor))||(OVERLORD_RELEASE_ENABLED&&isOverlordAreaActor(actor))||(SX_RELEASE_ENABLED&&isSxAreaActor(actor))||isZsActor(actor)):null;
   // Timed encounters need the same playback clock even without a suit/chip.
   const combatClockEnabled=Boolean(chipActor)||maxCombatDurationMs>0;
-  const chipSchedule=createBattleSuitCombatSchedule(chipActor?.skillChips,zAreaEnabled&&isZBodyAreaActor(chipActor),xAreaEnabled&&isXBodyAreaActor(chipActor),OVERLORD_RELEASE_ENABLED&&isOverlordAreaActor(chipActor),SX_RELEASE_ENABLED&&isSxAreaActor(chipActor));
+  const chipSchedule=createBattleSuitCombatSchedule(chipActor?.skillChips,zAreaEnabled&&isZBodyAreaActor(chipActor),xAreaEnabled&&isXBodyAreaActor(chipActor),OVERLORD_RELEASE_ENABLED&&isOverlordAreaActor(chipActor),SX_RELEASE_ENABLED&&isSxAreaActor(chipActor),isZsActor(chipActor));
+  let nextWardMs=isZsActor(chipActor)?ZS_AEGIS.openingDelayMs:Infinity;
   const chipRandom=seededRandom((Number(seed)^0x534b494c)>>>0);
   const zAreaRandom=seededRandom((Number(seed)^0x534b494c)>>>0);
   const pendingChipHits=[];
@@ -1409,11 +1414,21 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
   };
   // Opening effects are one atomic server action, rendered before normal turns.
   stampCombatGroup(0,0,true);
-  const nextChipMs=()=>Math.min(chipSchedule.peek()?.atMs??Infinity,pendingChipHits[0]?.atMs??Infinity);
+  const nextChipMs=()=>Math.min(chipSchedule.peek()?.atMs??Infinity,pendingChipHits[0]?.atMs??Infinity,nextWardMs);
   const resolveChipStep=()=>{
     const nextCast=chipSchedule.peek(),pending=pendingChipHits[0];
     const from=timeline.length;
-    if(pending&&pending.atMs<=(nextCast?.atMs??Infinity)){
+    if(nextWardMs<Infinity&&nextWardMs<=Math.min(nextCast?.atMs??Infinity,pending?.atMs??Infinity)){
+      combatMs=nextWardMs;nextWardMs+=ZS_AEGIS.intervalMs;
+      const side=chipActor.side==='A'?a:b;
+      const targets=alive(side).filter(card=>card.hp>0&&card.battleActive!==false).map(card=>{
+        const before=card.shield;
+        card.shield=Math.max(before,Math.ceil(card.maxHp*ZS_AEGIS.maximumHpShare));
+        card.maxShield=Math.max(card.maxShield||0,card.shield);
+        return {targetId:card.id,shieldBefore:before,targetShieldAfter:card.shield,targetMaxShieldAfter:card.maxShield,targetMaxHp:card.maxHp};
+      });
+      emitTimeline(timeline,clock,'BATTLE_SUIT_WARD',{actorId:chipActor.id,actorKind:'BATTLE_SUIT',skillCode:ZS_AEGIS.code,label:ZS_AEGIS.name,targets,intervalMs:ZS_AEGIS.intervalMs});
+    }else if(pending&&pending.atMs<=(nextCast?.atMs??Infinity)){
       pendingChipHits.shift();combatMs=pending.atMs;
       const target=pending.target;
       if(target.alive&&target.hp>0){
@@ -1434,9 +1449,11 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
       const count=chip.impactOffsetsMs.length,castId=`${chip.code}:${cast.activation}`,calculations=[];
       // Fixed-timer skills do not fire twice as often on SX. Only its basic
       // shots prorate Apocalypse piercing damage over the shorter interval.
-      const skillPierceInterval=isSxAreaActor(chipActor)
+      const skillPierceInterval=(isSxAreaActor(chipActor)||isZsActor(chipActor))
         ? BATTLE_SUIT_REFERENCE_CYCLE/chipActor.independentShotsPerCycle : chipActor.independentFireInterval;
-      for(const target of targets){
+      const lanceVolley=chip.code===ZS_AREA_SKILL.code;
+      if(lanceVolley)targets.sort((left,right)=>left.slot-right.slot||String(left.id).localeCompare(String(right.id)));
+      for(const [targetIndex,target] of targets.entries()){
         const hit=hitResult(chipActor,target,rng,Math.max(.1,Number(chipActor.independentAttackMultiplier||1)),false,hitOptions);
         const basePrimary=hit.dodge?0:Math.max(1,Math.round(Number(hit.damage||0)/Math.max(1,chipActor.independentShotsPerCycle)*battleSuitFirepowerBeforeV2011(chipActor,target)))*BATTLE_SUIT_SKILL_CHIP_DAMAGE_MULTIPLIER*battleSuitOutgoingDamageScale(chipActor);
         const basePierce=hit.dodge?0:apocalypseSuitPierce(chipActor,target,BATTLE_SUIT_SKILL_CHIP_DAMAGE_MULTIPLIER,skillPierceInterval);
@@ -1450,7 +1467,7 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
         const total=Math.round(unmitigatedTotal*defenseScale),pierceTotal=Math.min(total,Math.round(calculate(basePierce)*defenseScale));
         const parts=splitSkillChipDamage(total-pierceTotal,count),pierceParts=splitSkillChipDamage(pierceTotal,count);
         calculations.push({targetId:target.id,baseDamage:basePrimary+basePierce,calculatedDamage:total,...(skillDefensePercent>0?{battleSuitSkillDefensePercent:skillDefensePercent,unmitigatedDamage:unmitigatedTotal}:{}),dodge:hit.dodge,critical:hit.critical});
-        for(let i=0;i<count;i++)pendingChipHits.push({atMs:cast.atMs+chip.impactOffsetsMs[i],target,damage:parts[i],pierce:pierceParts[i],chipCode:chip.code,castId,hitIndex:i,hitCount:count,critical:hit.critical,baseDamage:basePrimary+basePierce,multiplier:chip.damageMultiplier,skillDefensePercent,...(chip.intrinsic?{intrinsic:true}:{}),...(area?{targeting:chip.targeting}:{})});
+        for(let i=0;i<count;i++)pendingChipHits.push({atMs:cast.atMs+(lanceVolley?zsVolleyImpactMs(targetIndex,targets.length):chip.impactOffsetsMs[i]),target,damage:parts[i],pierce:pierceParts[i],chipCode:chip.code,castId,hitIndex:i,hitCount:count,critical:hit.critical,baseDamage:basePrimary+basePierce,multiplier:chip.damageMultiplier,skillDefensePercent,...(chip.intrinsic?{intrinsic:true}:{}),...(area?{targeting:chip.targeting}:{})});
       }
       const first=calculations[0];
       emitTimeline(timeline,clock,'SKILL_CHIP_CAST',{actorId:chipActor.id,actorKind:'BATTLE_SUIT',damageSource:chip.intrinsic?'BATTLE_SUIT_INTRINSIC_SKILL':'BATTLE_SUIT_SKILL_CHIP',targetId:primary.id,chipCode:chip.code,effectKey:chip.effectKey,castId,activation:cast.activation,intervalMs:chip.intervalMs,impactOffsetsMs:chip.impactOffsetsMs,effectDurationMs:chip.effectDurationMs,baseDamage:first.baseDamage,damageMultiplier:chip.damageMultiplier,calculatedDamage:calculations.reduce((sum,row)=>sum+row.calculatedDamage,0),...(first.battleSuitSkillDefensePercent>0?{battleSuitSkillDefensePercent:first.battleSuitSkillDefensePercent,unmitigatedDamage:first.unmitigatedDamage}:{}),dodge:first.dodge,critical:first.critical,label:chip.name,...(area?{targeting:chip.targeting,targetIds:targets.map(target=>target.id),targets:calculations}:{})});
@@ -1594,7 +1611,7 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
     // SX can fire inside the legacy .001 minimum. Reapplying that minimum
     // after every support shot moves a ready card's deadline forward forever.
     // Drain its exact gauge crossing while retaining the old rule for other suits.
-    const fastSxSupport=independentSupports.some(support=>isSxAreaActor(support)&&support.independentFireInterval<.001);
+    const fastSxSupport=independentSupports.some(support=>(isSxAreaActor(support)||isZsActor(support))&&support.independentFireInterval<.001);
     const minimumGaugeStep=cooperative?.turnClockVersion>=2||(!cooperative&&iconRuntime)||fastSxSupport||actors.some(card=>card.speed*.001>=100)?0:.001;
     const gaugeReadyAt=clock+Math.max(minimumGaugeStep,gaugeDt);
     const reservedMercenary=mercenaryTurns.pending(mercenaryActionAvailable);
@@ -2161,7 +2178,7 @@ export function buildBattleSuitFighter(battleSuit = {}, index = 5) {
   fighter.usesSpeedGauge = false;
   fighter.consumesBattleAction = false;
   fighter.independentShotsPerCycle = Math.max(1, Math.round(cadence.shotsPerCycle));
-  fighter.independentAttackSpeed = isSxSuit(code)?SX_ATTACK_SPEED:1;
+  fighter.independentAttackSpeed = (isSxSuit(code)||isZsSuit(code))?SX_ATTACK_SPEED:1;
   // Attack speed changes the firing interval independently of the per-hit divisor.
   fighter.independentFireInterval = BATTLE_SUIT_REFERENCE_CYCLE / fighter.independentShotsPerCycle / fighter.independentAttackSpeed;
   fighter.independentOpeningDelay = fighter.independentFireInterval * .35;

@@ -14,6 +14,8 @@ import { burningEventIsLive } from './_burning_event_access.js';
 import { handleSkillChips,skillChipPayload,equippedSkillChipCodes } from './_skill_chips.js';
 import {H_BODY_ITEM,ensureHBodyEquipment} from './_battle_suit_h_body.js';
 import {SZ_BODY_BY_CODE,ensureSzBodyEquipment} from './_battle_suit_sz_body.js';
+import {ZS_BODY,isZsSuit} from '../shared/zs-body-v1.mjs';
+import {ZS_UPGRADE_KEY,ensureZsBodyEquipment} from './_battle_suit_zs_body.js';
 import {X_BODY_ITEM,X_BODY_UPGRADE_KEY,ensureXBodyEquipment} from './_battle_suit_x_body.js';
 import {OVERLORD_ITEM,OVERLORD_UPGRADE_KEY,ensureOverlordEquipment,displayOverlordDescription} from './_battle_suit_overlord.js';
 import {ensureZBodySwordAppearance,Z_SWORD_APPEARANCE_KEY} from './_battle_suit_z_sword.js';
@@ -86,7 +88,7 @@ function normalizeTitleFontPreset(value){const x=String(value||'').trim().toUppe
 function parseJson(value,fallback={}){try{const x=typeof value==='string'?JSON.parse(value):value;return x&&typeof x==='object'?x:fallback}catch{return fallback}}
 function itemPower(total){const safe=cleanInt(total,0,100000000),pve=Math.floor(safe*.9);return {total:safe,pve,pvp:safe-pve}}
 function equipmentPowerForSlot(slot,input={}){
-  if(slot===BATTLE_SUIT_SLOT){const pve=cleanInt(input.pvePower??input.totalPower,0,100000000);return {total:pve,pve,pvp:0}}
+  if(slot===BATTLE_SUIT_SLOT){const pve=cleanInt(input.pvePower??input.totalPower,0,isZsSuit(input.code)?ZS_BODY.pvePower:100000000);return {total:pve,pve,pvp:0}}
   return itemPower(input.totalPower);
 }
 function isAdmin(user){return Boolean(user&&String(user.role||'').toUpperCase()==='OWNER')}
@@ -125,7 +127,7 @@ export async function ensureEquipmentFoundation(env){
     'safe_runtime_upgrade_v1490_new_equipment_drop_quarantine','safe_runtime_upgrade_v1338_garage_system',
     'safe_runtime_upgrade_v1533_territory_commander_title','safe_runtime_upgrade_v1953_project_v_battle_suits',
     'safe_runtime_upgrade_v1959_battle_suit_01_female','safe_runtime_upgrade_v1969_battle_suit_power_tiers',
-    'safe_runtime_upgrade_v2066_h_body','safe_runtime_upgrade_v2124_sz_body',Z_SWORD_APPEARANCE_KEY,X_BODY_UPGRADE_KEY,OVERLORD_UPGRADE_KEY,ACHIEVEMENT_TITLES_KEY,ACHIEVEMENT_TITLE_POWER_KEY,PREDICTION_TITLE_KEY,ASURA_TITLE_KEY,SUPPORTER_BLUE_BEAST_TITLES_KEY,RAID_BUS_DRIVER_TITLE_KEY,SECRET_POLICE_TITLE_KEY,ADMINISTRATION_TITLE_KEY,FLAG_BRIGADE_TITLE_KEY
+    'safe_runtime_upgrade_v2066_h_body','safe_runtime_upgrade_v2124_sz_body',Z_SWORD_APPEARANCE_KEY,X_BODY_UPGRADE_KEY,OVERLORD_UPGRADE_KEY,ZS_UPGRADE_KEY,ACHIEVEMENT_TITLES_KEY,ACHIEVEMENT_TITLE_POWER_KEY,PREDICTION_TITLE_KEY,ASURA_TITLE_KEY,SUPPORTER_BLUE_BEAST_TITLES_KEY,RAID_BUS_DRIVER_TITLE_KEY,SECRET_POLICE_TITLE_KEY,ADMINISTRATION_TITLE_KEY,FLAG_BRIGADE_TITLE_KEY
   ],async()=>{
     const markerV1231=await env.DB.prepare("SELECT value FROM app_meta WHERE key='safe_runtime_upgrade_v1231_character_equipment_titles'").first();
     if(markerV1231?.value!=='1'){
@@ -535,6 +537,7 @@ export async function ensureEquipmentFoundation(env){
     await ensureZBodySwordAppearance(env);
     await ensureXBodyEquipment(env);
     await ensureOverlordEquipment(env);
+    await ensureZsBodyEquipment(env);
     await ensureAchievementTitles(env);
     await ensurePredictionTitle(env);
     await ensureAsuraTitle(env);
@@ -1061,7 +1064,7 @@ export async function handleEquipment({path,request,env,deps}){
     const supplyEnabled=current?current.supply_enabled!==0:false;
     const supplyWeight=current?cleanWeight(current.supply_weight,0):0;
     // 배틀슈트 전투력은 PVE 전용이다. CMS 입력과 무관하게 PVP 값은 항상 0으로 저장한다.
-    const power=equipmentPowerForSlot(slot,b),isActive=cleanBool(b.isActive),isPublic=cleanBool(b.isPublic);
+    const power=equipmentPowerForSlot(slot,{...b,code}),isActive=cleanBool(b.isActive),isPublic=cleanBool(b.isPublic);
     const args=[code,name,slot,subtype,normalizeEquipmentRarity(b.rarity),cleanText(b.image,500),cleanText(b.description,500),power.total,power.pve,power.pvp,isActive?1:0,isPublic?1:0,cleanInt(b.sortOrder,0,100000),supplyEnabled?1:0,supplyWeight];
 
     if(id){
