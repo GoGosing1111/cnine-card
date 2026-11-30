@@ -163,6 +163,20 @@ export const SUPPORT_PACKAGE_CURRENCY=Object.freeze({...SUPPORT_PACKAGE,
     .map(item=>Object.freeze({...item,quantity:currencyPackageQuantities[item.code]})))
 });
 export const SUPPORT_PACKAGE_OFFERS=Object.freeze([SUPPORT_PACKAGE,SUPPORT_PACKAGE_CURRENCY]);
+export const SUPPORT_PACKAGE_TRIPLE_EVENT=Object.freeze({
+  eventCode:'SUPPORT_PACKAGE_1PLUS2_20261130',startsAt:'2026-11-30T00:00:00+09:00',endsAt:'2026-12-03T00:00:00+09:00',
+  label:'11월 30일 ~ 12월 2일 23:59',detail:'한국시간 · 12월 3일 00:00부터 1+1 적용',
+  notice:'49,800원 1+2 이벤트 · 11월 30일부터 12월 2일 23:59까지 (한국시간)'
+});
+const tripleStart=Date.parse(SUPPORT_PACKAGE_TRIPLE_EVENT.startsAt),tripleEnd=Date.parse(SUPPORT_PACKAGE_TRIPLE_EVENT.endsAt);
+const tripleOffers=Object.freeze(SUPPORT_PACKAGE_OFFERS.map(base=>Object.freeze({
+  ...base,packageQuantity:3,eventCode:SUPPORT_PACKAGE_TRIPLE_EVENT.eventCode,eventLabel:'1+2 이벤트',
+  coins:base.coins+base.coins/2,
+  items:Object.freeze(base.items.map(item=>Object.freeze({...item,quantity:item.quantity+Math.ceil(item.quantity/2)})))
+})));
+export function supportPackageOffersAt(now){
+  return now>=tripleStart&&now<tripleEnd?tripleOffers:SUPPORT_PACKAGE_OFFERS;
+}
 // Display metadata stays outside immutable order/fulfillment products.
 const NOVEMBER_LEGACY_DEADLINE=Object.freeze({
   eventCode:'SUPPORT_PACKAGE_BOGO_20261101',endsAt:'2026-11-04T00:00:00+09:00',
@@ -182,19 +196,27 @@ const NOVEMBER15_DEADLINE=Object.freeze({
 export const SUPPORT_PACKAGE_EVENT_DEADLINE=Object.freeze({
   eventCode:SUPPORT_PACKAGE.eventCode,endsAt:null,label:'상시 판매',notice:'49,800원 1+1 패키지 상시 판매'
 });
-export const supportPackageEventDeadline=product=>[SUPPORT_PACKAGE_EVENT_DEADLINE,NOVEMBER15_DEADLINE,NOVEMBER6_DEADLINE,NOVEMBER_LEGACY_DEADLINE].find(d=>d.eventCode===product?.eventCode)||null;
+export const supportPackageEventDeadline=product=>[SUPPORT_PACKAGE_TRIPLE_EVENT,SUPPORT_PACKAGE_EVENT_DEADLINE,NOVEMBER15_DEADLINE,NOVEMBER6_DEADLINE,NOVEMBER_LEGACY_DEADLINE].find(d=>d.eventCode===product?.eventCode)||null;
 export const SUPPORT_PACKAGE_SALES_ENDS_AT=null;
 export const supportPackageSalesOpen=(now=Date.now())=>Number.isFinite(now);
 const novemberProducts=[SUPPORT_PACKAGE_500T_BOGO,SUPPORT_PACKAGE_NOVEMBER_BOGO,SUPPORT_PACKAGE_SCROLLS_400_BOGO];
-const quantityProducts=[...SUPPORT_PACKAGE_OFFERS,SUPPORT_PACKAGE_NOVEMBER15_PETS,SUPPORT_PACKAGE_NOVEMBER15,SUPPORT_PACKAGE_NOVEMBER6,...novemberProducts];
+const quantityProducts=[...SUPPORT_PACKAGE_OFFERS,...tripleOffers,SUPPORT_PACKAGE_NOVEMBER15_PETS,SUPPORT_PACKAGE_NOVEMBER15,SUPPORT_PACKAGE_NOVEMBER6,...novemberProducts];
 const fulfillmentBySnapshot=new Map(quantityProducts.map(product=>[JSON.stringify(product),product]));
 for(const historical of [SUPPORT_PACKAGE_UNIT,SUPPORT_PACKAGE_LEGACY_BOGO])fulfillmentBySnapshot.set(JSON.stringify(historical),SUPPORT_PACKAGE_LEGACY_BOGO);
 export const isSupportPackageProduct=product=>fulfillmentBySnapshot.has(JSON.stringify(product));
 export const supportPackageFulfillment=product=>fulfillmentBySnapshot.get(JSON.stringify(product))??null;
 export const SUPPORT_PACKAGE_MAX_QUANTITY=100;
 export const supportPackageQuantityValid=n=>Number.isInteger(n)&&n>=1&&n<=SUPPORT_PACKAGE_MAX_QUANTITY;
+// An application accepted during the promotion keeps its terms when payment is confirmed later.
+export function supportPackageOrderOffer(order){
+  const product=supportPackageFulfillment(order?.product);
+  if(order?.status==='PENDING'&&SUPPORT_PACKAGE_OFFERS.includes(product)){
+    return supportPackageOffersAt(order.createdAt).find(offer=>offer.code===product.code);
+  }
+  return product;
+}
 export function supportPackageOrderProduct(order){
-  let product=supportPackageFulfillment(order?.product);const quantity=order?.quantity??1;
+  let product=supportPackageOrderOffer(order);const quantity=order?.quantity??1;
   if(!product||!supportPackageQuantityValid(quantity)||!quantityProducts.includes(product)&&quantity!==1)return null;
   // The 500-trillion increase also applies when an existing November application is paid.
   // Preserve the application snapshot, other items and completed/rejected historical terms.

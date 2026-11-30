@@ -1,6 +1,6 @@
 import {readPackageCoinAccounting,packageCoinGuardStatements} from './_package_coin_accounting.js';
 import {planPackageGuaranteeNotice,packageGuaranteeNoticeStatements} from './_support_package_guarantee_notice.js';
-import {SUPPORT_PACKAGE,SUPPORT_PACKAGE_OFFERS,LIMITED_SHARD,supportPackageFulfillment,supportPackageOrderProduct,supportPackageQuantityValid,supportPackageClientAllowed,supportPackageSummary,SUPPORT_PACKAGE_EVENT_DEADLINE,supportPackageSalesOpen} from '../shared/support-package-v1.mjs';
+import {supportPackageOffersAt,LIMITED_SHARD,supportPackageOrderOffer,supportPackageOrderProduct,supportPackageQuantityValid,supportPackageClientAllowed,supportPackageSummary,supportPackageEventDeadline,supportPackageSalesOpen} from '../shared/support-package-v1.mjs';
 import {SUPPORT_PACKAGE_BONUS_CODE,supportPackageBonusKey,supportPackageBonusState,supportPackageWithBonus,supportPackageHasBonus,supportPackageAdvanceBonus} from '../shared/support-package-v1.mjs';
 import {supportAccountEligible,supportBenefits,canManageSupport} from '../shared/server-support-v1.mjs';
 import {passSubscription} from '../shared/supporter-season-pass-v1.mjs';
@@ -59,21 +59,26 @@ export async function issuePackage(env,user,body,now=Date.now()){
  if(!supportPackageQuantityValid(quantity))fail('QUANTITY','신청 횟수는 1~100회 사이의 정수로 입력하세요.');
  const id=Number(user.id),{account,support,config}=await eligibility(env,id,now),key='support_package_application_v1:'+id+':'+body.requestId;
  // Keep the original request signature for retries from clients predating product selection.
- const payload=JSON.stringify(body.productCode===undefined?(quantity===1?[id]:[id,quantity]):[id,quantity,body.productCode]);
+ const signature=body.productCode===undefined?(quantity===1?[id]:[id,quantity]):[id,quantity,body.productCode];
+ if(body.eventCode!==undefined)signature.push(body.eventCode);
+ const payload=JSON.stringify(signature);
  const previous=await receipt(env,key,payload);if(previous)return applicationResult(env,id,previous,now);
  if(!supportPackageSalesOpen(now))fail('CLOSED','패키지 판매가 종료되었습니다. 기존 신청은 운영자가 확인 후 처리합니다.',410);
  const old=await pendingOrder(env,id);
  if(old&&body.quantity!==undefined&&quantity!==(old.order.quantity??1))fail('QUANTITY_CONFLICT','접수된 신청의 횟수는 변경할 수 없습니다. 기존 신청을 확인해 주세요.',409);
  if(old&&body.productCode!==undefined&&body.productCode!==old.order.product.code)fail('PRODUCT_CONFLICT','이미 접수된 신청의 패키지는 변경할 수 없습니다. 기존 신청을 확인해 주세요.',409);
- const selected=old?.order.product??SUPPORT_PACKAGE_OFFERS.find(offer=>offer.code===(body.productCode===undefined?SUPPORT_PACKAGE.code:body.productCode));
+ const offers=supportPackageOffersAt(now);
+ const selected=old?supportPackageOrderOffer(old.order):offers.find(offer=>offer.code===(body.productCode??offers[0].code));
  if(!selected)fail('PRODUCT','구매할 패키지를 다시 선택해 주세요.');
+ if(body.eventCode!==undefined&&body.eventCode!==selected.eventCode)fail('OFFER_CHANGED','이벤트 구성이 변경되었습니다. 현재 구성을 확인한 뒤 다시 신청해 주세요.',409);
  await deleteExpiredSupportMessages(env,now,id);await ensureJointAtomicSchema(env);
  const order=old?.order||{version:1,quantity,id:id+'_'+body.requestId,userId:id,nickname:account.nickname,product:selected,status:'PENDING',revision:0,createdAt:now,eligibleUntil:support.state.endsAt};
  const product=await quotePackage(env,order);if(!product)fail('PRODUCT','신청 시점의 상품 구성을 확인해야 합니다.',409);
  // Reissuing bank instructions keeps the same pending order and never repeats its owner alert.
  const campaign='support_package_bank_v1:'+id+':'+body.requestId;
  const result={ok:true,order,campaignKey:campaign,issuedAt:now,expiresAt:now+SUPPORT_BANK_MESSAGE_TTL,replayed:false};
- const message=`패키지 구매 계좌 안내\n\n케이뱅크 100129930071\n예금주: 오대현\n결제 금액: ${product.priceWon.toLocaleString('ko-KR')}원\n신청 횟수: ${order.quantity??1}회\n\n${product.eventLabel} · 패키지 총 ${product.packageQuantity}개\n${supportPackageSummary(product)}\n${SUPPORT_PACKAGE_EVENT_DEADLINE.notice}\n신청 번호: ${order.id}\n\n반드시 게임 닉네임으로 입금해 주세요.\n같은 신청에 중복 입금하지 마세요. 운영자의 입금 확인 후 패키지가 지급됩니다. 시즌패스 기간은 연장되지 않습니다. 패키지 코인은 승부예측에 사용할 수 없습니다.\n계좌 안내 메시지는 발급 시점부터 5분 뒤 자동 삭제됩니다. 신청 기록은 유지됩니다.`;
+ const deadlineNotice=supportPackageEventDeadline(product)?.notice??product.eventLabel;
+ const message=`패키지 구매 계좌 안내\n\n케이뱅크 100129930071\n예금주: 오대현\n결제 금액: ${product.priceWon.toLocaleString('ko-KR')}원\n신청 횟수: ${order.quantity??1}회\n\n${product.eventLabel} · 패키지 총 ${product.packageQuantity}개\n${supportPackageSummary(product)}\n${deadlineNotice}\n신청 번호: ${order.id}\n\n반드시 게임 닉네임으로 입금해 주세요.\n같은 신청에 중복 입금하지 마세요. 운영자의 입금 확인 후 패키지가 지급됩니다. 시즌패스 기간은 연장되지 않습니다. 패키지 코인은 승부예측에 사용할 수 없습니다.\n계좌 안내 메시지는 발급 시점부터 5분 뒤 자동 삭제됩니다. 신청 기록은 유지됩니다.`;
  const DB=env.DB,token=crypto.randomUUID(),tokens=[],p=(sql,...a)=>DB.prepare(sql).bind(...a),guard=(test,args)=>{const t=token+tokens.length;tokens.push(t);return jointGuard(DB,t,test,args);};
  try{await DB.batch([
   ...(DB.dialect==='postgres'?[p('SELECT id FROM users WHERE id=? FOR UPDATE',id),p('SELECT key FROM app_meta WHERE key IN (?,?) ORDER BY key FOR UPDATE',support.key,config.key)]:[]),
@@ -82,7 +87,7 @@ export async function issuePackage(env,user,body,now=Date.now()){
   guard('NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)',[key]),
   ...(old?[guard('EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',[pendingKey(id),order.id,orderKey(order.id),old.raw])]:[
    guard('NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)',[pendingKey(id)]),p('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP)',pendingKey(id),order.id),p('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP)',orderKey(order.id),JSON.stringify(order)),
-   p("INSERT INTO user_messages(user_id,sender_type,title,body,message_type,campaign_key,created_at) VALUES(1,'SYSTEM',?,?,'SYSTEM',?,?)",'[패키지 구매 접수] '+account.nickname,`${account.nickname} (ID ${id})님의 패키지 구매 신청이 접수되었습니다.\n\n금액: ${product.priceWon.toLocaleString('ko-KR')}원\n신청 횟수: ${order.quantity??1}회\n구성: ${product.eventLabel} · 패키지 총 ${product.packageQuantity}개\n${supportPackageSummary(product)}\n${SUPPORT_PACKAGE_EVENT_DEADLINE.notice}\n신청 번호: ${order.id}\n\nOWNER CMS → 후원 관리 → 패키지 구매 접수에서 확인해 주세요. 실제 입금 확인 후 지급 처리할 수 있습니다.`, 'support_package_owner_alert_v1:'+order.id,new Date(now).toISOString())
+   p("INSERT INTO user_messages(user_id,sender_type,title,body,message_type,campaign_key,created_at) VALUES(1,'SYSTEM',?,?,'SYSTEM',?,?)",'[패키지 구매 접수] '+account.nickname,`${account.nickname} (ID ${id})님의 패키지 구매 신청이 접수되었습니다.\n\n금액: ${product.priceWon.toLocaleString('ko-KR')}원\n신청 횟수: ${order.quantity??1}회\n구성: ${product.eventLabel} · 패키지 총 ${product.packageQuantity}개\n${supportPackageSummary(product)}\n${deadlineNotice}\n신청 번호: ${order.id}\n\nOWNER CMS → 후원 관리 → 패키지 구매 접수에서 확인해 주세요. 실제 입금 확인 후 지급 처리할 수 있습니다.`, 'support_package_owner_alert_v1:'+order.id,new Date(now).toISOString())
   ]),
   p("INSERT INTO user_messages(user_id,sender_type,title,body,message_type,campaign_key,created_at) VALUES(?,'SYSTEM',?,?,?,?,?)",id,'[패키지 구매] '+product.priceWon.toLocaleString('ko-KR')+'원 계좌 안내 · 5분 후 삭제',message,SUPPORT_BANK_MESSAGE_TYPE,campaign,new Date(now).toISOString()),
   p('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP)',key,JSON.stringify({payload,result})),...tokens.map(t=>jointGuardEnd(DB,t))
@@ -137,12 +142,13 @@ export async function processPackage(env,admin,body,now=Date.now()){
  ]);}catch(error){const prior=await receipt(env,key,payload);if(prior)return prior;if(await raw(env,orderKey(order.id))!==before)fail('REVISION','이미 처리된 신청입니다. 새로고침해 주세요.',409);throw error;}
  return result;
 }
-export async function handleSupportPackage({path,request,env,user,deps,now}){
+export async function handleSupportPackage({path,request,env,user,deps,now=Date.now()}){
+ const offers=supportPackageOffersAt(now);
  if(path==='admin/server-support/package/alerts'){
   if(!canManageSupport(user))fail('ADMIN','패키지 관리는 핑크빛유두 전용입니다.',403);
   if(request.method!=='GET')fail('METHOD','지원하지 않는 요청입니다.',405);
   const rows=await env.DB.prepare("SELECT o.value,u.nickname FROM app_meta p JOIN app_meta o ON o.key='support_package_order_v1:'||p.value JOIN users u ON p.key='support_package_pending_v1:'||u.id WHERE p.key LIKE 'support_package_pending_v1:%' ORDER BY p.updated_at ASC").all();
-  return {product:SUPPORT_PACKAGE,pending:await Promise.all(rows.results.map(async r=>{const o=JSON.parse(r.value);return {id:o.id,userId:o.userId,nickname:r.nickname,createdAt:o.createdAt,quantity:o.quantity??1,product:await quotePackage(env,o)};}))};
+  return {product:offers[0],pending:await Promise.all(rows.results.map(async r=>{const o=JSON.parse(r.value);return {id:o.id,userId:o.userId,nickname:r.nickname,createdAt:o.createdAt,quantity:o.quantity??1,product:await quotePackage(env,o)};}))};
  }
  const admin=path==='admin/server-support/package';
  if(admin){
@@ -153,7 +159,7 @@ export async function handleSupportPackage({path,request,env,user,deps,now}){
     env.DB.prepare("SELECT o.value,u.nickname FROM app_meta p JOIN app_meta o ON o.key='support_package_order_v1:'||p.value JOIN users u ON p.key='support_package_pending_v1:'||u.id WHERE p.key LIKE 'support_package_pending_v1:%' ORDER BY p.updated_at ASC").all(),
     env.DB.prepare("SELECT value FROM app_meta WHERE key LIKE 'support_package_order_v1:%' ORDER BY updated_at DESC LIMIT 50").all()
    ]);
-   return {product:SUPPORT_PACKAGE,pending:await Promise.all(pending.results.map(async r=>{const order=JSON.parse(r.value);return {...order,nickname:r.nickname,quotedFulfillment:await quotePackage(env,order)};})),recent:recent.results.map(r=>JSON.parse(r.value)).filter(r=>r.status!=='PENDING')};
+   return {product:offers[0],pending:await Promise.all(pending.results.map(async r=>{const order=JSON.parse(r.value);return {...order,nickname:r.nickname,quotedFulfillment:await quotePackage(env,order)};})),recent:recent.results.map(r=>JSON.parse(r.value)).filter(r=>r.status!=='PENDING')};
   }
   if(request.method==='POST'){
    const body=await readJointBody(request,{fields:['orderId','action','expectedRevision','requestId','note']});if(!validOrder(body.orderId))fail('INPUT','신청 번호를 확인하세요.');
@@ -169,10 +175,10 @@ export async function handleSupportPackage({path,request,env,user,deps,now}){
     env.DB.prepare("SELECT value FROM app_meta WHERE key LIKE ? ESCAPE '!' ORDER BY updated_at DESC LIMIT 5").bind(orderKey(Number(user.id)+'!_')+'%').all(),
     readBonusProgress(env,user.id)
    ]);
-   return {product:pending?supportPackageFulfillment(pending.order.product):SUPPORT_PACKAGE,products:SUPPORT_PACKAGE_OFFERS,pending:pending?.order??null,bonusProgress:pending&&supportPackageHasBonus(pending.order.product)&&pending.order.product.bonusPolicy!==SUPPORT_PACKAGE_BONUS_CODE?(await readBonusProgress(env,user.id,pending.order.product.bonusPolicy)).state:bonus.state,recent:recent.results.map(r=>JSON.parse(r.value)),salesOpen:supportPackageSalesOpen(now),serverNow:now};
+   return {product:pending?supportPackageOrderOffer(pending.order):offers[0],products:offers,pending:pending?.order??null,bonusProgress:pending&&supportPackageHasBonus(pending.order.product)&&pending.order.product.bonusPolicy!==SUPPORT_PACKAGE_BONUS_CODE?(await readBonusProgress(env,user.id,pending.order.product.bonusPolicy)).state:bonus.state,recent:recent.results.map(r=>JSON.parse(r.value)),salesOpen:supportPackageSalesOpen(now),serverNow:now};
   }
   if(path==='server-support/package/apply'&&request.method==='POST'){
-   const body=await readJointBody(request,{fields:['requestId','quantity','productCode']});await deps.ensureMessages?.(env);
+   const body=await readJointBody(request,{fields:['requestId','quantity','productCode','eventCode']});await deps.ensureMessages?.(env);
    return deps.withUserMutationLock(env,user.id,path,()=>issuePackage(env,user,body,(deps.now||Date.now)()));
   }
  }
