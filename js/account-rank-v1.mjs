@@ -1,7 +1,7 @@
-import {POLICY,RANKS,rankForLevel,percent} from '../shared/account-ranks-v1.mjs?v=20261130-high-command';
+import {POLICY,RANKS,rankForLevel,rankIconUrl,percent} from '../shared/account-ranks-v1.mjs?v=20261130-high-command-frame1';
 import {jointAccountRequest as request} from './joint-account-transport.mjs';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const art=(r,size=96)=>`/assets/ui/account-ranks-v2/${r.code.toLowerCase()}-${size}${(r.index??RANKS.find(x=>x.code===r.code)?.index)>=15&&matchMedia('(prefers-reduced-motion: reduce)').matches?'-still':''}.webp`;
+const art=(r,size=96)=>rankIconUrl(r.code,size,(r.index??RANKS.find(x=>x.code===r.code)?.index)>=15&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const fallbackBridge={loadUser:()=>{try{return JSON.parse(localStorage.getItem('cnine_card_user_v10')||'null');}catch{return null;}},saveUser:user=>{localStorage.setItem('cnine_card_user_v10',JSON.stringify(user));dispatchEvent(new Event('cnine:player-updated'));}};
 const bridge=()=>window.AccountRankBridge||fallbackBridge;
 if(![...document.querySelectorAll('link[rel=stylesheet]')].some(l=>l.href.includes('/css/account-rank-v1.css'))){const link=document.createElement('link');link.rel='stylesheet';link.href='/css/account-rank-v1.css?v=2123';document.head.append(link);}
@@ -96,7 +96,7 @@ async function open(showPresets=false){
     if(dialog!==opened)return;selected=rankForLevel(me.level);render();if(showPresets)dialog.querySelector('.ar-presets').scrollIntoView({block:'start'});
   }catch(error){if(dialog)dialog.querySelector('.ar-footer').textContent=error.message;}
 }
-window.AccountRank=Object.freeze({open,identityHtml,refresh});
+window.AccountRank=Object.freeze({open,identityHtml,refresh,art});
 let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;mount();});});
 observer.observe(document.body,{subtree:true,childList:true});mount();
 addEventListener('cnine:player-updated',mount);addEventListener('focus',()=>{if(Date.now()-lastRead>30000)void refresh();});

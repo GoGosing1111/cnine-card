@@ -84,16 +84,33 @@
     }
     ctx.restore();
   }
-  function drawFx(ctx,time,index){
-    const r=ranks[index], t=frac(time/LOOP)*LOOP;
-    ctx.save();ctx.beginPath();ctx.rect(1,1,254,254);ctx.clip();ctx.globalCompositeOperation='screen';ctx.lineCap='round';
-    const phase=t/LOOP;
-    innerRays(ctx,t,r,index);
+  function frameTrails(ctx,phase,r,index){
     for(let k=0;k<r.trails;k++){
       const inset=k>=2?19:8;
       const direction=k%2===0?1:-1;
       comet(ctx,phase*(index===5?2:1)*direction+k/r.trails+index*.07,inset,.095+index*.018,r,index);
     }
+  }
+  function marshalCornerGlints(ctx,phase,r,burst){
+    const pulse=Math.sin(phase*TAU*2)**2;
+    for(const p of [[13,13],[243,13],[243,243],[13,243]])glint(ctx,...p,7+burst*5,r.hot,.45+pulse*.35);
+  }
+  // The light-only pass can be recoloured over any of the square command badges.
+  function drawMarshalFrameMask(ctx,time){
+    const phase=frac(time/LOOP),r={...ranks[5],color:[255,255,255],hot:[255,255,255]};
+    ctx.save();ctx.fillStyle='black';ctx.fillRect(0,0,256,256);
+    ctx.beginPath();ctx.rect(1,1,254,254);ctx.clip();ctx.globalCompositeOperation='screen';ctx.lineCap='round';
+    frameTrails(ctx,phase,r,5);
+    electricCorners(ctx,time,r,5);
+    marshalCornerGlints(ctx,phase,r,Math.max(0,Math.sin(TAU*phase-1))**12);
+    ctx.restore();
+  }
+  function drawFx(ctx,time,index){
+    const r=ranks[index], t=frac(time/LOOP)*LOOP;
+    ctx.save();ctx.beginPath();ctx.rect(1,1,254,254);ctx.clip();ctx.globalCompositeOperation='screen';ctx.lineCap='round';
+    const phase=t/LOOP;
+    innerRays(ctx,t,r,index);
+    frameTrails(ctx,phase,r,index);
     metalShine(ctx,t,index);
     electricCorners(ctx,t,r,index);
     for(let k=0;k<r.motes;k++){
@@ -115,8 +132,7 @@
     });
     if(index===5){
       const burst=Math.max(0,Math.sin(TAU*phase-1))**12;
-      const pulse=Math.sin(phase*TAU*2)**2;
-      [[13,13],[243,13],[243,243],[13,243]].forEach((p,k)=>glint(ctx,...p,7+burst*5,r.hot,.45+pulse*.35));
+      marshalCornerGlints(ctx,phase,r,burst);
       glint(ctx,128,119,8+burst*14,r.hot,burst*.9);
       ctx.strokeStyle=rgba(r.color,.08+burst*.12);ctx.lineWidth=.8;
       ctx.beginPath();ctx.moveTo(30,30);ctx.lineTo(226,30);ctx.lineTo(226,226);ctx.lineTo(30,226);ctx.closePath();ctx.stroke();
@@ -154,5 +170,5 @@
       ctx.font='700 25px "Malgun Gothic", sans-serif';ctx.fillStyle='#f7f1e6';ctx.fillText(r.name,x+size/2,y+264);
     });
   }
-  window.RankFX={ranks,LOOP,init,drawFx,drawIcon,drawChart,drawComparison};
+  window.RankFX={ranks,LOOP,init,drawFx,drawMarshalFrameMask,drawIcon,drawChart,drawComparison};
 })();

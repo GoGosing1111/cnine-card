@@ -347,7 +347,7 @@
       "size": 96,
       "animated": true,
       "frames": 100,
-      "bytes": 177228
+      "bytes": 292564
     },
     {
       "code": "GRAND_MARSHAL",
@@ -355,7 +355,7 @@
       "size": 384,
       "animated": true,
       "frames": 100,
-      "bytes": 913308
+      "bytes": 2097904
     },
     {
       "code": "COMMANDER_IN_CHIEF",
@@ -363,7 +363,7 @@
       "size": 96,
       "animated": true,
       "frames": 100,
-      "bytes": 173402
+      "bytes": 293162
     },
     {
       "code": "COMMANDER_IN_CHIEF",
@@ -371,7 +371,7 @@
       "size": 384,
       "animated": true,
       "frames": 100,
-      "bytes": 837576
+      "bytes": 1926292
     },
     {
       "code": "IMPERIAL_MARSHAL",
@@ -379,7 +379,7 @@
       "size": 96,
       "animated": true,
       "frames": 100,
-      "bytes": 178996
+      "bytes": 300850
     },
     {
       "code": "IMPERIAL_MARSHAL",
@@ -387,7 +387,7 @@
       "size": 384,
       "animated": true,
       "frames": 100,
-      "bytes": 949228
+      "bytes": 2072498
     }
   ]
 }

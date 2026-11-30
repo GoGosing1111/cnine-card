@@ -33,7 +33,10 @@ try{
   for(const code of ['COLONEL','MARSHAL','GRAND_MARSHAL','COMMANDER_IN_CHIEF','IMPERIAL_MARSHAL']){
    await dialog.locator('[data-rank="'+code+'"]').click();
    const art=dialog.locator('.ar-stage>img');await art.evaluate(e=>e.decode());
-   assert.ok((await art.getAttribute('src')).endsWith(code.toLowerCase()+'-384'+(reduced?'-still':'')+'.webp'));
+   const icon=new URL(await art.getAttribute('src'),base);
+   assert.equal(icon.pathname,'/assets/ui/account-ranks-v2/'+code.toLowerCase()+'-384'+(reduced?'-still':'')+'.webp');
+   const newFrame=['GRAND_MARSHAL','COMMANDER_IN_CHIEF','IMPERIAL_MARSHAL'].includes(code);
+   assert.equal(icon.searchParams.get('v'),newFrame&&!reduced?'marshal-frame-1':null);
   }
   const benefits=await dialog.locator('.ar-effects').textContent();assert.match(benefits,/7\.5%/);assert.match(benefits,/드랍률\+8%/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -16,7 +16,7 @@ for(const rank of RANKS){
   for(const size of [96,384]){
     const name=`${rank.code.toLowerCase()}-${size}`,animated=rank.index>=15;
     if(rank.min>250){
-      await buildHighCommandBadge(path.join(root,'preview/account-rank-v1/assets',rank.art),path.join(output,name),size);
+      await buildHighCommandBadge(path.join(root,'preview/account-rank-v1/assets',rank.art),path.join(output,name),size,rank.code);
     }else{
       const rect={left:xs[rank.index%7],top:ys[Math.floor(rank.index/7)],width:196,height:196};
       await sharp(original).extract(rect).resize(size,size).webp({lossless:true}).toFile(path.join(output,name+(animated?'-still':'')+'.webp'));

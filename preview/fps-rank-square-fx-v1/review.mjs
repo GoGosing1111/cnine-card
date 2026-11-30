@@ -10,6 +10,23 @@ import {createRequire} from 'node:module';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const deps=process.env.RANK_FX_NODE_MODULES||path.join(os.homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const require=createRequire(path.join(deps,'rank-fx-tools.cjs'));
+async function exportMarshalFrameMask(page,sharp){
+  const size=256,frames=100,stack=Buffer.alloc(size*size*frames);
+  const canvas=await page.evaluateHandle(()=>Object.assign(document.createElement('canvas'),{width:256,height:256}));
+  for(let i=0;i<frames;i++){
+    const png=await canvas.evaluate((c,frame)=>{
+      RankFX.drawMarshalFrameMask(c.getContext('2d'),RankFX.LOOP*frame/100);
+      return c.toDataURL('image/png').split(',')[1];
+    },i);
+    const grey=await sharp(Buffer.from(png,'base64')).removeAlpha().greyscale().raw().toBuffer();
+    grey.copy(stack,i*size*size);
+  }
+  await canvas.dispose();
+  const output=path.join(root,'exports/marshal-frame-mask.webp');
+  await sharp(stack,{raw:{width:size,height:size*frames,channels:1,pageHeight:size}})
+    .webp({lossless:true,loop:0,delay:Array(frames).fill(60)}).toFile(output);
+  console.log('Exported '+output);
+}
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.gif':'image/gif','.webp':'image/webp','.json':'application/json; charset=utf-8'};
 const server=http.createServer((req,res)=>{
   try{
@@ -34,6 +51,10 @@ if(process.argv.includes('--serve')){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
     await page.goto(url);await page.waitForFunction(()=>window.rankPreview?.ready);
+    if(process.argv.includes('--frame-mask'))await exportMarshalFrameMask(page,sharp);
+    else await reviewPreview();
+  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+  async function reviewPreview(){
     const probe=await page.evaluate(()=>{
       rankPreview.render(0,false);
       const all=rankPreview.getCanvases();
@@ -96,5 +117,5 @@ if(process.argv.includes('--serve')){
     const report={status:'ANIMATED_VISUAL_PREVIEW',sourceSha256:crypto.createHash('sha256').update(source).digest('hex'),sourcePreserved:true,loopSeconds:6,frames,probe,mobile,errors,gif:{file:'rank-effects-six.gif',width:meta.width,height:meta.pageHeight,frames:meta.pages,bytes:fs.statSync(gif).size},icons:files};
     fs.writeFileSync(path.join(root,'qa/report.json'),JSON.stringify(report,null,2)+'\n');
     console.log('Complete:',JSON.stringify(report));
-  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+  }
 }

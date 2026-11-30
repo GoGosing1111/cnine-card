@@ -38,6 +38,12 @@ export const RANKS=Object.freeze(rows.map(([code,name,min,max,group,insignia,ton
 })));
 export function normalizeLevel(value){const n=Number(value);return Number.isFinite(n)?Math.max(1,Math.min(POLICY.maxLevel,Math.floor(n))):1;}
 export function rankForLevel(value){const level=normalizeLevel(value);return RANKS.find(r=>level>=r.min&&level<=r.max);}
+const revisedFrames=new Set(['GRAND_MARSHAL','COMMANDER_IN_CHIEF','IMPERIAL_MARSHAL']);
+export function rankIconUrl(code,size=96,still=false){
+  const filename=String(code).toLowerCase().replace(/[^a-z_]/g,'');
+  const query=!still&&revisedFrames.has(code)?'?v=marshal-frame-1':'';
+  return `/assets/ui/account-ranks-v2/${filename}-${size}${still?'-still':''}.webp${query}`;
+}
 export function rankEffects(value,context){
   // Explicit allow-list: unknown, PvP, clan, territory and scored PvE get nothing.
   const r=rankForLevel(value),allowed=context==='PERSONAL_PVE_UNRANKED';

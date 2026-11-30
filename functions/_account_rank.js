@@ -2,7 +2,7 @@ import {cowTicketAward} from './_legion_cow_tickets.js';
 import {contentProgressionStatements as seasonAwardStatements} from './_content_progression.js';
 import {readCollectionBonuses} from './_collection_bonuses.js';
 import {rewardAmountWithBonus} from '../shared/collection-bonuses-v1.mjs';
-import {POLICY,RANKS,rankForLevel} from '../shared/account-ranks-v1.mjs';
+import {POLICY,RANKS,rankForLevel,rankIconUrl} from '../shared/account-ranks-v1.mjs';
 import {SHIRANUI_MIN_ACCOUNT_LEVEL} from '../shared/mercenary-shiranui-v1.mjs';
 import {shiranuiRankRewardStatements,shiranuiRankRewardKey} from './_account_rank_shiranui.js';
 import {rankAwardBoosts} from './_avatar_santa_rank.js';
@@ -48,7 +48,7 @@ export function publicAccountRank(ticks=0){
   const currentTicks=total-rankLevelTicks(level),requiredTicks=rankNextTicks(level),maxed=level===POLICY.maxLevel;
   // Only this level's progress is public; payout rules and the full curve stay server-side.
   const progress={current:maxed?0:Math.floor(currentTicks/600*1000)/1000,required:maxed?0:requiredTicks/600,percent:maxed?100:Math.floor(currentTicks/requiredTicks*10000)/100,maxed};
-  return {level,code:r.code,name:r.name,icon:`/assets/ui/account-ranks-v2/${r.code.toLowerCase()}-96.webp`,group:r.group,tone:r.tone,
+  return {level,code:r.code,name:r.name,icon:rankIconUrl(r.code),group:r.group,tone:r.tone,
     attackBp:r.attackBp,hpBp:r.hpBp,coinBp:r.coinBp,dropBp:r.dropBp,presetSlots:r.presetSlots,maxLevel:POLICY.maxLevel,progress};
 }
 export async function readAccountRank(env,userId){
