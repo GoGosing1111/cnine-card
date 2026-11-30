@@ -15,6 +15,8 @@ import {__postgresCompatTest} from '../functions/_postgres_d1_compat.js';
 const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const server = read('functions/_seal_battle.js');
 const admin = read('admin/seal-battle-admin.js');
+// Load the actual CMS validation and its closure, stopping before browser startup.
+const validateCms = Function(admin.slice(admin.indexOf('  const $ ='),admin.indexOf('  new MutationObserver(boot)'))+'\nreturn validate;')();
 const copy = value => JSON.parse(JSON.stringify(value));
 const createModule = () => Function('accountRankAward','collectionRewardCoin','buildAvatarMercenaryFighter','publicFighter','avatarScaledPower','companionBattleOptions','companionSnapshotRows','mercenarySnapshotPower',server.replace(/^import .*;\r?\n/gm,'').replace(/^export /gm,'')+`;return {
   cleanSettings,normalizeEvent,saveSettings,loadSettings,adminStart,ensureFoundation,
@@ -252,11 +254,9 @@ test('봉인 체력 20억 상한 해제: CMS API 저장·재조회·회차 스�
       assert.equal(result.status,200);assert.equal(result.body.state.event.roles[role].progress,targets[role.toLowerCase()]);
       assert.equal(result.body.state.event.status,role==='PURIFY'?'CLEARED':'ACTIVE');
     }
-    const validateStart=admin.indexOf('  function validate('),validateEnd=admin.indexOf('  async function saveSettings(',validateStart);
-    const validate=Function(admin.slice(validateStart,validateEnd)+';return validate;')();
-    assert.equal(validate({...settings,rankRewards:{enabled:false}}),'');
+    assert.equal(validateCms({...settings,rankRewards:{enabled:false}}),'');
     for(const invalid of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]){
-      assert.match(validate({...settings,targets:{...targets,attack:invalid}}),/봉인 체력/);
+      assert.match(validateCms({...settings,targets:{...targets,attack:invalid}}),/봉인 체력/);
       await assert.rejects(f.api.saveSettings(f.env,{...settings,targets:{...targets,attack:invalid}}),/봉인 체력/);
     }
   }finally{f.db.close()}
@@ -339,14 +339,14 @@ test('CMS 참여·완료 코인 입력과 검증은 유지하고 순위 보상 �
     assert.ok(input);assert.match(input,/step="1"/);assert.doesNotMatch(input,/\bmax=/);
   }
   assert.doesNotMatch(admin,/id="sealRankRewardsEnabled"|id="sealRankRewardTiers"|data-rank-reward-quantity/);
-  const validateStart=admin.indexOf('  function validate('),validateEnd=admin.indexOf('  async function saveSettings(',validateStart);
-  const validate=Function(admin.slice(validateStart,validateEnd)+';return validate;')();
   const cfg=configured();
   cfg.rankRewards.tiers=cfg.rankRewards.tiers.map(tier=>({...tier,normalCube:0,advancedCube:0}));
-  assert.equal(validate(cfg),'');
+  assert.equal(validateCms(cfg),'');
+  assert.equal(validateCms({...cfg,clearReward:{...cfg.clearReward,masterStar:10_000_000_000}}),'');
+  assert.match(validateCms({...cfg,clearReward:{...cfg.clearReward,masterStar:10_000_000_001}}),/마스터의 별/);
   for(const value of [-1,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]){
-    assert.match(validate({...cfg,attemptReward:{coin:value}}),/코인 보상/);
-    assert.match(validate({...cfg,clearReward:{coin:value}}),/코인 보상/);
+    assert.match(validateCms({...cfg,attemptReward:{coin:value}}),/코인 보상/);
+    assert.match(validateCms({...cfg,clearReward:{coin:value}}),/코인 보상/);
   }
   assert.match(read('admin/index.html'),/seal-battle-admin\.js\?v=2069-coin-unlimited/);
   const scripts=JSON.parse(read('package.json')).scripts;
