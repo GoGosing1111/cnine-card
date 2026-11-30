@@ -1,6 +1,6 @@
 import {legionRechargeLabel,legionRecoveryNotice} from '../shared/legion-hunt-energy-v1.mjs';
 import {openSupportApplication} from './supporter-application-v1.mjs?v=20261108-pass-purchases';
-import {mountSupportPackage} from './support-package-v1.mjs?v=20261130-package-1plus2-v1';
+import {mountSupportPackage} from './support-package-v1.mjs?v=20261201-package-quantity-v1';
 import {mountPackageAlerts} from './support-package-alerts-v1.mjs?v=20261130-package-1plus2-v1';
 import {supportPackageOffersAt,supportPackageEventDeadline} from '../shared/support-package-v1.mjs?v=20261130-package-1plus2-v1';
 import {jointAccountRequest} from './joint-account-transport.mjs';

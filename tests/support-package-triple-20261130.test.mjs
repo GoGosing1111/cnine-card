@@ -62,3 +62,53 @@ test('last-minute quote, payment after midnight, lost reply and expired offer us
     assert.equal(JSON.parse(progress.value).paidPurchases,2);
   }finally{await f.close();}
 });
+
+for(const postgres of [false,true]){
+  test((postgres?'Postgres':'SQLite')+' settles 30 bundle and 50 currency purchases once across eight reward cycles',async()=>{
+    const f=await packageFixture({postgres});
+    try{
+      f.clock.now=start+1;
+      await f.activate();
+      const progress=async()=>(await f.call('server-support/package',{user:2})).body.bonusProgress;
+      const owned=async code=>Number((await f.one('SELECT quantity FROM cnine_user_inventory WHERE user_id=2 AND item_code=?',code)).quantity);
+      const cases=[
+        {offer:bundle,quantity:30,before:0,price:1_494_000,bonusTrillions:84_000,stars:765_000_000_000,cubes:570},
+        {offer:currency,quantity:50,before:30,price:2_490_000,bonusTrillions:140_000,stars:1_275_000_000_000,cubes:950}
+      ];
+      let expectedBalance=1234n,expectedStars=0,expectedCubes=0;
+      for(const {offer,quantity,before,price,bonusTrillions,stars,cubes} of cases){
+        const body={requestId:crypto.randomUUID(),productCode:offer.code,eventCode:offer.eventCode,quantity};
+        const applied=await f.call('server-support/package/apply',{user:2,body});
+        assert.equal(applied.status,200,JSON.stringify(applied.body));
+        assert.equal((await progress()).paidPurchases,before);
+        const {order}=applied.body;
+        const bank=await f.one('SELECT body FROM user_messages WHERE campaign_key=?',applied.body.campaignKey);
+        assert.ok(bank.body.includes(price.toLocaleString('ko-KR')+'원'));
+        assert.ok(bank.body.includes('신청 횟수: '+quantity+'회'));
+        const requestId=crypto.randomUUID();
+        const confirmed=await f.process(order,'FULFILL',requestId);
+        assert.equal(confirmed.status,200,JSON.stringify(confirmed.body));
+        const {fulfillment}=confirmed.body.order,bonus=fulfillment.purchaseBonus;
+        assert.equal(fulfillment.priceWon,price);
+        assert.equal(fulfillment.packageQuantity,quantity*3);
+        assert.deepEqual([bonus.paidPurchasesBefore,bonus.paidPurchasesAfter],[before,before+quantity]);
+        assert.equal(bonus.milestones.length,quantity/10*6);
+        assert.equal(BigInt(bonus.coins),BigInt(bonusTrillions)*1_000_000_000_000n);
+        assert.equal(bonus.masterStars,stars);
+        assert.equal(bonus.cubes,cubes);
+        assert.equal((await f.process(order,'FULFILL',requestId)).body.replayed,true);
+        assert.equal((await f.process(order)).status,409);
+        expectedBalance+=BigInt(offer.coins)*BigInt(quantity)+BigInt(bonus.coins);
+        expectedStars+=quantities(offer).MASTER_STAR*quantity+stars;
+        expectedCubes+=cubes;
+        assert.equal((await progress()).paidPurchases,before+quantity);
+        assert.equal((await f.one('SELECT CAST(coin AS TEXT) amount FROM users WHERE id=2')).amount,expectedBalance.toString());
+        assert.equal(await owned('MASTER_STAR'),expectedStars);
+        assert.equal(await owned('SSS_MIRACLE_CUBE'),expectedCubes);
+        assert.equal(Number((await f.one('SELECT COUNT(*) AS n FROM coin_logs WHERE user_id=2 AND reason=?','시즌패스 패키지 구매 '+order.id)).n),1);
+      }
+      assert.equal((await progress()).totalBonusCoins,'224000000000000000');
+      assert.equal(Number((await f.one("SELECT COUNT(*) AS n FROM admin_logs WHERE action_type='SUPPORT_PACKAGE_FULFILL'")).n),2);
+    }finally{await f.close();}
+  });
+}
