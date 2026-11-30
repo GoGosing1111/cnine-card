@@ -1,3 +1,4 @@
+import {ODIN_ART,odinCodexSkills} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_ART,serkaCodexSkills} from '../shared/mercenary-serka-v1.mjs';
 import {EVOLUTION_CRAFT,EVOLUTION_RECIPES,evolutionDescription} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {SAINT_ART,saintCodexSkills} from '../shared/mercenary-lightning-saint-v1.mjs';
@@ -73,6 +74,7 @@ export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=
   projection.cards.push(blackcrownSssCodexCard({...CARDGU_ART,skills:cardguCodexSkills()}));
   projection.cards.push({...JIN_JOKRO_ART,skills:jinJokroCodexSkills()});
   projection.cards.push({...SERKA_ART,skills:serkaCodexSkills()});
+  projection.cards.push({...ODIN_ART,skills:odinCodexSkills()});
   projection.cards.push({...SAINT_ART,skills:saintCodexSkills()});
   projection.cards.push({...RYUJIN_ART,skills:ryujinCodexSkills()});
   projection.cards.push({...HELIOS_KING_ART,skills:heliosKingCodexSkills()});

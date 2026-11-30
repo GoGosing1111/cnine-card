@@ -1,0 +1,363 @@
+{
+  "code": "V-949",
+  "name": "오딘",
+  "peer": "V-957 하츠",
+  "basePower": 4500000,
+  "rating": "SSS LIMITED",
+  "baseMotionRate": 1.25,
+  "samples": 2679,
+  "armorContacts": 27,
+  "groundContacts": 39,
+  "minimumForegroundArmorPixels": 3154,
+  "referenceChapters": {
+    "dawn": {
+      "samples": 292,
+      "frontTorsoOverlapTicks": 151,
+      "torsoFrames": 87,
+      "armorContacts": 3,
+      "groundContacts": 4
+    },
+    "pursuit": {
+      "samples": 400,
+      "frontTorsoOverlapTicks": 295,
+      "torsoFrames": 145,
+      "armorContacts": 5,
+      "groundContacts": 4
+    },
+    "helix": {
+      "samples": 289,
+      "frontTorsoOverlapTicks": 223,
+      "torsoFrames": 58,
+      "armorContacts": 2,
+      "groundContacts": 5
+    },
+    "meridian": {
+      "samples": 352,
+      "frontTorsoOverlapTicks": 264,
+      "torsoFrames": 142,
+      "armorContacts": 5,
+      "groundContacts": 2
+    },
+    "caldera": {
+      "samples": 304,
+      "frontTorsoOverlapTicks": 235,
+      "groundContacts": 7,
+      "torsoFrames": 29,
+      "armorContacts": 1
+    },
+    "solstice": {
+      "samples": 151,
+      "frontTorsoOverlapTicks": 118,
+      "torsoFrames": 58,
+      "armorContacts": 2
+    },
+    "vault": {
+      "samples": 275,
+      "frontTorsoOverlapTicks": 222,
+      "torsoFrames": 58,
+      "armorContacts": 2,
+      "groundContacts": 5
+    },
+    "confluence": {
+      "samples": 279,
+      "frontTorsoOverlapTicks": 242,
+      "torsoFrames": 145,
+      "armorContacts": 5,
+      "groundContacts": 2
+    },
+    "palisade": {
+      "samples": 109,
+      "frontTorsoOverlapTicks": 33,
+      "groundContacts": 10
+    },
+    "terminus": {
+      "samples": 228,
+      "frontTorsoOverlapTicks": 197,
+      "torsoFrames": 57,
+      "armorContacts": 2
+    }
+  },
+  "simulatedSeedsPerProfile": 120,
+  "meanDamagePerCast": [
+    {
+      "mode": "PVE",
+      "level": 1,
+      "sums": {
+        "V-949": {
+          "damagePerCast": 18816134015.815395,
+          "actualCasts": 1338
+        },
+        "V-957": {
+          "damagePerCast": 18841871461.607624,
+          "actualCasts": 1338
+        }
+      },
+      "relative": 0.9986340292234415
+    },
+    {
+      "mode": "PVE",
+      "level": 11,
+      "sums": {
+        "V-949": {
+          "damagePerCast": 94984737520.45389,
+          "actualCasts": 412
+        },
+        "V-957": {
+          "damagePerCast": 95295786661.4903,
+          "actualCasts": 412
+        }
+      },
+      "relative": 0.9967359612430577
+    },
+    {
+      "mode": "PVE",
+      "level": 21,
+      "sums": {
+        "V-949": {
+          "damagePerCast": 175629075976.74582,
+          "actualCasts": 240
+        },
+        "V-957": {
+          "damagePerCast": 174895333443.9834,
+          "actualCasts": 241
+        }
+      },
+      "relative": 1.0041953236733867
+    },
+    {
+      "mode": "PVP",
+      "level": 1,
+      "sums": {
+        "V-949": {
+          "damagePerCast": 80875975.84496124,
+          "actualCasts": 387
+        },
+        "V-957": {
+          "damagePerCast": 80535600.29123712,
+          "actualCasts": 388
+        }
+      },
+      "relative": 1.0042263986670894
+    },
+    {
+      "mode": "PVP",
+      "level": 11,
+      "sums": {
+        "V-949": {
+          "damagePerCast": 80875975.84496124,
+          "actualCasts": 387
+        },
+        "V-957": {
+          "damagePerCast": 80535600.29123712,
+          "actualCasts": 388
+        }
+      },
+      "relative": 1.0042263986670894
+    },
+    {
+      "mode": "PVP",
+      "level": 21,
+      "sums": {
+        "V-949": {
+          "damagePerCast": 71272071.8018018,
+          "actualCasts": 444
+        },
+        "V-957": {
+          "damagePerCast": 69887081.44567628,
+          "actualCasts": 451
+        }
+      },
+      "relative": 1.0198175446373745
+    }
+  ],
+  "canonicalBattleRenderer": [
+    {
+      "width": 1440,
+      "results": [
+        {
+          "key": "dawn",
+          "calls": 8,
+          "painted": 4,
+          "chestReceipts": 3,
+          "maxChestOffset": 14.142701309156193
+        },
+        {
+          "key": "pursuit",
+          "calls": 18,
+          "painted": 31,
+          "chestReceipts": 9,
+          "maxChestOffset": 17.088487359915813
+        },
+        {
+          "key": "fault",
+          "calls": 9,
+          "painted": 44,
+          "chestReceipts": 6,
+          "maxChestOffset": 14.317995671531582
+        },
+        {
+          "key": "helix",
+          "calls": 30,
+          "painted": 61,
+          "chestReceipts": 6,
+          "maxChestOffset": 20.124522356567965
+        },
+        {
+          "key": "meridian",
+          "calls": 8,
+          "painted": 88,
+          "chestReceipts": 5,
+          "maxChestOffset": 18.027856225574904
+        },
+        {
+          "key": "caldera",
+          "calls": 30,
+          "painted": 75,
+          "chestReceipts": 3,
+          "maxChestOffset": 14.8660620239525
+        },
+        {
+          "key": "solstice",
+          "calls": 6,
+          "painted": 37,
+          "chestReceipts": 6,
+          "maxChestOffset": 14.865826593903138
+        },
+        {
+          "key": "vault",
+          "calls": 30,
+          "painted": 68,
+          "chestReceipts": 6,
+          "maxChestOffset": 20.248901209695376
+        },
+        {
+          "key": "confluence",
+          "calls": 24,
+          "painted": 69,
+          "chestReceipts": 15,
+          "maxChestOffset": 16.27902332266896
+        },
+        {
+          "key": "palisade",
+          "calls": 10,
+          "painted": 28,
+          "chestReceipts": 0,
+          "maxChestOffset": 0
+        },
+        {
+          "key": "terminus",
+          "calls": 9,
+          "painted": 56,
+          "chestReceipts": 6,
+          "maxChestOffset": 15.297431165068188
+        }
+      ],
+      "cut": {
+        "hits": 0,
+        "restored": true,
+        "foot": [
+          380,
+          240
+        ],
+        "start": [
+          380,
+          240
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "results": [
+        {
+          "key": "dawn",
+          "calls": 8,
+          "painted": 2,
+          "chestReceipts": 3,
+          "maxChestOffset": 14.142701309155857
+        },
+        {
+          "key": "pursuit",
+          "calls": 18,
+          "painted": 34,
+          "chestReceipts": 9,
+          "maxChestOffset": 17.088487359915685
+        },
+        {
+          "key": "fault",
+          "calls": 9,
+          "painted": 44,
+          "chestReceipts": 6,
+          "maxChestOffset": 14.317995671531767
+        },
+        {
+          "key": "helix",
+          "calls": 30,
+          "painted": 64,
+          "chestReceipts": 6,
+          "maxChestOffset": 20.124522356567727
+        },
+        {
+          "key": "meridian",
+          "calls": 8,
+          "painted": 88,
+          "chestReceipts": 5,
+          "maxChestOffset": 18.027856225574883
+        },
+        {
+          "key": "caldera",
+          "calls": 30,
+          "painted": 75,
+          "chestReceipts": 3,
+          "maxChestOffset": 14.866062023952408
+        },
+        {
+          "key": "solstice",
+          "calls": 6,
+          "painted": 37,
+          "chestReceipts": 6,
+          "maxChestOffset": 14.86582659390323
+        },
+        {
+          "key": "vault",
+          "calls": 30,
+          "painted": 68,
+          "chestReceipts": 6,
+          "maxChestOffset": 20.2489012096954
+        },
+        {
+          "key": "confluence",
+          "calls": 24,
+          "painted": 69,
+          "chestReceipts": 15,
+          "maxChestOffset": 16.279023322669104
+        },
+        {
+          "key": "palisade",
+          "calls": 10,
+          "painted": 27,
+          "chestReceipts": 0,
+          "maxChestOffset": 0
+        },
+        {
+          "key": "terminus",
+          "calls": 9,
+          "painted": 56,
+          "chestReceipts": 6,
+          "maxChestOffset": 15.297431165068122
+        }
+      ],
+      "cut": {
+        "hits": 0,
+        "restored": true,
+        "foot": [
+          564,
+          1312
+        ],
+        "start": [
+          564,
+          1312
+        ]
+      }
+    }
+  ]
+}

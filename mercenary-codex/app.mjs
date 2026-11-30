@@ -3,7 +3,7 @@ import {requestPublicCodex,loadCodexPanels} from './loading.mjs?v=20261130-evolu
 import {CODEX_MEDIA} from './media-map.mjs?v=20261023-v1';
 import {jointAccountRequest as api} from '/js/joint-account-transport.mjs';
 import {withMercenaryDeadline} from '/shared/mercenary-loading-v1.mjs?v=20260925';
-import {FRAME,POSITIONS,escapeHtml as esc,asset,thumb,validateCatalog,filterCatalog} from './model.mjs?evolutionCraft=20261130-v1&serka=20261129&saint=20261126-hatsu&ryujin=20261119-v1&shiranui=20261117-brigadier&blueGear=20261122-limits&deployedStats=20261108&blackcrownBalance=20261031-v1&heukmu=20261029-live-v1&omegaCraft=20261029-v1&balance220=20261029-v1&kamishiro=20261028-live-v1&blackcrownSss=20261027-cardgu-revan-v1&cardgu=20261027-live-v1&bloodmoonBalance=20261027-v2&revan=20261027-general-jok-v2&blackcrown=20261027-live-v1&jokroPower=20261025-v3&deployment=20261025-eunseol-bloodmoon&bloodmoonStock=20261025-bloodmoon-expansion-v1&limitedPower=20261025-v1&awakenedOmega=20261024-v1&razak=20261026-priority-v5&namsudaeng=20261024-v1&eunseol=20261023-v1&generalJok=20261023-v15&bloodmoon=20261023-codex-v1&stockLimit=20261023-halloween-stock-v1&jokro=20261021-codex-v1&prime=20261021-v1&zero=20261020-v1&rankReward=20261020-v1&leonel=20261018-live-v1&v=20261017-halloween-ready';
+import {FRAME,POSITIONS,escapeHtml as esc,asset,thumb,validateCatalog,filterCatalog} from './model.mjs?odin=20261130&evolutionCraft=20261130-v1&serka=20261129&saint=20261126-hatsu&ryujin=20261119-v1&shiranui=20261117-brigadier&blueGear=20261122-limits&deployedStats=20261108&blackcrownBalance=20261031-v1&heukmu=20261029-live-v1&omegaCraft=20261029-v1&balance220=20261029-v1&kamishiro=20261028-live-v1&blackcrownSss=20261027-cardgu-revan-v1&cardgu=20261027-live-v1&bloodmoonBalance=20261027-v2&revan=20261027-general-jok-v2&blackcrown=20261027-live-v1&jokroPower=20261025-v3&deployment=20261025-eunseol-bloodmoon&bloodmoonStock=20261025-bloodmoon-expansion-v1&limitedPower=20261025-v1&awakenedOmega=20261024-v1&razak=20261026-priority-v5&namsudaeng=20261024-v1&eunseol=20261023-v1&generalJok=20261023-v15&bloodmoon=20261023-codex-v1&stockLimit=20261023-halloween-stock-v1&jokro=20261021-codex-v1&prime=20261021-v1&zero=20261020-v1&rankReward=20261020-v1&leonel=20261018-live-v1&v=20261017-halloween-ready';
 
 const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString('ko-KR'),storageKey='cnine.mercenaryCodex.public.v1';
 const params=new URL(location.href).searchParams;
@@ -136,9 +136,9 @@ function renderSelection(){
   const inspection=$('inspection'),portrait=inspection.querySelector('.portrait-stage'),combat=inspection.querySelector('.combat-panel'),owned=ownedCard(c.code);
   const overview=document.createElement('div');overview.className='inspection-overview';
   overview.innerHTML=`<aside class="selection-summary"><p>${positionLabel(c)} · ${esc(catalog.roles[c.role].label)} · ${esc(c.rank||'미정')}</p><div class="power-summary"><span>${owned?'현재 전투력':'기본 전투력'}</span><strong>${(owned?.basePower??c.basePower)==null?'—':fmt(owned?.basePower??c.basePower)}</strong></div>${c.skills[0]?`<div class="signature-skill"><small>대표 스킬</small><h3>${esc(c.skills[0].name)}</h3><p>${esc(c.skills[0].effect)}</p></div>`:'<p>배정 스킬은 상세 정보에서 확인하세요.</p>'}</aside>`;
-  if(c.code==='V-956'){
+  if(c.code==='V-956'||c.code==='V-949'){
     const preview=document.createElement('a');preview.className='skill-preview-link';preview.textContent='스킬 미리보기';
-    preview.href='/assets/ui/project-v/mercenaries/serka-20261129/practice.html';overview.querySelector('.selection-summary').append(preview);
+    preview.href=c.code==='V-949'?'/assets/ui/project-v/mercenaries/odin-20261130/practice.html':'/assets/ui/project-v/mercenaries/serka-20261129/practice.html';overview.querySelector('.selection-summary').append(preview);
   }
   overview.prepend(portrait);combat.before(overview);
   const heading=document.createElement('header');heading.className='inspection-heading';
