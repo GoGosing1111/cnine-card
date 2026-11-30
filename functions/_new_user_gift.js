@@ -18,7 +18,7 @@ const cardLevel = card => card.grade === 'FUR' && Number(card.member_id) === NEW
 const PREVIOUS_COIN = 10_000_000_000;
 const PREVIOUS_V4_COIN = 300_000_000_000;
 const PREVIOUS_CARD_LEVELS = Object.freeze({ SUPERSTAR: 11, FUR: 13, ZENITH: 13 });
-export const NEW_USER_GIFT_DESCRIPTION = '1,000조 코인 · 공개 슈퍼스타 전체 각 1장 +13 · FUR 전체 각 1장 +13(이예준 관련 FUR +15) · 제니스 전체 각 1장 +13 · 아이콘 1단계 8종 각 1장 +0 · 미스틱 장비 4종·소버린 SKS·G바디 각 1개 · 활성 마법카드 전체 각 1장 최고 강화 +9. 가입 14일 이내 첫 PLAY DK 2차 인증 완료 시 메시지 자동 지급, 계정·2차 인증 계정당 1회.';
+export const NEW_USER_GIFT_DESCRIPTION = '1,000조 코인 · 공개 슈퍼스타 전체 각 1장 +13 · FUR 전체 각 1장 +13(이예준 관련 FUR +15) · 제니스 전체 각 1장 +13 · 일반 제작 1단계 아이콘 각 1장 +0 · 미스틱 장비 4종·소버린 SKS·G바디 각 1개 · 활성 마법카드 전체 각 1장 최고 강화 +9. 가입 14일 이내 첫 PLAY DK 2차 인증 완료 시 메시지 자동 지급, 계정·2차 인증 계정당 1회.';
 export const NEW_USER_GIFT_EQUIPMENT = Object.freeze([
   { code: 'EQ_1787156691265', name: '미스틱 슈트', slot: 'TOP', subtype: 'TOP' },
   { code: 'EQ_1787156640727', name: '미스틱 레깅스', slot: 'BOTTOM', subtype: 'BOTTOM' },
@@ -125,12 +125,30 @@ async function transaction(env, operation) {
     }
   });
 }
-async function catalog(q) {
+async function permanentlyRemovedCards(q) {
+  const [record] = await q(`SELECT value::jsonb->'ids' AS ids FROM app_meta
+    WHERE key=$1 AND value::jsonb->>'stage'='completed'`, ['ops:member-card-hard-delete:20261130:v1']);
+  return new Set(record?.ids ?? []);
+}
+function giftIconRoster(removed) {
+  return NEW_USER_GIFT_ICONS.filter(card => !removed.has(card.id));
+}
+function matchesIconRoster(icons, expected) {
+  return Array.isArray(icons) && icons.length === expected.length
+    && expected.every(({id}) => icons.some(c => c?.id === id && c.grade === 'ICON' && c.level === 0));
+}
+async function catalog(q, removed) {
+  removed ??= await permanentlyRemovedCards(q);
+  const expectedIcons = giftIconRoster(removed);
   const cardRows = await q(`SELECT c.id,c.title,c.member_id,UPPER(c.rarity) AS grade FROM cards_effective_v1210 c
     JOIN members m ON m.id=c.member_id WHERE c.is_active=1 AND COALESCE(c.card_status,'PUBLIC')='PUBLIC'
-    AND m.is_active=1 AND (UPPER(c.rarity) IN ('SUPERSTAR','FUR','ZENITH') OR (UPPER(c.rarity)='ICON' AND c.id=ANY($1::text[]))) ORDER BY c.rarity,c.id LIMIT 1009`, [NEW_USER_GIFT_ICONS.map(c=>c.id)]);
+    AND m.is_active=1 AND c.id<>ALL($2::text[]) AND (UPPER(c.rarity) IN ('SUPERSTAR','FUR','ZENITH')
+      OR (UPPER(c.rarity)='ICON' AND c.id=ANY($1::text[]))) ORDER BY c.rarity,c.id LIMIT 1009`,
+    [expectedIcons.map(c => c.id), [...removed]]);
   const cards=cardRows.filter(c=>c.grade!=='ICON'),icons=cardRows.filter(c=>c.grade==='ICON');
-  if(icons.length!==NEW_USER_GIFT_ICONS.length||!NEW_USER_GIFT_ICONS.every(expected=>icons.some(c=>c.id===expected.id)))fail('ICON_CATALOG_INVALID','아이콘 1단계 8종의 공개·활성 상태를 확인하세요. 지급하지 않았습니다.');
+  if (!expectedIcons.length || icons.length !== expectedIcons.length || !expectedIcons.every(c => icons.some(icon => icon.id === c.id))) {
+    fail('ICON_CATALOG_INVALID', '신규 유저 선물 상자의 아이콘 카드를 준비하지 못했습니다. 운영자에게 문의해 주세요.');
+  }
   const magic = await q('SELECT id,code,name FROM magic_cards WHERE is_active=1 ORDER BY id LIMIT 501');
   const equipment = await q('SELECT id,code,name,slot,subtype FROM character_equipment_items WHERE code=ANY($1::text[]) AND is_active=1 AND is_public=1 ORDER BY code', [NEW_USER_GIFT_EQUIPMENT.map(e => e.code)]);
   if (!Object.keys(NEW_USER_GIFT_CARD_LEVELS).every(grade => cards.some(c => c.grade === grade)) || cards.length > 1000 || !magic.length || magic.length > 500) fail('CATALOG_INVALID', '슈퍼스타·FUR·제니스·마법카드 보상 목록을 확인해야 합니다. 지급하지 않았습니다.');
@@ -229,18 +247,26 @@ export async function claimNewUserGiftMessage(env, user, reward, messageId) {
     return { credited: true, duplicate: false, updated: account, receipt: claim, balanceBefore: 0, balanceAfter: 1, itemCode: NEW_USER_GIFT_CODE, rewardLabel: '신규유저 기프트 박스' };
   });
 }
-// Unopened V4 snapshots receive 1,000T coins and eight first-tier ICONs. Older snapshots keep
-// their previously approved G-BODY/contents upgrades and receive the same bundle.
+// Unopened snapshots keep their delivery identifiers and retained cards when a
+// completed catalog removal makes part of the originally issued bundle unavailable.
 // Call only with this receipt row locked. Completed rewards are immutable.
-export async function upgradeNewUserGiftReceipt(q, row, currentCatalog=null) {
+export async function upgradeNewUserGiftReceipt(q, row, currentCatalog=null, removed=null) {
   const previous = parseManifest(row);
   if (row.status !== 'ISSUED' || ![1,2,3,4].includes(previous.version)) return previous;
-  if(previous.version===4&&previous.iconBundleVersion!==undefined){
-    if(await digest(row.manifest_json)!==row.manifest_hash||previous.iconBundleVersion!==NEW_USER_GIFT_ICON_BUNDLE_VERSION||!Array.isArray(previous.icons)||previous.icons.length!==NEW_USER_GIFT_ICONS.length||new Set(previous.icons.map(c=>c.id)).size!==NEW_USER_GIFT_ICONS.length||!previous.icons.every(c=>c.grade==='ICON'&&c.level===0&&NEW_USER_GIFT_ICONS.some(expected=>expected.id===c.id)))fail('RECEIPT_INVALID','아이콘 보상 구성 검증에 실패했습니다.');
-    if(previous.coin===NEW_USER_GIFT_COIN)return previous;
+  if (await digest(row.manifest_json) !== row.manifest_hash) fail('RECEIPT_INVALID', '기존 박스의 보상 구성 검증에 실패했습니다.');
+  removed ??= await permanentlyRemovedCards(q);
+  const hasIssuedIcons = previous.version === 4 && previous.iconBundleVersion !== undefined;
+  if (hasIssuedIcons) {
+    const currentRoster = matchesIconRoster(previous.icons, giftIconRoster(removed));
+    if (previous.iconBundleVersion !== NEW_USER_GIFT_ICON_BUNDLE_VERSION
+        || !(currentRoster || matchesIconRoster(previous.icons, NEW_USER_GIFT_ICONS))) {
+      fail('RECEIPT_INVALID', '아이콘 보상 구성 검증에 실패했습니다.');
+    }
+    if (currentRoster && previous.coin === NEW_USER_GIFT_COIN
+        && Array.isArray(previous.cards) && !previous.cards.some(c => removed.has(c.id))) return previous;
   }
   const legacy = previous.version === 1, v3 = previous.version === 3, v4=previous.version===4,modern=v3||v4,equipmentCodes = legacy ? LEGACY_EQUIPMENT_CODES : v4?NEW_USER_GIFT_EQUIPMENT.map(e=>e.code):PREVIOUS_EQUIPMENT_CODES;
-  if (await digest(row.manifest_json) !== row.manifest_hash || !(modern ? [PREVIOUS_V4_COIN,NEW_USER_GIFT_COIN] : [PREVIOUS_COIN]).includes(previous.coin)
+  if (!(modern ? [PREVIOUS_V4_COIN,NEW_USER_GIFT_COIN] : [PREVIOUS_COIN]).includes(previous.coin)
     || previous.magicLevel !== (modern ? NEW_USER_GIFT_MAGIC_LEVEL : 5) || (legacy ? previous.cardLevel !== 10 : !Object.entries(modern ? NEW_USER_GIFT_CARD_LEVELS : PREVIOUS_CARD_LEVELS).every(([grade,level])=>previous.cardLevels?.[grade]===level))
     || !Array.isArray(previous.cards) || !previous.cards.length || !Array.isArray(previous.magic) || !previous.magic.length
     || new Set(previous.cards.map(c=>c.id)).size !== previous.cards.length || new Set(previous.magic.map(c=>c.id)).size !== previous.magic.length
@@ -248,8 +274,9 @@ export async function upgradeNewUserGiftReceipt(q, row, currentCatalog=null) {
     || previous.equipment?.length !== equipmentCodes.length || !equipmentCodes.every(code => previous.equipment.some(e => e.code === code)))
     fail('RECEIPT_INVALID', '기존 박스의 보상 구성 검증에 실패했습니다.');
   // Preserve message delivery identifiers so unclaimed verification gifts remain claimable.
-  const current = currentCatalog||await catalog(q);
-  const contents = modern ? { ...previous, version: NEW_USER_GIFT_VERSION,coin:NEW_USER_GIFT_COIN,iconBundleVersion:NEW_USER_GIFT_ICON_BUNDLE_VERSION,icons:current.icons,
+  const current = currentCatalog || await catalog(q, removed);
+  const contents = modern ? { ...previous, version: NEW_USER_GIFT_VERSION,coin:NEW_USER_GIFT_COIN,iconBundleVersion:NEW_USER_GIFT_ICON_BUNDLE_VERSION,
+    cards:previous.cards.filter(c => !removed.has(c.id)), icons:hasIssuedIcons ? previous.icons.filter(c => !removed.has(c.id)) : current.icons,
     equipment:v4?previous.equipment:[...previous.equipment, current.equipment.find(e => e.code === 'BATTLE_SUIT_03')] } : current;
   const rewards = { ...previous, ...contents, previousManifestHash: row.manifest_hash, previousManifestVersion: previous.version };
   delete rewards.cardLevel;
@@ -340,14 +367,15 @@ export async function openNewUserGift(env, userId) {
     const [item] = await q('SELECT is_active FROM inventory_items WHERE code=$1 FOR SHARE', [NEW_USER_GIFT_CODE]);
     if (Number(item?.is_active) !== 1) fail('GIFT_DISABLED', '기프트 박스 사용이 중지되어 있습니다.');
     if (await digest(receipt.manifest_json) !== receipt.manifest_hash) fail('RECEIPT_INVALID', '보상 구성 검증에 실패했습니다.');
-    const current=await catalog(q),rewards = await upgradeNewUserGiftReceipt(q, receipt,current);
+    const removed = await permanentlyRemovedCards(q);
+    const current = await catalog(q, removed), rewards = await upgradeNewUserGiftReceipt(q, receipt, current, removed);
     if (rewards.version !== NEW_USER_GIFT_VERSION || rewards.coin !== NEW_USER_GIFT_COIN || rewards.magicLevel !== NEW_USER_GIFT_MAGIC_LEVEL
       || !Object.entries(NEW_USER_GIFT_CARD_LEVELS).every(([grade, level]) => rewards.cardLevels?.[grade] === level)
       || !Array.isArray(rewards.cards) || !rewards.cards.length || !Array.isArray(rewards.magic) || !rewards.magic.length || rewards.equipment?.length !== NEW_USER_GIFT_EQUIPMENT.length
       || new Set(rewards.cards.map(c => c.id)).size !== rewards.cards.length || new Set(rewards.magic.map(c => c.id)).size !== rewards.magic.length
       || !rewards.cards.every(c => current.cards.some(r => r.id === c.id && r.grade === c.grade && r.memberId === c.memberId && r.level === c.level))
-      || rewards.iconBundleVersion!==NEW_USER_GIFT_ICON_BUNDLE_VERSION||!Array.isArray(rewards.icons)||rewards.icons.length!==NEW_USER_GIFT_ICONS.length
-      || new Set(rewards.icons.map(c=>c.id)).size!==NEW_USER_GIFT_ICONS.length||!rewards.icons.every(c=>current.icons.some(r=>r.id===c.id&&r.grade===c.grade&&r.memberId===c.memberId&&c.level===0))
+      || rewards.iconBundleVersion!==NEW_USER_GIFT_ICON_BUNDLE_VERSION||!Array.isArray(rewards.icons)||rewards.icons.length!==current.icons.length
+      || new Set(rewards.icons.map(c=>c.id)).size!==current.icons.length||!rewards.icons.every(c=>current.icons.some(r=>r.id===c.id&&r.grade===c.grade&&r.memberId===c.memberId&&c.level===0))
       || !rewards.magic.every(c => current.magic.some(r => r.id === c.id && r.code === c.code))
       || new Set(rewards.equipment.map(e => e.id)).size !== NEW_USER_GIFT_EQUIPMENT.length
       || !rewards.equipment.every(e => current.equipment.some(r => r.id === e.id && r.code === e.code))) fail('REWARD_CHANGED', '지급받은 보상 중 삭제·비공개된 항목이 있습니다. 박스는 차감하지 않았습니다. 관리자에게 문의하세요.');

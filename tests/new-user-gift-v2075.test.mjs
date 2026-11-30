@@ -27,6 +27,64 @@ test('gift adds all eight cheap-tier ICONs at +0, excludes Zeus and tier two, an
   assert((await f.open()).replayed);assert.equal(Number((await f.row('SELECT quantity FROM user_cards WHERE card_id=$1',[NEW_USER_GIFT_ICONS[0].id])).quantity),3);
  }finally{await f.close();}
 });
+const ayoonIcon = 'CN-1C000007';
+const memberDeletionKey = 'ops:member-card-hard-delete:20261130:v1';
+
+test('first verification grants all remaining tier-one ICONs once after the permanent deletion completes', async () => {
+  const f = await autoFixture();
+  try {
+    await f.pg.query('DELETE FROM cards WHERE id=$1', [ayoonIcon]);
+    await f.pg.query('INSERT INTO app_meta(key,value) VALUES($1,$2)', [
+      memberDeletionKey, JSON.stringify({stage:'holdings', ids:[ayoonIcon]})
+    ]);
+    await assert.rejects(f.verify(), error => error.code === 'ICON_CATALOG_INVALID');
+    assert.equal(await f.row('SELECT user_id FROM user_second_verifications'), undefined);
+    assert.equal(await f.row('SELECT id FROM user_messages'), undefined);
+
+    await f.pg.query('UPDATE app_meta SET value=$2 WHERE key=$1', [
+      memberDeletionKey, JSON.stringify({stage:'completed', ids:[ayoonIcon]})
+    ]);
+    assert.equal((await f.verify()).giftMessage.sent, true);
+    assert.equal((await f.verify()).newlyVerified, false);
+    assert.equal((await f.claim()).credited, true);
+    const opened = await f.open();
+    assert.equal(opened.summary.icon, 7);
+    assert.deepEqual(opened.rewards.icons.map(c=>c.id).sort(), NEW_USER_GIFT_ICONS.map(c=>c.id).filter(id=>id!==ayoonIcon).sort());
+    assert.equal(opened.coin, NEW_USER_GIFT_COIN);
+    assert.equal((await f.open()).replayed, true);
+    assert.equal(Number((await f.row('SELECT count(*) n FROM user_messages')).n), 1);
+  } finally { await f.close(); }
+});
+
+test('a pre-deletion unopened message keeps its contents and delivery identifiers except for permanently removed cards', async () => {
+  const f = await autoFixture();
+  try {
+    await f.verify();
+    const before = await f.status();
+    const removedIds = [ayoonIcon, 'S2'];
+    await f.pg.query('DELETE FROM cards WHERE id=ANY($1::text[])', [removedIds]);
+    await f.pg.query('INSERT INTO app_meta(key,value) VALUES($1,$2)', [
+      memberDeletionKey, JSON.stringify({stage:'completed', ids:removedIds})
+    ]);
+    await f.pg.exec("UPDATE cards SET card_status='PRIVATE' WHERE id='F2'");
+    await f.claim();
+    await assert.rejects(f.open(), error => error.code === 'REWARD_CHANGED');
+    assert.equal(Number((await f.row('SELECT quantity FROM cnine_user_inventory')).quantity), 1);
+    await f.pg.exec("UPDATE cards SET card_status='PUBLIC' WHERE id='F2'");
+    const updated = await f.status();
+    for (const key of ['messageId','rewardId','delivery','coin','equipment','magic']) {
+      assert.deepEqual(updated.rewards[key], before.rewards[key]);
+    }
+    for (const key of ['icons','cards']) {
+      assert.deepEqual(updated.rewards[key], before.rewards[key].filter(card => !removedIds.includes(card.id)));
+    }
+    assert.deepEqual((await f.status()).rewards, updated.rewards);
+    assert.equal((await f.open()).summary.icon, 7);
+    assert.equal((await f.open()).replayed, true);
+    assert.equal(await f.row('SELECT card_id FROM user_cards WHERE card_id=ANY($1::text[])', [removedIds]), undefined);
+  } finally { await f.close(); }
+});
+
 test('unopened V4 adds only ICONs, keeps message identity and other rewards, and rejects corrupted/partial ICON bundles',async()=>{
  const f=await autoFixture();try{
   await f.verify();const old=await withoutIconBundle(f),status=await f.status();
