@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {breadFixture} from './fixtures/pingdu-bread-v1.mjs';
 import {breadBoardClient} from '../functions/_pingdu_bread_board.js';
+import {bindBatch} from '../admin/pingdu-bread-batch.js';
 import {signature as breadIdentityHash} from '../functions/_pingdu_bread_store.js';
 import {CNINE_WATCH_STREAMERS,SOOP_WATCH_PREFIX} from '../functions/_soop_watch.js';
 import {breadOdds,percentUnits,RATE_TOTAL,scaleFixedRates,STARTER_REWARDS,BREAD_COIN_MAX,BREAD_STAR_MAX} from '../shared/pingdu-bread-odds.mjs';
@@ -191,6 +192,106 @@ async function preview(f,previousId=null,overrides={}) {
   return run;
 }
 const confirmation=run=>({day:run.day,id:run.id,accounts:run.counts.ready,amount:run.amount});
+test('the owner screen loads and submits the Korean calendar day and accepts explicitly selected past dates',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-31T14:59:59Z')});
+  const fields=new Map();
+  const field=id=>{
+    if (!fields.has(id)) fields.set(id,{validity:{valid:true},addEventListener(){}});
+    return fields.get(id);
+  };
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:field,addEventListener(){}}});
+  t.after(()=>{if (prior) Object.defineProperty(globalThis,'document',prior); else delete globalThis.document;});
+  const calls=[];
+  const api=async (action,{body,query})=>{
+    calls.push([action,(body??query).day]);
+    if (action==='batch-start') throw Error('Stop after capturing the submitted day');
+    return {batch:null,defaults:rules};
+  };
+  const load=bindBatch(api,()=>{});
+  await load();
+  assert.equal(field('batchDay').value,'2026-12-31');
+  t.mock.timers.tick(1000);
+  await field('batchForm').onsubmit({preventDefault(){}});
+  assert.equal(field('batchDay').max,'2027-01-01');
+  field('batchDay').value='2026-12-30';
+  await load();
+  await field('batchForm').onsubmit({preventDefault(){}});
+  assert.deepEqual(calls,[['batch','2026-12-31'],['batch','2027-01-01'],['batch-start','2027-01-01'],
+    ['batch','2026-12-30'],['batch-start','2026-12-30']]);
+});
+test('same-day post eligibility survives a watch outage and the first recovered watch settlement is credited once',async t=>{
+  const f=await setup(t), activeDay='2026-11-30';
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-29T15:01:00Z')});
+  const todayRules={postsPerBread:10,minutesPerBread:360,dailyCap:10000};
+  f.provider.getDailyPostCount=async input=>{
+    assert.equal(input.questDate,activeDay);
+    return {count:input.userUuid==='bread-1'?10:0};
+  };
+  let watchAvailable=false;
+  f.provider.getWatchRanking=async input=>{
+    assert.equal(input.dateGte,activeDay);
+    assert.equal(input.dateLt,'2026-12-01');
+    if (!watchAvailable) throw Error('temporarily unavailable');
+    return {ranking:{data:[{watchSeconds:6*3600}]}};
+  };
+  // Omit the day on the initial owner request, as supported by the normal API.
+  const start=await ok(f.call('admin:batch-start',{rules:todayRules,id:crypto.randomUUID(),previousId:null},f.owner));
+  assert.equal(start.day,activeDay);
+  const posts=await ok(f.call('admin:batch-step',{day:start.day,id:start.id},f.owner));
+  assert.equal(posts.counts.ready,1); assert.equal(posts.amount,1);
+  await ok(f.call('admin:batch-pay',confirmation(posts),f.owner));
+  const retry=previousId=>preview(f,previousId,{day:activeDay,rules:todayRules});
+  const pending=await retry(posts.id);
+  assert.equal(pending.counts.held,1); assert.equal(pending.amount,0);
+  assert.match(pending.held[0].reason,/시청시간/);
+  watchAvailable=true;
+  const viewed=await ok(f.call('admin:review',{day:activeDay,userId:1},f.owner));
+  assert.equal(viewed.posts,0); assert.equal(viewed.watchStatus,'OK'); assert.equal(viewed.watchSettled,false);
+  const watch=await retry(pending.id);
+  assert.equal(watch.counts.ready,1); assert.equal(watch.amount,1);
+  const {config}=await f.catalog();
+  const single={day:activeDay,userId:1,revision:viewed.revision,poolRevision:config.revision,quantity:1};
+  await ok(f.call('admin:settle',single,f.owner));
+  const paid=await ok(f.call('admin:batch-pay',confirmation(watch),f.owner));
+  assert.equal(paid.counts.previous,1); assert.equal(paid.paidAmount,0);
+  const state=await ok(f.call('state',null,f.player,{day:activeDay}));
+  assert.equal(state.day.watchSettled,true); assert.equal(state.balance,2);
+  assert.equal((await retry(watch.id)).amount,0);
+});
+test('a verified watch threshold can be paid during a board outage and recovered posts are credited separately',async t=>{
+  const f=await setup(t);
+  let boardAvailable=false;
+  f.provider.getDailyPostCount=async input=>{
+    if (input.userUuid!=='bread-1') return {count:0};
+    if (!boardAvailable) throw Error('board unavailable');
+    return {count:2};
+  };
+  const watch=await preview(f);
+  assert.equal(watch.counts.ready,1); assert.equal(watch.amount,2);
+  const body=confirmation(watch);
+  await ok(f.call('admin:batch-pay',body,f.owner)); await ok(f.call('admin:batch-pay',body,f.owner));
+  boardAvailable=true;
+  const posts=await preview(f,watch.id);
+  assert.equal(posts.amount,1); assert.equal(posts.newPosts,2);
+  await ok(f.call('admin:batch-pay',confirmation(posts),f.owner));
+  assert.equal((await f.state()).balance,3);
+  assert.equal((await preview(f,posts.id)).amount,0);
+});
+test('paying for posts before the daily watch threshold leaves a later qualifying watch settlement available',async t=>{
+  const f=await setup(t);
+  let seconds=3599;
+  f.provider.getWatchRanking=async()=>({ranking:{data:[{watchSeconds:seconds}]}});
+  const posts=await preview(f);
+  await ok(f.call('admin:batch-pay',confirmation(posts),f.owner));
+  assert.equal((await f.state()).day.watchSettled,false);
+  seconds=3600;
+  const watch=await preview(f,posts.id);
+  assert.equal(watch.amount,1); assert.equal(watch.counts.ready,1);
+  await ok(f.call('admin:batch-pay',confirmation(watch),f.owner));
+  assert.equal((await f.state()).day.watchSettled,true);
+  assert.equal((await preview(f,watch.id)).amount,0);
+});
 test('one owner confirmation settles the full population atomically, excludes paid/changed/failed accounts, and resumes safely',async t=>{
   const f=await setup(t), config=(await f.catalog()).config;
   await f.pg.exec(`INSERT INTO users(id,status,coin,nickname) SELECT n,'ACTIVE',0,'회원'||n FROM generate_series(3,27) n;

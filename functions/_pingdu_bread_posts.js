@@ -54,7 +54,7 @@ export async function applyBreadGrants(q,day,actorId,pool,plans,batchId=null) {
     JOIN ${DAYS} d ON d.user_id=p.id AND d.day=$2 AND d.revision=p.revision
     CROSS JOIN LATERAL unnest(d.post_ids[1:p.take]) ids(id) ORDER BY 1 ON CONFLICT(post_id) DO NOTHING`,[JSON.stringify(plans),day]);
   const result=await q(`WITH plans AS (
-    SELECT * FROM jsonb_to_recordset($1::jsonb) AS p(id bigint,revision text,quantity integer,take integer)
+    SELECT * FROM jsonb_to_recordset($1::jsonb) AS p(id bigint,revision text,quantity integer,take integer,"settleWatch" boolean)
   ), checked AS (
     SELECT p.*,d.post_ids[1:p.take] AS used FROM plans p JOIN ${DAYS} d ON d.user_id=p.id AND d.day=$2
     WHERE d.revision=p.revision AND p.take BETWEEN 0 AND COALESCE(cardinality(d.post_ids),0)
@@ -67,6 +67,10 @@ export async function applyBreadGrants(q,day,actorId,pool,plans,batchId=null) {
   ), credited AS (
     UPDATE ${DAYS} d SET granted=d.granted+c.quantity,remaining=d.remaining+c.quantity,
       post_ids=d.post_ids[c.take+1:cardinality(d.post_ids)],posts=d.posts-c.take,new_posts=0,
+      watch_status=CASE
+        WHEN d.watch_status='OK_PENDING' AND c."settleWatch" THEN 'OK'
+        WHEN d.watch_status='OK' AND d.settled_at IS NULL AND NOT c."settleWatch" THEN 'OK_PENDING'
+        ELSE d.watch_status END,
       revision=c.revision||'/paid',settled_by=$3,settled_at=CURRENT_TIMESTAMP,pool=$4
     FROM checked c WHERE d.user_id=c.id AND d.day=$2 AND c.take=(SELECT COUNT(*) FROM spent s WHERE s.user_id=c.id)
     RETURNING c.id,c.revision,c.quantity,c.take,d.settled_at

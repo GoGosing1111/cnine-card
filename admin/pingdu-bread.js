@@ -18,7 +18,7 @@ function renderActivity() {
   $('target').textContent = selected ? selected.nickname + ' · #' + selected.userId : '활동 기록 확인';
   $('facts').hidden = !activity; $('memberDetails').hidden = !selected;
   $('refresh').hidden = !selected;
-  $('grant').hidden = !selected || !activity || activity.granted>=10000 || !(activity.posts>0 || (!activity.settledAt && activity.seconds>0)) || !config?.items.length;
+  $('grant').hidden = !selected || !activity || activity.granted>=10000 || !(activity.posts>0 || (!activity.watchSettled && activity.seconds>0)) || !config?.items.length;
   $('quantity').max=String(Math.max(1,10000-(activity?.granted || 0)));
   $('grantNote').textContent = selected && activity && !activity.settledAt && !config?.items.length ? '아래에서 개봉 아이템과 확률을 먼저 저장하세요.' : '';
   if (!activity) return;
@@ -45,7 +45,7 @@ async function inspect(row) {
     const result = await api('review',{body:{userId:row.userId,day}});
     if (version !== reviewVersion) return;
     activity = result; row.activity = result; renderActivity();
-    $('reviewNote').textContent = result.settledAt ? '추가 지급은 아직 보상에 반영되지 않은 공개 글로 정산합니다.' : '공개 글과 시청시간을 확인한 후 수량을 입력하세요.';
+    $('reviewNote').textContent = result.settledAt ? '추가 지급은 미지급 공개 글과 아직 정산하지 않은 시청시간으로 계산합니다.' : '공개 글과 시청시간을 확인한 후 수량을 입력하세요.';
   } catch (error) {
     if (version === reviewVersion) { activity = null; renderActivity(); $('reviewNote').textContent = error.message; }
   } finally { if (version === reviewVersion) $('refresh').disabled = false; }

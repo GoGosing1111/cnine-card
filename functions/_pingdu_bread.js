@@ -66,13 +66,19 @@ export async function prepareBread(env) {
     }
   }));
 }
+// A legacy settled day with an OK watch observation already used its one watch settlement.
+// OK_PENDING is verified watch time that a post-only grant did not spend.
+function watchSettled(row) {
+  return Boolean(row?.settled_at && row.watch_status === 'OK');
+}
 function visibleDay(row) {
   if (!row) return null;
   return { day: row.day_key, revision: row.revision, checkedAt: iso(row.checked_at),
     posts: row.posts == null ? null : Number(row.posts), newPosts:row.new_posts == null ? null : Number(row.new_posts),
     seconds: row.seconds == null ? null : Number(row.seconds),
     legacyReview:row.legacy_review ? {posts:row.legacy_review.posts,checkedAt:row.legacy_review.checkedAt} : null,
-    boardStatus: row.board_status, watchStatus: row.watch_status, granted: Number(row.granted),
+    boardStatus: row.board_status, watchStatus: row.watch_status === 'OK_PENDING' ? 'OK' : row.watch_status,
+    watchSettled: watchSettled(row), granted: Number(row.granted),
     settledAt: iso(row.settled_at) };
 }
 async function dayRow(q, userId, day, lock = false) {
@@ -140,7 +146,7 @@ async function reviewDay(env, userId, day, services, boardSlugs, review=null) {
   if (!review && previous?.post_ids && previous.identity_hash === fingerprint && start - Date.parse(previous.checked_at) < 20000) return visibleDay(previous);
   const [board, watch] = await Promise.all([
     observe(who.uuid, () => services.playdkIdentityClient(env).getVisibleDailyPosts({userUuid:who.uuid,boardSlugs,questDate:day})),
-    previous?.settled_at ? {status:previous.watch_status,value:previous.seconds} :
+    watchSettled(previous) ? {status:previous.watch_status,value:previous.seconds} :
       observe(who.soopId, () => watchSeconds(services.playdkIdentityClient(env), who.soopId, CNINE_WATCH_STREAMERS.map(member => member.id), day))
   ]);
   return transaction(env, async q => {
@@ -153,6 +159,8 @@ async function reviewDay(env, userId, day, services, boardSlugs, review=null) {
     }
     const legacy=latest?.legacy_review?.identityHash===fingerprint ? latest.legacy_review : null;
     const open=board.status==='OK' ? await outstandingPosts(q,userId,day,board.value,review,latest?.legacy_post_cutoff,legacy) : null;
+    const frozenWatch = watchSettled(latest);
+    const pendingStatus = latest?.settled_at && watch.status === 'OK' ? 'OK_PENDING' : watch.status;
     await q(`INSERT INTO ${DAYS}(user_id,day,identity_hash,revision,checked_at,posts,seconds,board_status,watch_status,post_ids,new_posts)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(user_id,day) DO UPDATE SET
       identity_hash=excluded.identity_hash,revision=CASE WHEN
@@ -162,7 +170,7 @@ async function reviewDay(env, userId, day, services, boardSlugs, review=null) {
       post_ids=excluded.post_ids,new_posts=excluded.new_posts,seconds=excluded.seconds,
       board_status=excluded.board_status,watch_status=excluded.watch_status`,
       [userId,day,fingerprint,crypto.randomUUID(),new Date(start).toISOString(),open?.ids.length??null,
-        latest?.settled_at ? latest.seconds : watch.value,board.status,latest?.settled_at ? latest.watch_status : watch.status,
+        frozenWatch ? latest.seconds : watch.value,board.status,frozenWatch ? latest.watch_status : pendingStatus,
         open?.ids??null,open?.fresh??null]);
     return visibleDay(await dayRow(q, userId, day));
   });
@@ -192,10 +200,11 @@ async function settle(env, actorId, userId, day, body, services) {
     }
     if (!row || row.revision !== body.revision) fail('최신 활동 기록을 조회한 다음 정산하세요.');
     if (row.identity_hash !== await signature(await identity(q, userId), boardSlugs)) fail('계정 연결 정보가 바뀌었습니다. 활동을 다시 조회하세요.');
-    if (!(Number(row.posts)>0 || (!row.settled_at && Number(row.seconds)>0))) fail('새로 지급할 공개 게시글이나 시청 기록이 없습니다.');
+    if (!(Number(row.posts)>0 || (!watchSettled(row) && Number(row.seconds)>0))) fail('새로 지급할 공개 게시글이나 시청 기록이 없습니다.');
     if (row.post_ids?.some(id=>!live.has(id))) fail('블라인드 또는 삭제된 글이 있습니다. 공개 글을 다시 집계하세요.');
     await snapshotPool(q, config, body.poolRevision);
-    await applyBreadGrants(q,day,actorId,config.revision,[{id:userId,quantity,revision:row.revision,take:row.post_ids?.length??0}]);
+    await applyBreadGrants(q,day,actorId,config.revision,[{id:userId,quantity,revision:row.revision,
+      take:row.post_ids?.length??0,settleWatch:!watchSettled(row) && Number(row.seconds)>0}]);
     return visibleDay(await dayRow(q,userId,day));
   });
 }

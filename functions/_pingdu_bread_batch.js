@@ -79,11 +79,15 @@ async function start(env, actorId, day, body) {
 }
 function classify(activity,rules) {
   const newPosts=activity.newPosts??0, carryPosts=(activity.posts??0)-newPosts;
-  if (activity.boardStatus==='UNAVAILABLE' || (!activity.settledAt && activity.watchStatus==='UNAVAILABLE'))
-    return {status:'held',reason:'활동 조회 실패',newPosts,carryPosts};
-  const posts=Math.floor((activity.posts??0)/rules.postsPerBread);
-  const watch=activity.settledAt ? 0 : Math.floor((activity.seconds??0)/(60*rules.minutesPerBread));
+  const posts=activity.boardStatus==='OK' ? Math.floor(activity.posts/rules.postsPerBread) : 0;
+  const watch=activity.watchStatus==='OK' && !activity.watchSettled ? Math.floor(activity.seconds/(60*rules.minutesPerBread)) : 0;
   const quantity=Math.min(Math.max(0,rules.dailyCap-activity.granted),posts+watch);
+  if (!quantity && activity.granted<rules.dailyCap) {
+    const missing=[];
+    if (activity.boardStatus==='UNAVAILABLE') missing.push('공개 글');
+    if (activity.watchStatus==='UNAVAILABLE') missing.push('시청시간');
+    if (missing.length) return {status:'held',reason:missing.join(' · ')+' 조회 실패',newPosts,carryPosts};
+  }
   const take=Math.min(quantity,posts)*rules.postsPerBread;
   return {status:quantity ? 'ready' : activity.settledAt ? 'previous' : 'zero',quantity,take,newPosts,carryPosts,revision:activity.revision};
 }
@@ -162,7 +166,8 @@ async function pay(env,actorId,day,body,services) {
       else if (row.status !== 'ACTIVE' || row.revision !== row.day_revision ||
         await signature(linkedIdentity(row),boardSlugs) !== row.identity_hash) changed.push(row.id);
       else if (row.ids?.some(id=>!live.has(id))) hidden.push(row.id);
-      else plans.push({id:row.id,revision:row.revision,quantity:row.quantity,take:row.take_posts});
+      else plans.push({id:row.id,revision:row.revision,quantity:row.quantity,take:row.take_posts,
+        settleWatch:Number(row.quantity)>row.take_posts/preview.rules.postsPerBread});
     }));
     if (previous.length) await q(`UPDATE ${ENTRIES} SET status='previous' WHERE run_id=$1 AND user_id=ANY($2::bigint[])`,[run.id,previous]);
     if (changed.length) await q(`UPDATE ${ENTRIES} SET status='held',reason='계정 연결 또는 활동 변경' WHERE run_id=$1 AND user_id=ANY($2::bigint[])`,[run.id,changed]);

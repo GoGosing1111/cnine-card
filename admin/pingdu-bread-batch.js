@@ -1,11 +1,17 @@
-import {byId as $, count, element, initDate, today} from '/events/pingdu-bread/client.js';
+import {byId as $, count, element, initDate, today} from '../events/pingdu-bread/client.js';
 
 export function bindBatch(api, onPaid) {
   const date=$('batchDay'), posts=$('batchPosts'), minutes=$('batchMinutes'), cap=$('batchCap');
   const dialog=$('batchConfirmation'), start=$('batchStart'), pay=$('batchPay'), note=$('batchStatus');
   initDate(date);
-  date.value=new Date(Date.parse(today()+'T00:00:00Z')-86400000).toISOString().slice(0,10);
   let batch=null, version=0, busy=false, loaded=false, paying=false;
+  function advanceDefaultDay() {
+    const previousToday=date.max;
+    date.max=today();
+    if (date.value!==previousToday || date.max===previousToday) return false;
+    date.value=date.max;
+    return true;
+  }
   const rules=()=>({postsPerBread:Number(posts.value),minutesPerBread:Number(minutes.value),dailyCap:Number(cap.value)});
   function setRules(value) {
     posts.value=value.postsPerBread; minutes.value=value.minutesPerBread; cap.value=value.dailyCap;
@@ -36,7 +42,7 @@ export function bindBatch(api, onPaid) {
     start.textContent='전체 다시 집계';
     if (busy) return;
     if (dirty) note.textContent='변경한 기준으로 다시 집계하세요.';
-    else if (batch.paidAt) note.textContent=batch.day+' 지급을 완료했습니다. 같은 날 다시 집계하면 추가로 지급할 공개 글을 확인할 수 있습니다.';
+    else if (batch.paidAt) note.textContent=batch.day+' 지급을 완료했습니다. 다시 집계하면 미지급 공개 글과 정산하지 못한 시청시간을 확인할 수 있습니다.';
     else if (c.held) note.textContent='보류 계정은 지급 대상에서 제외했습니다. 다시 집계하면 활동을 재조회합니다.';
     else if (finished===batch.total) note.textContent=c.ready?'집계가 끝났습니다. 지급 내역을 확인하세요.':'이 날짜에 새로 지급할 계정이 없습니다.';
   }
@@ -56,6 +62,7 @@ export function bindBatch(api, onPaid) {
     if (token===version) { busy=false; render(); }
   }
   async function load() {
+    advanceDefaultDay();
     const token=++version;
     busy=true; loaded=false; batch=null; $('batchResume').hidden=true;
     start.textContent='전체 활동 집계'; note.textContent='정산 기록을 확인하고 있습니다…'; render();
@@ -67,12 +74,22 @@ export function bindBatch(api, onPaid) {
       render(); await collect(token);
     } catch (error) { if (version===token) errorState(error.message); }
   }
+  function refreshDay() {
+    if (loaded && !busy && !dialog.open && advanceDefaultDay()) void load();
+  }
+  date.addEventListener('focus',refreshDay);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshDay(); });
   date.onchange=()=>{ if (date.validity.valid) void load(); };
   for (const field of [posts,minutes,cap]) field.oninput=render;
   $('batchResume').onclick=load;
   $('batchForm').onsubmit=async event=>{
     event.preventDefault();
     if (busy || !loaded) return;
+    if (advanceDefaultDay()) {
+      const nextVersion=version+1;
+      await load();
+      if (!loaded || busy || version!==nextVersion) return;
+    }
     const token=++version;
     const body={day:date.value,id:crypto.randomUUID(),previousId:batch?.id ?? null,rules:rules()};
     busy=true; $('batchResume').hidden=true; note.textContent='정산 대상을 모으고 있습니다…'; render();

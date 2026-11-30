@@ -18,7 +18,13 @@ function setOpenControls() {
   $('openBread').textContent = canRecover ? '이전 개봉 결과 확인' : '붕어빵 뜯기';
 }
 function paintActivity() {
-  $('dayStatus').textContent = activity?.settledAt ? (activity.posts>0?'추가 정산 대기':'지급 완료') : activity ? '정산 전' : state ? '조회 전' : '로그인 전';
+  const pending = activity && (activity.posts>0 || (!activity.watchSettled && activity.seconds>0));
+  let status = activity ? '정산 전' : state ? '조회 전' : '로그인 전';
+  if (activity?.settledAt) {
+    status = pending ? '추가 정산 대기' : '지급 완료';
+    if (!pending && (activity.watchStatus==='UNAVAILABLE' || activity.boardStatus==='UNAVAILABLE')) status='일부 기록 확인 대기';
+  }
+  $('dayStatus').textContent = status;
   $('dayStatus').classList.toggle('paid', Boolean(activity?.settledAt));
   $('posts').textContent = activity ? postLabel(activity) : '—';
   $('seconds').textContent = activity ? watchLabel(activity.seconds, activity.watchStatus) : '—';
@@ -26,7 +32,7 @@ function paintActivity() {
   $('memberDetails').hidden = !state;
   $('consentLink').hidden = !state || activity?.watchStatus !== 'UNLINKED';
   if (!state) return;
-  if (activity?.settledAt) $('recordNote').textContent = '이 날짜에 붕어빵 총 ' + count(activity.granted) + '마리를 받았어요. 기록을 조회하면 추가 정산할 공개 글을 확인할 수 있어요.';
+  if (activity?.settledAt) $('recordNote').textContent = '이 날짜에 붕어빵 총 ' + count(activity.granted) + '마리를 받았어요. 다시 조회하면 미지급 공개 글과 아직 정산하지 않은 시청시간을 확인할 수 있어요.';
   else if (!activity) $('recordNote').textContent = '기록 조회를 눌러 선택한 날짜의 활동을 확인하세요.';
   else if (activity.boardStatus === 'UNAVAILABLE' || activity.watchStatus === 'UNAVAILABLE') $('recordNote').textContent = '일부 기록을 불러오지 못했어요. 잠시 후 다시 조회하세요.';
   else if (activity.boardStatus === 'UNLINKED' || activity.watchStatus === 'UNLINKED') $('recordNote').textContent = 'PLAY DK 2차 인증과 SOOP 시청정보 제공 동의를 확인하세요.';
