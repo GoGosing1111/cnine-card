@@ -14,7 +14,7 @@ import {jointError,readJointBody,jointResponseError} from './_joint_request.js';
 import {runJointOperation} from './_joint_transactions.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {MERCENARY_DEPLOYMENT_RELEASE_ENABLED} from '../shared/mercenary-public-release-v2097.mjs';
-import {equipmentSlots,equipmentInstanceId,equipmentMercenaryCode,validateEquipmentState,legacyEquipmentToV2,changeEquipment} from './_mercenary_equipment_model.js';
+import {equipmentSlots,equipmentInstanceId,equipmentMercenaryCode,equipmentWearer,validateEquipmentState,legacyEquipmentToV2,changeEquipment} from './_mercenary_equipment_model.js';
 import {mercenaryModeAllowed,MERCENARY_PVE_ONLY_REASON} from '../shared/mercenary-eunseol-v1.mjs';
 
 export const mercenaryEquipmentKey=(id,mode)=>`mercenary_equipment_v1:${Number(id)}:${mercenaryMode(mode)}`;
@@ -40,6 +40,22 @@ export function mercenaryEquipmentRecordGuards(DB,id,record){
 export async function freezeMercenaryEquipmentStatements(env,id){
  const r=(await readMercenaryEquipmentRecords(env,[id])).get(Number(id));if(r.raw!==null||!Object.values(r.legacy).some(v=>v.raw!==null))return [];
  return [...mercenaryEquipmentRecordGuards(env.DB,id,r),env.DB.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP)').bind(r.key,JSON.stringify(r.state))];
+}
+export async function destroyedMercenaryEquipmentStatements(env,userId,instanceId){
+ const record=(await readMercenaryEquipmentRecords(env,[userId])).get(Number(userId));
+ const statements=mercenaryEquipmentRecordGuards(env.DB,userId,record);
+ const wearer=equipmentWearer(record.state,instanceId);
+ const legacyReference=record.raw===null&&Object.values(record.legacy).some(({slots})=>Object.values(slots).includes(instanceId));
+ if(!wearer&&!legacyReference)return statements;
+ const next=structuredClone(record.state);
+ for(const mode of wearer?.modes??[]){
+  const slots=next.loadouts[wearer.code][mode];
+  for(const slot of SLOTS)if(slots[slot]===instanceId)slots[slot]=null;
+ }
+ next.revision++;
+ statements.push(env.DB.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at')
+  .bind(record.key,JSON.stringify(validateEquipmentState(next))));
+ return statements;
 }
 function gearItem(row,userId,advanced=null){
  const gear=mercenaryEquipmentDefinition(row.code),level=Number(row.level??0),power=level&&FORGE_RUNTIME_RELEASE_ENABLED?forgePower(Number(row.total_power),level,advanced):{total:Number(row.total_power),pve:Number(row.pve_power),pvp:Number(row.pvp_power)};

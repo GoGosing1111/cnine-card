@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import {for
 import {forgeQuote,executeForge,forgeReceipt,forgeEquipmentBonus,forgeEquipmentBonuses,forgeAccountState,saveForgeRuntime} from './helpers/forge-held-runtime.mjs';
 import {forgePower,FORGE_RUNTIME_KEY,validateForgePolicy} from '../shared/equipment-forge-policy-v1.mjs';
 import {handleForgeRuntime,handleForgeRuntimeReady} from './helpers/forge-held-runtime.mjs';
+import {ensureMercenaryRuntimeSchema} from '../functions/_mercenary_account.js';
+import {equipmentSlots} from '../functions/_mercenary_equipment_model.js';
 const rid=()=>crypto.randomUUID(),quote=async(f,extra={})=>forgeQuote(f.env,f.user,{requestId:rid(),kind:'ENHANCE',instanceId:f.instanceId,...extra});
 
 test('10경+1 forge enhancement and restoration retain exact coin with rollback and replay',async t=>{
@@ -15,8 +17,50 @@ test('10경+1 forge enhancement and restoration retain exact coin with rollback 
  const logs=(await f.p('SELECT CAST(balance_after AS TEXT) balance FROM coin_logs ORDER BY balance_after DESC').all()).results;assert.deepEqual(logs.map(r=>r.balance),['99999999999999901','99999999999999401']);
 });
 test('approved +10 power and 10% minimum cannot drift',()=>{assert.deepEqual(forgePower(580000,10),{total:1276000,pve:1148400,pvp:127600});});
+test('destroying a legacy mercenary weapon persists empty PvE and PvP slots in the current format',async t=>{
+ const f=await forgeFixture(t);
+ await ensureMercenaryRuntimeSchema(f.env);
+ await f.p("UPDATE character_equipment_items SET code='HUNT_THEATRE_WEAPON',subtype='MERCENARY' WHERE id=1").run();
+ await f.p("INSERT INTO user_mercenary_loadout_v1 VALUES(7,'V-979',3,'2026-11-30')").run();
+ const legacy={schemaVersion:1,revision:2,slots:{...equipmentSlots(),WEAPON:f.instanceId}};
+ await f.setting('mercenary_equipment_v1:7:PVE',legacy);
+ await f.setting('mercenary_equipment_v1:7:PVP',legacy);
+ const q=await quote(f);
+ const result=await executeForge(f.env,f.user,{requestId:rid(),quoteId:q.quoteId},'ENHANCE',{randomInt:()=>999999});
+ assert.equal(result.outcome,'DESTROY');
+ const canonical=JSON.parse((await f.p("SELECT value FROM app_meta WHERE key='mercenary_equipment_v2:7'").first()).value);
+ assert.deepEqual(canonical.loadouts['V-979'],{PVE:equipmentSlots(),PVP:equipmentSlots()});
+});
 test('joint hold falls through to the existing read-only forge without DB access',async()=>{assert.equal(await handleForgeRuntime({path:'character/equipment/forge/enhance',request:new Request('https://game.test'),env:new Proxy({},{get(){throw Error('DB touched');}}),deps:{}}),null);});
 for(const postgres of [false,true]){const label=postgres?'PostgreSQL':'SQLite';
+ test(`${label}: destroying a worn mercenary weapon clears both modes atomically and restoration uses a new instance`,async t=>{
+  const f=await forgeFixture(t,{postgres});
+  await ensureMercenaryRuntimeSchema(f.env);
+  await f.p("UPDATE character_equipment_items SET code='HUNT_THEATRE_WEAPON',subtype='MERCENARY' WHERE id=1").run();
+  await f.p("INSERT INTO user_equipment_instances(id,user_id,equipment_id,request_id) VALUES(75,7,1,'second-weapon')").run();
+  const modes=id=>({PVE:{...equipmentSlots(),WEAPON:id},PVP:{...equipmentSlots(),WEAPON:id}});
+  const key='mercenary_equipment_v2:7';
+  const before={schemaVersion:2,revision:8,loadouts:{'V-979':modes(f.instanceId),'V-999':modes('75')}};
+  const equipment=async()=>JSON.parse((await f.p('SELECT value FROM app_meta WHERE key=?',key).first()).value);
+  await f.setting(key,before);
+  const q=await quote(f),body={requestId:rid(),quoteId:q.quoteId};
+  f.fail('DELETE FROM user_equipment_instances');
+  await assert.rejects(executeForge(f.env,f.user,body,'ENHANCE',{randomInt:()=>999999}));
+  assert.deepEqual(await equipment(),before);
+  f.fail('');
+  const result=await executeForge(f.env,f.user,body,'ENHANCE');
+  assert.equal(result.outcome,'DESTROY');
+  const after={...before,revision:9,loadouts:{...before.loadouts,'V-979':modes(null)}};
+  assert.deepEqual(await equipment(),after);
+  const restore=await forgeQuote(f.env,f.user,{requestId:rid(),kind:'RESTORE',recordId:result.recordId});
+  const restored=await executeForge(f.env,f.user,{requestId:rid(),quoteId:restore.quoteId},'RESTORE');
+  assert.notEqual(String(restored.instanceId),f.instanceId);
+  assert.deepEqual(await equipment(),after);
+  const reequipped={...after,revision:10,loadouts:{...after.loadouts,'V-979':modes(String(restored.instanceId))}};
+  await f.setting(key,reequipped);
+  assert.equal((await executeForge(f.env,f.user,body,'ENHANCE')).replayed,true);
+  assert.deepEqual(await equipment(),reequipped);
+ });
  test(`${label}: lost commit acknowledgement and concurrent authenticated requests charge only once`,async t=>{
   const f=await forgeFixture(t,{postgres}),q=await quote(f),body={requestId:rid(),quoteId:q.quoteId},batch=f.DB.batch.bind(f.DB);let lost=true;
   f.DB.batch=async list=>{const result=await batch(list);if(lost){lost=false;throw Error('LOST_ACK');}return result;};

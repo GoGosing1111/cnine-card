@@ -1,4 +1,5 @@
-import {MERCENARY_EQUIPMENT_SQL_CODES} from '../shared/mercenary-equipment-v1.mjs';
+import {isMercenaryEquipment,MERCENARY_EQUIPMENT_SQL_CODES} from '../shared/mercenary-equipment-v1.mjs';
+import {destroyedMercenaryEquipmentStatements} from './_mercenary_equipment_v2.js';
 import {readReleasedForgePolicy} from './_equipment_forge_release.js';
 import {EQUIPMENT_FORGE_RELEASE_ENABLED} from '../shared/equipment-forge-release-v1.mjs';
 import {readForgeSettings} from './_equipment_forge_public.js';
@@ -40,9 +41,9 @@ function requireScrollCost(plan){
 }
 const id=value=>{if(typeof value!=='string'||!/^\d{1,19}$/.test(value)||BigInt(value)<1n||BigInt(value)>9223372036854775807n)throw jointError('FORGE_INSTANCE','장비 번호를 확인하세요.');return value;};
 async function owned(env,user,instanceId){
- const row=await env.DB.prepare(`SELECT x.*,i.code,i.name,i.slot,i.rarity,i.subtype,i.image_url,i.total_power,i.pve_power,i.pvp_power,COALESCE(s.level,0) AS level,COALESCE(s.revision,0) AS revision FROM user_equipment_instances x JOIN character_equipment_items i ON i.id=x.equipment_id LEFT JOIN equipment_forge_states_v1 s ON s.instance_id=x.id AND s.user_id=x.user_id WHERE x.id=? AND x.user_id=? AND i.is_active=1 AND i.is_public=1`).bind(id(instanceId),user.id).first();
+ const row=await env.DB.prepare(`SELECT CAST(x.id AS TEXT) AS instance_id,x.equipment_id,i.code,i.name,i.slot,i.rarity,i.subtype,i.image_url,i.total_power,i.pve_power,i.pvp_power,COALESCE(s.level,0) AS level,COALESCE(s.revision,0) AS revision FROM user_equipment_instances x JOIN character_equipment_items i ON i.id=x.equipment_id LEFT JOIN equipment_forge_states_v1 s ON s.instance_id=x.id AND s.user_id=x.user_id WHERE x.id=? AND x.user_id=? AND i.is_active=1 AND i.is_public=1`).bind(id(instanceId),user.id).first();
  if(!row||!EQUIPMENT_POWER_STANDARD.supportedSlots.includes(row.slot))throw jointError('FORGE_NOT_OWNED','강화할 수 있는 내 장비를 선택하세요.',404);
- return {instanceId:String(row.id),equipmentId:String(row.equipment_id),name:row.name,code:row.code,slot:row.slot,grade:row.rarity,subtype:row.subtype,image:row.image_url,level:Number(row.level),revision:Number(row.revision),basePower:{total:Number(row.total_power),pve:Number(row.pve_power),pvp:Number(row.pvp_power)}};
+ return {instanceId:row.instance_id,equipmentId:String(row.equipment_id),name:row.name,code:row.code,slot:row.slot,grade:row.rarity,subtype:row.subtype,image:row.image_url,level:Number(row.level),revision:Number(row.revision),basePower:{total:Number(row.total_power),pve:Number(row.pve_power),pvp:Number(row.pvp_power)}};
 }
 async function destroyed(env,user,recordId){const row=await env.DB.prepare('SELECT * FROM equipment_forge_destroyed_v1 WHERE record_id=? AND user_id=?').bind(jointRequestId(recordId),user.id).first();if(!row||row.restored_instance_id)throw jointError('FORGE_RECORD','복구할 수 있는 내 파괴 기록을 선택하세요.',404);return {...row,item:JSON.parse(row.item_json)};}
 export async function forgeQuote(env,user,body,{now=Date.now()}={}){
@@ -128,6 +129,7 @@ export async function executeForge(env,user,body,kind,{randomInt=mercenaryRandom
      list.push(p(`UPDATE joint_atomic_guards_v1 SET verified=CASE WHEN EXISTS(SELECT 1 FROM user_equipment_instances x JOIN character_equipment_items i ON i.id=x.equipment_id LEFT JOIN equipment_forge_states_v1 s ON s.instance_id=x.id AND s.user_id=x.user_id WHERE x.id=? AND x.user_id=? AND x.equipment_id=? AND i.is_active=1 AND i.is_public=1 AND COALESCE(s.level,0)=? AND COALESCE(s.revision,0)=?) THEN 1 ELSE 0 END WHERE token=?`,plan.item.instanceId,user.id,plan.item.equipmentId,plan.item.level,plan.item.revision,token));
      if(plan.protectedAttempt){list.push(p('UPDATE joint_atomic_guards_v1 SET verified=CASE WHEN EXISTS(SELECT 1 FROM cnine_user_inventory WHERE user_id=? AND item_code=? AND quantity>=?) THEN 1 ELSE 0 END WHERE token=?',user.id,plan.protection.itemCode,plan.cost.protectionQuantity,token));if(plan.protection.consume==='ON_ATTEMPT'||plan.rolled==='DESTROY')list.push(...jointInventoryChange(DB,user.id,plan.protection.itemCode,-plan.cost.protectionQuantity,'장비 보호',requestId));}
      if(plan.outcome==='DESTROY'){
+       if(isMercenaryEquipment(plan.item.code))list.push(...await destroyedMercenaryEquipmentStatements(env,user.id,plan.item.instanceId));
        list.push(p('INSERT INTO equipment_forge_destroyed_v1(record_id,user_id,original_instance_id,equipment_id,level,revision,item_json,destroyed_at) VALUES(?,?,?,?,?,?,?,?)',requestId,user.id,plan.item.instanceId,plan.item.equipmentId,plan.item.level,plan.item.revision,JSON.stringify(plan.item),new Date(now).toISOString()),
         p('DELETE FROM user_equipment_loadout WHERE user_id=? AND instance_id=?',user.id,plan.item.instanceId),p('DELETE FROM equipment_forge_states_v1 WHERE user_id=? AND instance_id=?',user.id,plan.item.instanceId),p('DELETE FROM user_equipment_instances WHERE id=? AND user_id=?',plan.item.instanceId,user.id));
      }else list.push(p('INSERT INTO equipment_forge_states_v1(instance_id,user_id,level,revision) VALUES(?,?,?,?) ON CONFLICT(instance_id) DO UPDATE SET level=excluded.level,revision=excluded.revision',plan.item.instanceId,user.id,plan.nextLevel,plan.item.revision+1));

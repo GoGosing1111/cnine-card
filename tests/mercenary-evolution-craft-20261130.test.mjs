@@ -7,7 +7,8 @@ import {mercenaryCraftDefinition,validateMercenaryCraft} from '../shared/mercena
 import {__workshopCraftTest,handleWorkshop} from '../functions/_workshop.js';
 import {executeEvolutionCraft} from '../functions/_workshop_evolution.js';
 import {auctionAssetBlocked} from '../functions/_auction_user_policy.js';
-import {auctionAssetDebit} from '../functions/_auction_user_assets.js';
+import {auctionAssetDebit,mercenaryRemovalGuards,readMercenaryRemovalState} from '../functions/_auction_user_assets.js';
+import {equipmentSlots} from '../functions/_mercenary_equipment_model.js';
 import {registerEvolutionRecipes,updateEvolutionRetryDescriptions,updateEvolutionStarCost,verifyEvolutionRecipes} from '../scripts/ops/mercenary-evolution-craft-20261130.mjs';
 import {userAuctionFixture} from './helpers/auction-user-fixture-20261103.mjs';
 import {createUserAuctionService} from '../functions/_auction_user_service.js';
@@ -130,6 +131,30 @@ for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'} same-
     for(const choice of EVOLUTION_RECIPES)await assert.rejects(f.craft(choice,r.code+'-blocked-'+choice.code),/4주/);
     start=win.nextAvailableAt;
   }
+});
+
+for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'}: the last evolution copies check actual equipment in both modes`,async t=>{
+  const f=await fixture(t,postgres),code=jokro.inputCode;
+  await f.p('UPDATE user_mercenary_cards_v1 SET total_copies=2,duplicate_count=1 WHERE user_id=2 AND mercenary_code=?',code).run();
+  const oldId='3410493654',replacement='3410493655',key='mercenary_equipment_v2:2';
+  const loadout=(pve,pvp)=>({schemaVersion:2,revision:7,loadouts:{[code]:{PVE:{...equipmentSlots(),WEAPON:pve},PVP:{...equipmentSlots(),WEAPON:pvp}}}});
+  const block=async()=>(await f.account()).inputs[code].blockedReason;
+  await f.p("INSERT INTO user_equipment_instances(id,user_id,equipment_id,source_type) VALUES(?,2,101,'QA')",replacement).run();
+  for(const [pve,pvp] of [[oldId,replacement],[replacement,oldId]]){
+    await f.setting(key,loadout(pve,pvp));
+    assert.match(await block(),/장비/);
+    await assert.rejects(f.craft(jokro,'wearing-'+pve,()=>{throw Error('unexpected roll');}),/장비/);
+  }
+  await f.setting(key,loadout(oldId,oldId));
+  assert.equal(await block(),'');
+  const snapshot=await readMercenaryRemovalState(f.DB,2,[code]);
+  await f.p("INSERT INTO user_equipment_instances(id,user_id,equipment_id,source_type) VALUES(?,2,101,'QA')",oldId).run();
+  await assert.rejects(f.DB.batch(mercenaryRemovalGuards(f.DB,2,snapshot)));
+  await f.p('UPDATE user_equipment_instances SET user_id=8 WHERE id=?',oldId).run();
+  assert.equal(await block(),'');
+  const win=await f.craft(jokro,'old-weapon',()=>0);
+  assert.equal(win.output.ref,jokro.code);
+  assert.equal((await f.craft(jokro,'old-weapon')).replayed,true);
 });
 
 test('level, matching duplicate, individual costs, active config, single attempt and normal workshop routing',async t=>{

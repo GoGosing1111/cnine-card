@@ -11,9 +11,10 @@ import {PET_LOADOUT_MODES,petSlotForMode} from '../shared/pet-equipment-v1.mjs';
 const fail=message=>{throw Object.assign(Error(message),{status:409})};
 const parse=raw=>raw==null?null:JSON.parse(raw);
 const contains=(value,ref)=>Array.isArray(value)?value.some(v=>contains(v,ref)):value&&typeof value==='object'?Object.values(value).some(v=>contains(v,ref)):String(value)===String(ref);
+const wornInstanceIds=(equipment,ref)=>Object.values(equipment?.loadouts?.[ref]||{}).flatMap(slots=>Object.values(slots)).filter(Boolean).map(String);
 export function auctionMetaSelectionContains(kind,key,value,ref){
  if(kind==='PET')return key.startsWith('pet_loadout_v1:')&&PET_LOADOUT_MODES.some(mode=>petSlotForMode(value,mode).petCode===ref);
- if(key.startsWith('mercenary_equipment_v2:'))return kind==='EQUIPMENT'?contains(value?.loadouts||{},ref):kind==='MERCENARY'&&Object.values(value?.loadouts?.[ref]||{}).some(slots=>Object.values(slots).some(Boolean));
+ if(key.startsWith('mercenary_equipment_v2:'))return kind==='EQUIPMENT'?contains(value?.loadouts||{},ref):kind==='MERCENARY'&&wornInstanceIds(value,ref).length>0;
  const selected=kind==='EQUIPMENT'?value?.slots:key.startsWith('ranked_series_roster_')?value?.codes:key.startsWith('mercenary_dual_')?[value?.PVE?.mercenaryCodes,value?.PVP?.mercenaryCodes]:value?.mercenaryCode;
  return selected!=null&&contains(selected,ref);
 }
@@ -38,25 +39,34 @@ async function petChange(DB,userId,ref,delta){
   const token=crypto.randomUUID(),baseline=raw??JSON.stringify(value);
   return [...(raw===null?[p(DB,'INSERT OR IGNORE INTO app_meta(key,value) VALUES(?,?)',key,baseline)]:[]),...auctionRowLock(DB,'SELECT key FROM app_meta WHERE key=?',key),jointGuard(DB,token,'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',[key,baseline]),p(DB,'UPDATE app_meta SET value=?,updated_at=CURRENT_TIMESTAMP WHERE key=?',JSON.stringify(next),key),jointGuardEnd(DB,token)];
 }
-export async function readMercenaryRemovalState(DB,userId){
+export async function readMercenaryRemovalState(DB,userId,mercenaryCodes){
   const keys=[`mercenary_pvp_loadout_v1:${userId}`,`mercenary_dual_loadout_v2:${userId}`,`ranked_series_roster_v${RANKED_SERIES_RULES.mercenariesPerRound}:${userId}`,`mercenary_equipment_v2:${userId}`];
   const [legacy,rows]=await Promise.all([
     p(DB,'SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?',userId).first(),
     p(DB,'SELECT key,value FROM app_meta WHERE key IN (?,?,?,?)',...keys).all()
   ]);
   const byKey=new Map(rows.results.map(row=>[row.key,row.value]));
-  return {legacy,keys,raws:keys.map(key=>byKey.get(key)??null)};
+  const raws=keys.map(key=>byKey.get(key)??null),equipment=parse(raws[3]);
+  const codes=mercenaryCodes??Object.keys(equipment?.loadouts||{});
+  const ids=[...new Set(codes.flatMap(code=>wornInstanceIds(equipment,code)))];
+  const owned=ids.length?await p(DB,`SELECT CAST(id AS TEXT) AS id FROM user_equipment_instances WHERE user_id=? AND id IN (${ids.map(()=>'?').join(',')})`,userId,...ids).all():{results:[]};
+  const ownedIds=new Set(owned.results.map(row=>row.id));
+  return {legacy,keys,raws,missingEquipmentIds:ids.filter(id=>!ownedIds.has(id))};
 }
 export function mercenaryRemovalBlock(state,ref){
   const [pvp,dual,ranked,equipment]=state.raws.map(parse);
   if(auctionMercenarySelected(state.legacy,pvp,dual,ranked,ref))return '편성 중인 마지막 용병은 편성을 먼저 해제하세요.';
-  if(auctionMetaSelectionContains('MERCENARY',state.keys[3],equipment,ref))return '장비를 착용한 마지막 용병은 장비를 먼저 해제하세요.';
+  if(wornInstanceIds(equipment,ref).some(id=>!state.missingEquipmentIds.includes(id)))return '장비를 착용한 마지막 용병은 장비를 먼저 해제하세요.';
   return '';
 }
 export function mercenaryRemovalGuards(DB,userId,state){
   const token=crypto.randomUUID();
-  return [jointGuard(DB,token,"COALESCE((SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?),'')=?",[userId,state.legacy?.mercenary_code||'']),jointGuardEnd(DB,token),
+  const guards=[jointGuard(DB,token,"COALESCE((SELECT mercenary_code FROM user_mercenary_loadout_v1 WHERE user_id=?),'')=?",[userId,state.legacy?.mercenary_code||'']),jointGuardEnd(DB,token),
     ...state.keys.flatMap((key,i)=>metaGuard(DB,key,state.raws[i]))];
+  // A previously missing instance can return to this account between inspection and commit.
+  const ids=state.missingEquipmentIds;
+  if(ids.length)guards.push(jointGuard(DB,token,`NOT EXISTS(SELECT 1 FROM user_equipment_instances WHERE user_id=? AND id IN (${ids.map(()=>'?').join(',')}))`,[userId,...ids]),jointGuardEnd(DB,token));
+  return guards;
 }
 async function protectedLoadouts(DB,userId,kind,ref){
   const checks=[];
@@ -68,7 +78,7 @@ async function protectedLoadouts(DB,userId,kind,ref){
     checks.push(jointGuard(DB,token,predicates.join(' AND '),args),jointGuardEnd(DB,token));
   }
   if(kind==='MERCENARY'){
-    const state=await readMercenaryRemovalState(DB,userId),reason=mercenaryRemovalBlock(state,ref);
+    const state=await readMercenaryRemovalState(DB,userId,[ref]),reason=mercenaryRemovalBlock(state,ref);
     if(reason)fail(reason);
     return mercenaryRemovalGuards(DB,userId,state);
   }

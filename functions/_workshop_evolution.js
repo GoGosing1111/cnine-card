@@ -64,7 +64,7 @@ async function readInputs(env,uid,recipes){
     inputs[row.mercenary_code]={total,duplicates,level:level.level,revision:level.revision,storedLevel:Number(row.level||1),blockedReason:''};
   }
   const eligible=Object.entries(inputs).filter(([,card])=>card.level===C.level&&card.duplicates>=1);
-  const removal=eligible.some(([,card])=>card.total===2)?await readMercenaryRemovalState(db,uid):null;
+  const removal=eligible.some(([,card])=>card.total===2)?await readMercenaryRemovalState(db,uid,codes):null;
   await Promise.all(eligible.map(async ([code,card])=>{
     if(!await permanentAccess(env,uid,code)){card.blockedReason='영구 보유한 본 용병이 필요합니다.';return;}
     if(code===JOKRO_CODE&&Number(uid)===JOKRO_LOAN.userId&&card.total===2){
