@@ -7,7 +7,8 @@ const n = value => Number(value || 0).toLocaleString('ko-KR');
 const kst = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const time = value => kst.format(value);
 const sideName = side => side === 'A' ? '청팀' : '홍팀';
-const outcome = winner => winner === 'A' ? '약탈 성공' : winner === 'B' ? '방어군 승리' : '무승부';
+const outcome = (winner, rewardsEnabled) => winner === 'A' ? (rewardsEnabled===false?'공격 성공':'약탈 성공') : winner === 'B' ? '방어군 승리' : '무승부';
+const testRewardText = '테스트 기간에는 차량 튜닝 부품과 피그코인을 지급하지 않습니다.';
 const until = ms => `<time class="ph-raid-clock" data-until="${Number(ms)}"></time>`;
 const stageFor = level => HIDEOUT_STAGES.find(s => s.level === level);
 const partFor = code => HIDEOUT_PARTS.find(p => p.code === code);
@@ -43,9 +44,9 @@ function rulesText(r) {
   return `<dl class="ph-raid-rule-list">
     <div><dt>진영 배정</dt><dd>두 명씩 청팀과 홍팀에 배정합니다. 새로 합류한 두 사람의 전투력도 배정에 반영합니다.</dd></div>
     <div><dt>승리 조건</dt><dd>교전에서 승리한 진영이 1점을 얻습니다. 종료 시 점수가 높은 진영이 승리합니다.</dd></div>
-    <div><dt>약탈과 보호</dt><dd>공격에 성공하면 상대 내구도가 ${n(r.damage)} 감소합니다. ${esc(r.materials.map(c=>partFor(c)?.name || c).join('·'))} 보유량의 ${n(r.lootPercent)}%를 올림해 종류당 최대 ${n(r.lootLimit)}개까지 가져옵니다.</dd></div>
+    <div><dt>은신처 피해</dt><dd>공격에 성공하면 상대 내구도가 ${n(r.damage)} 감소합니다. ${r.rewardsEnabled===false?'테스트 중에는 양측의 창고 부품이 이동하지 않습니다.':`${esc(r.materials.map(c=>partFor(c)?.name || c).join('·'))} 보유량의 ${n(r.lootPercent)}%를 올림해 종류당 최대 ${n(r.lootLimit)}개까지 가져옵니다.`}</dd></div>
     <div><dt>재출격</dt><dd>공격 후 ${r.cooldownMs/60000}분 뒤 다시 출격할 수 있습니다. 약탈당한 은신처는 ${r.protectionMs/60000}분간 보호됩니다.</dd></div>
-    <div><dt>승리 보상</dt><dd>이긴 공격자 또는 방어자에게 엔진과 프레임 각 1개, 피그코인 ${n(RAID_VICTORY_PIG_COINS)}개를 지급합니다.</dd></div>
+    <div><dt>승리 보상</dt><dd>${r.rewardsEnabled===false?testRewardText:`이긴 공격자 또는 방어자에게 엔진과 프레임 각 1개, 피그코인 ${n(RAID_VICTORY_PIG_COINS)}개를 지급합니다.`}</dd></div>
   </dl>`;
 }
 
@@ -61,7 +62,7 @@ export function renderRules(r) {
 export function renderConfirmation(s,busy) {
   return `<section class="ph-raid-confirm" aria-labelledby="ph-raid-question">
     ${pill('참가 확인','is-gold')}<h3 id="ph-raid-question" tabindex="-1">오늘 약탈전에 참가할까요?</h3>
-    <p>${time(s.window.endsAt)}까지 내 은신처도 공격 대상이 됩니다. 방어에 실패하면 내구도와 창고 부품 일부를 잃습니다.</p>
+    <p>${time(s.window.endsAt)}까지 내 은신처도 공격 대상이 됩니다. ${s.rules.rewardsEnabled===false?`방어에 실패하면 내구도가 ${n(s.rules.damage)} 감소합니다. 창고 부품은 그대로 보관됩니다.`:'방어에 실패하면 내구도와 창고 부품 일부를 잃습니다.'}</p>
     <div class="ph-raid-confirm-actions">${button('cancel-join','돌아가기',{disabled:busy})}${button('confirm-join','참가 확정',{primary:true,disabled:busy,forward:true})}</div></section>`;
 }
 
@@ -74,7 +75,7 @@ function myHome(s) {
 function history(s) {
   if (!s.history?.length) return '';
   return `<details class="ph-raid-history" data-memory="history"><summary>교전 기록 <b>${n(s.history.length)}</b></summary><ol>${s.history.slice(0,24).map((e,index) =>
-    `<li><button type="button" data-raid="history" data-target="${index}"><time>${time(e.at)}</time><span>${esc(e.attacker)} <i aria-hidden="true">›</i> ${esc(e.defender)}</span><b>${outcome(e.winner)}</b>${arrow}</button></li>`).join('')}</ol></details>`;
+    `<li><button type="button" data-raid="history" data-target="${index}"><time>${time(e.at)}</time><span>${esc(e.attacker)} <i aria-hidden="true">›</i> ${esc(e.defender)}</span><b>${outcome(e.winner,e.rewardsEnabled)}</b>${arrow}</button></li>`).join('')}</ol></details>`;
 }
 
 export function renderEntry(s, now, blocked) {
@@ -84,7 +85,7 @@ export function renderEntry(s, now, blocked) {
   const title = waiting ? '진영 배정 대기' : finished ? standing || '교전 종료' : '은신처 약탈전';
   const objective = waiting ? '다음 참가자가 합류하면<br>두 명이 서로 다른 진영에 배정됩니다.' : finished ?
     (standing ? '청팀 '+n(s.score.A)+'점 · 홍팀 '+n(s.score.B)+'점' : '다음 교전은 '+time(s.window.nextStart)+'에 시작합니다.') :
-    '상대의 방어선을 뚫고<br>은신처의 전리품을 확보하세요.';
+    s.rules.rewardsEnabled===false?'상대의 방어선을 뚫고<br>우리 진영의 점수를 올리세요.':'상대의 방어선을 뚫고<br>은신처의 전리품을 확보하세요.';
   const waitUntil = open ? s.window.endsAt : s.window.nextStart;
   const hint = waiting ? '배정이 끝나면 출격 준비 화면이 열립니다.' : open ? '참가하면 내 은신처도 방어전에 들어갑니다.' : `회수 철판 ${s.rules.repairSteel}개와 구리 배선 ${s.rules.repairWire}개로 내구도 ${s.rules.repairPoints}을 회복합니다.`;
   const action = waiting ? button('join','진영 배정 중',{disabled:true}) : open ? button('join','오늘 약탈전 참가',{primary:true,forward:true,disabled:blocked || !s.level || !s.durability}) :
@@ -96,7 +97,7 @@ export function renderEntry(s, now, blocked) {
       <div><small>참가 현황</small><strong class="ph-raid-counts"><span class="ph-raid-blue">청 ${n(s.counts.A)}</span><i>/</i><span class="ph-raid-red">홍 ${n(s.counts.B)}</span><small>대기 ${n(s.counts.waiting)}</small></strong></div>
       <div><small>${open?'종료까지':'다음 개시까지'}</small><strong>${until(waitUntil)}</strong></div></div>
     <div class="ph-raid-body"><div class="ph-raid-entry-panels">${myHome(s)}
-      <section class="raid-reward-preview"><div class="ph-raid-section-title"><h3>교전 승리 보상</h3></div>${goods({items:RAID_VICTORY_ITEMS,pigCoins:RAID_VICTORY_PIG_COINS})}</section></div>
+      <section class="raid-reward-preview"><div class="ph-raid-section-title"><h3>${s.rules.rewardsEnabled===false?'무보상 테스트':'교전 승리 보상'}</h3></div>${s.rules.rewardsEnabled===false?`<p class="ph-raid-empty">${testRewardText} 상대 창고의 부품도 가져가지 않습니다.</p>`:goods({items:RAID_VICTORY_ITEMS,pigCoins:RAID_VICTORY_PIG_COINS})}</section></div>
       <div class="ph-raid-orders"><p>${hint}</p>${action}</div>${history(s)}</div></article>`;
 }
 
@@ -144,7 +145,7 @@ export function renderPrep(s, selectedId, now, blocked) {
   const p = s.enemies.find(x=>x.id===selectedId);
   const list = s.enemies.map(e=>`<li class="ph-raid-target"><button type="button" data-raid="select" data-target="${Number(e.id)}" aria-pressed="${e.id===selectedId}" aria-label="${esc(e.name)} 은신처 선택">
     ${image(stageFor(e.level)?.image || '')}<span class="ph-raid-roster-name"><strong>${esc(e.name)}</strong><small>${esc(stageFor(e.level)?.name)}</small></span>${statusOf(e,now)}</button></li>`).join('');
-  return `<article class="raid-prep-page"><div class="ph-raid-prep-head"><div><small>은신처 약탈전</small><h2 id="ph-raid-title" tabindex="-1">출격 준비</h2></div><div class="ph-raid-deadline">교전 종료까지<strong>${until(s.window.endsAt)}</strong></div></div>
+  return `<article class="raid-prep-page"><div class="ph-raid-prep-head"><div><small>은신처 약탈전${s.rules.rewardsEnabled===false?' · 무보상 테스트':''}</small><h2 id="ph-raid-title" tabindex="-1">출격 준비</h2></div><div class="ph-raid-deadline">교전 종료까지<strong>${until(s.window.endsAt)}</strong></div></div>
     <div class="ph-raid-score">${sides(s,'A')}<span class="ph-raid-versus" aria-hidden="true">VS</span>${sides(s,'B')}</div>
     <div class="ph-raid-body"><div class="ph-raid-prep-grid"><section class="ph-raid-opponents"><div class="ph-raid-section-title"><h3>상대 은신처</h3><b>${n(s.enemies.length)}</b></div>
       <ul class="ph-raid-targets">${list}</ul><div class="ph-raid-prep-own"><small>내 은신처</small><b>${esc(stageFor(s.level)?.name)}</b><span>내구도 ${n(s.durability)} / ${n(s.rules.maxDurability)}</span>${meter(s.durability,s.rules.maxDurability)}</div></section>
@@ -162,11 +163,11 @@ export function renderResult(e) {
   const recovered=Object.entries(e.loot || {}).filter(([,qty])=>qty>0);
   const turret=e.turretHp||e.battleV2?.result?.hideoutTurret;
   return `<article class="ph-raid-result ${win?'is-attack-win':defense?'is-defense-win':'is-draw'}">
-    <div class="ph-raid-keyart ph-raid-result-art"><div class="ph-raid-hero-copy">${pill('교전 종료 · '+time(e.at),'is-gold')}<h2 id="ph-raid-title" tabindex="-1">${outcome(e.winner)}</h2>
+    <div class="ph-raid-keyart ph-raid-result-art"><div class="ph-raid-hero-copy">${pill('교전 종료 · '+time(e.at),'is-gold')}<h2 id="ph-raid-title" tabindex="-1">${outcome(e.winner,e.rewardsEnabled)}</h2>
       <p>${winner?`<strong>${esc(winner)}</strong> 승리 <i>·</i> 진영 점수 +1`:'두 진영 모두 점수를 획득하지 못했습니다.'}</p></div></div>
     <div class="ph-raid-match"><span><small>공격</small> ${esc(e.attacker)}</span><i aria-hidden="true">›</i><span><small>방어</small> ${esc(e.defender)}</span><time>${esc([stage?.name,roomName(e.residenceLayout)].filter(Boolean).join(' / '))}</time></div>
     <div class="ph-raid-body"><div class="ph-raid-result-grid"><section class="ph-raid-victory"><div class="ph-raid-section-title"><h3>승리 보상</h3>${e.victoryReward?`<span>${esc(e.victoryReward.name)} 획득</span>`:''}</div>
-      ${e.victoryReward?goods(e.victoryReward):`<p class="ph-raid-empty">${winner?'보상 기록 없음':'무승부로 지급된 보상이 없습니다.'}</p>`}</section>
+      ${e.victoryReward?goods(e.victoryReward):`<p class="ph-raid-empty">${e.rewardsEnabled===false?'무보상 테스트 교전입니다.':winner?'보상 기록 없음':'무승부로 지급된 보상이 없습니다.'}</p>`}</section>
     <section class="ph-raid-spoils"><div class="ph-raid-section-title"><h3>약탈 결과</h3></div><div class="ph-raid-damage"><small>방어측 내구도</small><strong>${n(e.before)} <i>→</i> <b>${n(e.after)}</b></strong></div>
       ${turret?`<div class="ph-raid-damage"><small>전투 종료 시 포탑 HP</small><b>${turret.hp?n(turret.hp)+' / '+n(turret.maxHp):'0 · 파괴'}</b></div>`:''}
       <ul>${recovered.map(([code,qty])=>{const part=partFor(code);return `<li>${part?image(part.image):''}<span>${esc(part?.name || code)}</span><b>+${n(qty)}</b></li>`;}).join('') || '<li class="ph-raid-empty">이동한 창고 부품 없음</li>'}</ul></section></div>

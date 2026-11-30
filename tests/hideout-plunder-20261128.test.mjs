@@ -6,7 +6,7 @@ import {prepareRaidWallet,raidBalances} from './helpers/hideout-raid-rewards.mjs
 import {handleGarageTuning} from '../functions/_garage_tuning.js';
 import {jointFixture} from './helpers/joint-db.mjs';
 import {handleHideoutPlunder} from '../functions/_hideout_plunder.js';
-import {mutateHideout,readHideout,handlePersonalHideout} from '../functions/_personal_hideout.js';
+import {HIDEOUT_PLUNDER_MODE_KEY,mutateHideout,readHideout,handlePersonalHideout} from '../functions/_personal_hideout.js';
 import {createPvpBattleV2} from '../functions/_battle_v2_preview.js';
 import {emptyHideout, HIDEOUT_KEY, HIDEOUT_PARTS, HIDEOUT_STOCK_LIMITS} from '../shared/personal-hideout-v1.mjs';
 import {PLUNDER, plunderWindow, plunderTransfer, assignPlunderTeams} from '../shared/hideout-plunder-v1.mjs';
@@ -137,6 +137,62 @@ for(const postgres of [false,true]){
     assert.deepEqual(await Promise.all([h.home(7),h.home(8)]),homes);
     const rows=await h.f.p("SELECT COUNT(*) AS n FROM app_meta WHERE key LIKE 'hideout_plunder_%'").first();
     assert.equal(Number(rows.n),0);
+  });
+  test(dialect+' public test scores each outcome without moving stock or paying either player, including receipt retries',async t=>{
+    const h=await fixture(t,postgres);
+    delete h.f.env.HIDEOUT_PLUNDER_ENABLED;
+    await h.f.p('INSERT INTO app_meta(key,value) VALUES(?,?)',HIDEOUT_PLUNDER_MODE_KEY,'TEST').run();
+    const stock=()=>Promise.all([7,8].map(async id=>(await h.home(id)).parts));
+    const initial=await stock();
+    const homeResponse=await handlePersonalHideout({path:'hideout',env:h.f.env,deps:h.deps,
+      request:new Request('https://game.test/api/hideout',{headers:{'X-Fixture-User':'7'}})});
+    const home=await homeResponse.json();
+    assert.equal(home.raidEnabled,true);assert.equal(home.raidMode,'TEST');
+    h.setTime(start-1);assert.equal((await h.join(7)).data.code,'HIDEOUT_RAID_TIME');
+    h.setTime(start);
+    for(const id of [7,8])assert.equal((await h.join(id)).status,200);
+    const rules=(await h.call(7)).data.rules;
+    assert.equal(rules.rewardsEnabled,false);assert.equal(rules.lootPercent,0);assert.equal(rules.lootLimit,0);
+    const winningJob=h.job({targetId:8});
+    for(const [i,winner] of ['A','B','DRAW'].entries()){
+      h.setTime(start+i*PLUNDER.cooldownMs);h.setWinner(winner);
+      const job=winner==='A'?winningJob:h.job({targetId:8});
+      const hit=await h.call(7,'attack',job);
+      assert.equal(hit.status,200);assert.equal(hit.data.winner,winner);assert.equal(hit.data.rewardsEnabled,false);
+      assert.equal(hit.data.victoryReward,null);assert.deepEqual(hit.data.loot,{});
+      assert.equal(hit.data.after,80);
+      assert.equal((await h.call(7,'attack',job)).data.replayed,true);
+    }
+    const status=(await h.call(7)).data;
+    assert.deepEqual(status.score,{A:1,B:1});assert.equal(status.history.length,3);
+    assert(status.history.every(e=>e.rewardsEnabled===false&&!e.victoryReward));
+    assert.deepEqual(await stock(),initial);
+    for(const id of [7,8])assert.deepEqual(await raidBalances(h.f,id),[0,0,0]);
+    const count=async sql=>Number((await h.f.p(sql).first()).n);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM inventory_logs WHERE reason='은신처 약탈전 승리'"),0);
+    assert.equal(await count("SELECT COUNT(*) AS n FROM pig_coin_ledger_v1 WHERE source='HIDEOUT_PLUNDER'"),0);
+    await h.f.p("UPDATE app_meta SET value='ON' WHERE key=?",HIDEOUT_PLUNDER_MODE_KEY).run();
+    const replay=await h.call(7,'attack',winningJob);
+    assert.equal(replay.data.replayed,true);assert.equal(replay.data.rewardsEnabled,false);assert.equal(replay.data.victoryReward,null);
+    assert.deepEqual(await raidBalances(h.f,7),[0,0,0]);
+    h.setTime(end);assert.equal((await h.call(7,'attack',h.job({targetId:8}))).data.code,'HIDEOUT_RAID_TIME');
+  });
+  test(dialect+' changing from rewards to test during a battle rolls back paid settlement',async t=>{
+    const h=await fixture(t,postgres);
+    await h.join(7);await h.join(8);
+    const job=h.job({targetId:8}),batch=h.f.DB.batch.bind(h.f.DB);let changed=false;
+    h.f.DB.batch=async statements=>{
+      if(!changed&&statements.some(s=>s.values?.[0]==='hideout_plunder_receipt_v1:7:'+job.requestId)){
+        changed=true;
+        await h.f.p('INSERT INTO app_meta(key,value) VALUES(?,?)',HIDEOUT_PLUNDER_MODE_KEY,'TEST').run();
+      }
+      return batch(statements);
+    };
+    const hit=await h.call(7,'attack',job);
+    assert.equal(hit.status,409);assert.equal(hit.data.code,'HIDEOUT_RAID_MODE');
+    assert.equal((await h.home(8)).durability,100);assert.deepEqual(await raidBalances(h.f,7),[0,0,0]);
+    const retry=await h.call(7,'attack',job);assert.equal(retry.status,200);assert.equal(retry.data.victoryReward,null);
+    assert.deepEqual(retry.data.loot,{});assert.deepEqual(await raidBalances(h.f,7),[0,0,0]);
   });
   test(dialect+' actual participants, one atomic material transfer, hold, zero HP, repair and old receipts',async t=>{
     const h=await fixture(t,postgres);

@@ -10,7 +10,18 @@ import {TROPHY_CATALOG} from '../js/player-card-model-v2052.js?v=20261101-renewa
 const p=(env,sql,...args)=>env.DB.prepare(sql).bind(...args);
 const walletBalance=(env,uid)=>p(env,'SELECT CAST(coin AS TEXT) AS coin_balance FROM users WHERE id=?',uid);
 export const hideoutEnabled=env=>env.PERSONAL_HIDEOUT_ENABLED===true||env.PERSONAL_HIDEOUT_ENABLED==='1';
-export const hideoutPlunderEnabled=env=>hideoutEnabled(env)&&(env.HIDEOUT_PLUNDER_ENABLED===true||env.HIDEOUT_PLUNDER_ENABLED==='1');
+export const HIDEOUT_PLUNDER_MODE_KEY='hideout_plunder_mode_v1';
+const fallbackPlunderMode=env=>env.HIDEOUT_PLUNDER_ENABLED===true||env.HIDEOUT_PLUNDER_ENABLED==='1'?'ON':'OFF';
+export async function readHideoutPlunderMode(env){
+ if(!hideoutEnabled(env)||env.HIDEOUT_PLUNDER_ENABLED==='0'||env.HIDEOUT_PLUNDER_ENABLED===false)return 'OFF';
+ const row=await p(env,'SELECT value FROM app_meta WHERE key=?',HIDEOUT_PLUNDER_MODE_KEY).first();
+ if(!row)return fallbackPlunderMode(env);
+ return row.value==='TEST'||row.value==='ON'?row.value:'OFF';
+}
+export function plunderModeGuard(env,mode){
+ const token=crypto.randomUUID();
+ return [jointGuard(env.DB,token,'COALESCE((SELECT value FROM app_meta WHERE key=?),?)=?',[HIDEOUT_PLUNDER_MODE_KEY,fallbackPlunderMode(env),mode]),jointGuardEnd(env.DB,token)];
+}
 export async function readHideout(env,uid,{withCoin=false}={}){
  const key=HIDEOUT_KEY(uid);
  const row=await (withCoin
@@ -83,7 +94,8 @@ function requireUpgradeCoins(balance,cost){
 }
 export async function mutateHideout(env,uid,action,body){
  if(!hideoutEnabled(env))throw Object.assign(Error('은신처를 준비하고 있습니다.'),{code:'HIDEOUT_CLOSED',status:423});
- if((action==='installDefense'||action==='defenseRoom')&&!hideoutPlunderEnabled(env))throw Object.assign(Error('은신처 방어시설은 현재 비공개입니다.'),{code:'HIDEOUT_RAID_OFF',status:423});
+ const defenseMode=action==='installDefense'||action==='defenseRoom'?await readHideoutPlunderMode(env):null;
+ if(defenseMode==='OFF')throw Object.assign(Error('은신처 방어시설은 현재 비공개입니다.'),{code:'HIDEOUT_RAID_OFF',status:423});
  if(typeof body.requestId!=='string'||!/^[A-Za-z0-9_-]{16,100}$/.test(body.requestId))throw Object.assign(Error('요청 번호를 확인하세요.'),{code:'HIDEOUT_INPUT',status:400});
  const key='personal_hideout_mutation_v1:'+uid+':'+body.requestId;
  const {requestId,...payload}=body,input={action,...payload},hash=await jointHash(input);
@@ -113,7 +125,7 @@ export async function mutateHideout(env,uid,action,body){
  await ensureJointAtomicSchema(env);
  const raw=JSON.stringify(state),stateKey=HIDEOUT_KEY(uid);
  const cas=before.raw===null?p(env,'INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO NOTHING',stateKey,raw):p(env,'UPDATE app_meta SET value=?,updated_at=CURRENT_TIMESTAMP WHERE key=? AND value=?',raw,stateKey,before.raw);
- const writes=[];
+ const writes=defenseMode?plunderModeGuard(env,defenseMode):[];
  if(charge>0n){
   const reason=skin?'은신처 스킨 해금 · '+skin.name:target==='room'?'은신처 승급 · '+response.stage.name:
    '은신처 시설 성장 · '+response.facilities.find(f=>f.code===target).name+' Lv.'+nextLevel;
@@ -141,11 +153,11 @@ export async function handlePersonalHideout({path,request,env,deps}){
  if(path!=='hideout'&&!path.startsWith('hideout/'))return null;
  const reply=(data,status=200)=>deps.json(data,status,{'cache-control':'private, no-store'});
  try{
-  if((path==='hideout/installDefense'||path==='hideout/defenseRoom')&&!hideoutPlunderEnabled(env))return reply({enabled:false,code:'HIDEOUT_RAID_OFF',error:'은신처 방어시설은 현재 비공개입니다.'},423);
+  if((path==='hideout/installDefense'||path==='hideout/defenseRoom')&&await readHideoutPlunderMode(env)==='OFF')return reply({enabled:false,code:'HIDEOUT_RAID_OFF',error:'은신처 방어시설은 현재 비공개입니다.'},423);
   const user=await deps.authenticate(request,env);if(!user)return reply({error:'로그인이 필요합니다.'},401);
   if(path==='hideout'&&request.method==='GET'){
-   const {state,coinBalance}=await readHideout(env,user.id,{withCoin:true});
-   return reply({ok:true,enabled:hideoutEnabled(env),raidEnabled:hideoutPlunderEnabled(env),...publicHideout(state),coinBalance,trophyCatalog:TROPHY_CATALOG.map(t=>({code:t.code,name:t.name,image:t.art}))});
+   const [{state,coinBalance},raidMode]=await Promise.all([readHideout(env,user.id,{withCoin:true}),readHideoutPlunderMode(env)]);
+   return reply({ok:true,enabled:hideoutEnabled(env),raidEnabled:raidMode!=='OFF',raidMode,...publicHideout(state),coinBalance,trophyCatalog:TROPHY_CATALOG.map(t=>({code:t.code,name:t.name,image:t.art}))});
   }
   if(path==='hideout/trophies'&&request.method==='GET')return reply({ok:true,trophies:await hideoutTrophies(env,user.id)});
   const action=path.slice(8);

@@ -1,4 +1,4 @@
-import {hideoutPlunderEnabled, readHideout} from './_personal_hideout.js';
+import {plunderModeGuard, readHideout, readHideoutPlunderMode} from './_personal_hideout.js';
 import {HIDEOUT_KEY, HIDEOUT_STAGES, HIDEOUT_STOCK_LIMITS, raidResidenceSnapshot} from '../shared/personal-hideout-v1.mjs';
 import {HIDEOUT_DEFENSES, RAID_VICTORY_ITEMS, RAID_VICTORY_PIG_COINS} from '../shared/hideout-defense-v1.mjs';
 import {TROPHY_CATALOG} from '../js/player-card-model-v2052.js?v=20261101-renewal1';
@@ -78,7 +78,7 @@ function defenseSnapshot(home, onlyDefenseRoom = false) {
   return layout;
 }
 
-async function readStatus(env, deps, user, selectedId) {
+async function readStatus(env, deps, user, selectedId, mode) {
   const now = clock(deps), window = plunderWindow(now);
   const [raw, home] = await Promise.all([record(env.DB, dayKey(window.day)), readHideout(env, user.id)]);
   const board = parseBoard(raw), mine = board.members.find(p => p.id === Number(user.id));
@@ -88,7 +88,8 @@ async function readStatus(env, deps, user, selectedId) {
   const target = enemies.find(p => p.id === selectedId) || enemies.find(p => p.durability > 0 && p.protectedUntil <= now) || enemies[0];
   const targetHome = target ? (await readHideout(env, target.id)).state : null;
   const scout = targetHome?.level ? {targetId: target.id, layout: defenseSnapshot(targetHome, true)} : null;
-  return {ok: true, now, window, rules: PLUNDER, counts, score: board.score, mine: mine ?? null,
+  const rules = mode === 'TEST' ? {...PLUNDER, rewardsEnabled: false, lootPercent: 0, lootLimit: 0} : {...PLUNDER, rewardsEnabled: true};
+  return {ok: true, now, window, rules, counts, score: board.score, mine: mine ?? null,
     durability: home.state.durability, level: home.state.level,
     repairAvailable: home.state.parts.STEEL >= PLUNDER.repairSteel && home.state.parts.WIRE >= PLUNDER.repairWire,
     enemies, scout,
@@ -129,7 +130,7 @@ async function savedResult(db, deps, key, input) {
   return response;
 }
 
-async function mutate(env, deps, user, action, body) {
+async function mutate(env, deps, user, action, body, mode) {
   if (typeof body.requestId !== 'string' || !/^[\w-]{16,100}$/.test(body.requestId) ||
       typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day))
     fail('RAID_INPUT', '요청 번호와 행사일을 확인하세요.', 400);
@@ -140,7 +141,7 @@ async function mutate(env, deps, user, action, body) {
   const previous = await savedResult(db, deps, key, input);
   if (previous) return previous;
   try {
-    return await applyMutation(env, deps, user, action, body, key, input);
+    return await applyMutation(env, deps, user, action, body, key, input, mode);
   } catch (error) {
     // Another delivery of this request may already have advanced the cooldown
     // between our receipt lookup and validation of the latest board.
@@ -150,7 +151,7 @@ async function mutate(env, deps, user, action, body) {
   }
 }
 
-async function applyMutation(env, deps, user, action, body, key, input) {
+async function applyMutation(env, deps, user, action, body, key, input, mode) {
   const uid = Number(user.id), target = body.targetId, db = env.DB;
   await ensureJointAtomicSchema(env);
   let formation, simulation, simulatedHome, layout;
@@ -195,7 +196,7 @@ async function applyMutation(env, deps, user, action, body, key, input) {
       attacker.readyAt = now + PLUNDER.cooldownMs;
       let loot = {};
       if (won) {
-        loot = plunderTransfer(a.state, d.state, HIDEOUT_STOCK_LIMITS);
+        if (mode === 'ON') loot = plunderTransfer(a.state, d.state, HIDEOUT_STOCK_LIMITS);
         d.state.durability = Math.max(0, before - PLUNDER.damage);
         defender.durability = d.state.durability;
         defender.protectedUntil = now + PLUNDER.protectionMs;
@@ -211,7 +212,7 @@ async function applyMutation(env, deps, user, action, body, key, input) {
       }
       if (winner === 'A' || winner === 'B') board.score[won ? attacker.team : defender.team]++;
       let victoryReward=null;
-      if(winner==='A'||winner==='B'){
+      if(mode==='ON'&&(winner==='A'||winner==='B')){
         await ensureGarageTuning(env);
         await ensurePigCoinWallet(env);
         const winnerId=won?uid:target;
@@ -225,7 +226,7 @@ async function applyMutation(env, deps, user, action, body, key, input) {
           guardSql:'EXISTS(SELECT 1 FROM app_meta WHERE key=?)',guardBindings:[deckKey(body.day,winnerId)],at:now}));
         victoryReward={userId:winnerId,name:won?attacker.name:defender.name,pigCoins:coins,items:RAID_VICTORY_ITEMS};
       }
-      const event = {at: now, attacker: attacker.name, defender: defender.name, winner, loot,
+      const event = {at: now, attacker: attacker.name, defender: defender.name, winner, loot, rewardsEnabled: mode==='ON',
         before, after: d.state.durability, stage: HIDEOUT_STAGES[d.state.level - 1].code,victoryReward,
         ...(simulation.battleV2.result.hideoutTurret?{turretHp:simulation.battleV2.result.hideoutTurret}:{})};
       board.history = [event, ...board.history].slice(0, 24);
@@ -235,7 +236,7 @@ async function applyMutation(env, deps, user, action, body, key, input) {
     }
     checkWindow(deps, body.day, action !== 'repair');
     if (action !== 'repair') writes.unshift(...compareAndSet(db, dayKey(body.day), raw, board));
-    writes.push(insert(db, key, {input, response, replayInput}), ...timeGuard(db, deps, window, action !== 'repair'));
+    writes.push(insert(db, key, {input, response, replayInput}), ...timeGuard(db, deps, window, action !== 'repair'), ...plunderModeGuard(env, mode));
     try {
       await db.batch(writes);
       return simulation ? {...response, battleV2: simulation.battleV2} : response;
@@ -243,6 +244,7 @@ async function applyMutation(env, deps, user, action, body, key, input) {
       const saved = await savedResult(db, deps, key, input);
       if (saved) return saved;
       if (!/joint_atomic_guards|CHECK constraint failed: verified\s*=\s*1|unique|duplicate|serialization|deadlock/i.test(error.message)) throw error;
+      if (await readHideoutPlunderMode(env) !== mode) fail('RAID_MODE', '약탈전 운영 설정이 바뀌었습니다. 전황을 다시 확인하세요.');
       if (attempt + 1 < boardAttempts) {
         // Spread bursts of simultaneous enlistments across different retries.
         // No account or reward is visible until the guarded batch succeeds.
@@ -258,17 +260,18 @@ export async function handleHideoutPlunder({path, request, env, deps}) {
   if (path !== 'hideout/raid' && !path.startsWith('hideout/raid/')) return null;
   const reply = (data, status = 200) => deps.json(data, status, {'cache-control': 'private, no-store'});
   try {
-    if (!hideoutPlunderEnabled(env))
+    const mode = await readHideoutPlunderMode(env);
+    if (mode === 'OFF')
       return reply({enabled:false, code:'HIDEOUT_RAID_OFF', error:'은신처 약탈전은 현재 비공개입니다.'}, 423);
     const user = await deps.authenticate(request, env);
     if (!user) return reply({error: '로그인이 필요합니다.'}, 401);
-    if (request.method === 'GET' && path === 'hideout/raid') return reply(await readStatus(env, deps, user, Number(new URL(request.url).searchParams.get('target'))));
+    if (request.method === 'GET' && path === 'hideout/raid') return reply(await readStatus(env, deps, user, Number(new URL(request.url).searchParams.get('target')), mode));
     const action = path.slice('hideout/raid/'.length);
     if (request.method !== 'POST' || !['join', 'attack', 'repair'].includes(action))
       return reply({error: '지원하지 않는 은신처 약탈전 요청입니다.'}, 405);
     const fields = action === 'attack' ? ['requestId', 'day', 'targetId'] : ['requestId', 'day'];
     const body = await readJointBody(request, {fields});
-    return reply(await deps.withUserMutationLock(env, user.id, path, () => mutate(env, deps, user, action, body)));
+    return reply(await deps.withUserMutationLock(env, user.id, path, () => mutate(env, deps, user, action, body, mode)));
   } catch (error) {
     if (/^(HIDEOUT|JOINT)_/.test(error.code || '')) return reply({error: error.message, code: error.code},
       error.code === 'JOINT_LOCK_BUSY' ? 503 : error.status || 400);

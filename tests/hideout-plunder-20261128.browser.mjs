@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 import {prepareRaidWallet} from './helpers/hideout-raid-rewards.mjs';
 import {jointFixture} from './helpers/joint-db.mjs';
 import {emptyHideout, HIDEOUT_KEY} from '../shared/personal-hideout-v1.mjs';
-import {handlePersonalHideout, readHideout} from '../functions/_personal_hideout.js';
+import {HIDEOUT_PLUNDER_MODE_KEY,handlePersonalHideout, readHideout} from '../functions/_personal_hideout.js';
 import {handleHideoutPlunder} from '../functions/_hideout_plunder.js';
 import {createPvpBattleV2} from '../functions/_battle_v2_preview.js';
 import fur from '../assets/ui/project-v/characters/fur/manifest-v1.json' with {type:'json'};
@@ -34,7 +34,10 @@ async function staticFile(file){
 
 for(const width of [1440,390])test('lobby to raid, recorded battle, recovered loot and repair at '+width+'px',{timeout:145000},async t=>{
   const db=await jointFixture(t,{});db.env.PERSONAL_HIDEOUT_ENABLED='1';
-  db.env.HIDEOUT_PLUNDER_ENABLED='1';await prepareRaidWallet(db);
+  const testMode=width===390;
+  if(testMode)await db.p('INSERT INTO app_meta(key,value) VALUES(?,?)',HIDEOUT_PLUNDER_MODE_KEY,'TEST').run();
+  else db.env.HIDEOUT_PLUNDER_ENABLED='1';
+  await prepareRaidWallet(db);
   let now=opening,dropReply=true;const attacks=[],consoleErrors=[];
   const deps={...db.deps,now:()=>now,pvpDeckSnapshot:async(_env,id)=>cards.map(c=>({...c,base_power:id===7?2000000:100000})),battleSettings:async()=>({}),cardBattlePower:c=>c.base_power,
     loadPetBattleSnapshot:async()=>null,releasedMercenarySnapshot:async()=>null,createPvpBattleV2};
@@ -109,9 +112,16 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   assert.match(await page.locator('.ph-defense-sources dl').innerText(),/1\.75%/);
   await entry.click();
   const dialog=page.locator('.ph-raid-dialog[open]'),button=name=>dialog.locator('[data-raid="'+name+'"]');
+  if(testMode){
+    await dialog.getByRole('heading',{name:'무보상 테스트'}).waitFor();
+    assert.equal(await dialog.locator('.raid-reward-preview .ph-raid-goods').count(),0);
+  }
   await button('rules').click();await dialog.getByText('진영 배정',{exact:true}).waitFor();
+  if(testMode)assert.match(await dialog.locator('.ph-raid-rules').innerText(),/창고 부품이 이동하지 않습니다/);
   await button('rules').click();
-  await button('join').click();await button('cancel-join').click();
+  await button('join').click();
+  if(testMode)await dialog.getByText(/창고 부품은 그대로 보관됩니다/).waitFor();
+  await button('cancel-join').click();
   await button('join').click();await button('confirm-join').click();
   const attack=button('attack');await attack.waitFor();
   await dialog.getByLabel('청팀 1명 0점').waitFor();await dialog.getByLabel('홍팀 1명 0점').waitFor();
@@ -165,7 +175,8 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await dialog.getByText(finalText,{exact:true}).waitFor();
   assert.equal(await button('attack').count(),0);
   assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  assert.match(await dialog.locator('.ph-raid-victory').innerText(),/스틸 인라인 엔진[\s\S]*스틸 래더 프레임[\s\S]*피그코인/);
+  assert.match(await dialog.locator('.ph-raid-victory').innerText(),testMode?/무보상 테스트 교전입니다/:/스틸 인라인 엔진[\s\S]*스틸 래더 프레임[\s\S]*피그코인/);
+  if(testMode){assert.deepEqual(attacks[0].data.loot,{});assert.equal(attacks[0].data.victoryReward,null);}
   assert.equal(attacks.length,2);assert.equal(attacks[0].id,attacks[1].id);assert.equal(attacks[1].data.replayed,true);
   const result=attacks[0].data,def=(await readHideout(db.env,8)).state;
   assert.equal(result.after,def.durability);assert.equal(def.parts.STEEL,40-(result.loot.STEEL||0));
@@ -179,6 +190,7 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await page.getByText('내구도 80 / 100',{exact:true}).waitFor();
   assert.equal((await readHideout(db.env,7)).state.parts.WIRE,19+(result.loot.WIRE||0));
   delete db.env.HIDEOUT_PLUNDER_ENABLED;
+  if(testMode)await db.p('DELETE FROM app_meta WHERE key=?',HIDEOUT_PLUNDER_MODE_KEY).run();
   await button('close').click();
   await entry.waitFor({state:'detached'});
   await page.locator('[data-ph-action="edit"]').waitFor();
