@@ -2,11 +2,12 @@ import {cowTicketAward} from './_legion_cow_tickets.js';
 import {contentProgressionStatements as seasonAwardStatements} from './_content_progression.js';
 import {readCollectionBonuses} from './_collection_bonuses.js';
 import {rewardAmountWithBonus} from '../shared/collection-bonuses-v1.mjs';
-import {RANKS,rankForLevel} from '../shared/account-ranks-v1.mjs';
+import {POLICY,RANKS,rankForLevel} from '../shared/account-ranks-v1.mjs';
 import {SHIRANUI_MIN_ACCOUNT_LEVEL} from '../shared/mercenary-shiranui-v1.mjs';
 import {shiranuiRankRewardStatements,shiranuiRankRewardKey} from './_account_rank_shiranui.js';
 import {rankAwardBoosts} from './_avatar_santa_rank.js';
 import {MAX_RANK_TICKS,levelFromTicks,rankLevelTicks,rankNextTicks} from './_account_rank_curve.js';
+import {upgradePostgresRankCap,upgradeSqliteRankCap} from './_account_rank_cap.js';
 export {MAX_RANK_TICKS,RANK_XP_MULTIPLIER,levelFromTicks} from './_account_rank_curve.js';
 
 const cowRankSources=new Set(['ESCORT','SEAL','RIFT','SCRAPYARD','RAID','CORE_RAID_WEEKLY','LICH_RAID_WEEKLY','MADARA_RAID_WEEKLY','BLACKWING_RAID_WEEKLY']);
@@ -32,19 +33,23 @@ export async function ensureAccountRank(env){
   const scope=env.RUNTIME_DB_CACHE_SCOPE;
   if(scope&&schemaScopes.has(scope))return;
   if(!env[READY])env[READY]=(async()=>{
-    if(typeof env.DB.execSchema==='function')await env.DB.execSchema(ACCOUNT_RANK_SCHEMA.map(s=>s.replaceAll('INTEGER','BIGINT').replaceAll('CURRENT_TIMESTAMP','sqlite_now()')));
-    else for(const s of ACCOUNT_RANK_SCHEMA)await env.DB.prepare(s).run();
+    if(typeof env.DB.execSchema==='function'){
+      await env.DB.execSchema([...ACCOUNT_RANK_SCHEMA.map(s=>s.replaceAll('INTEGER','BIGINT').replaceAll('CURRENT_TIMESTAMP','sqlite_now()')),upgradePostgresRankCap]);
+    }else{
+      for(const s of ACCOUNT_RANK_SCHEMA)await env.DB.prepare(s).run();
+      await upgradeSqliteRankCap(env.DB);
+    }
     if(scope)schemaScopes.add(scope);
   })().catch(e=>{delete env[READY];throw e;});
   return env[READY];
 }
 export function publicAccountRank(ticks=0){
   const total=Math.max(0,Math.min(MAX_RANK_TICKS,Math.floor(Number(ticks)||0))),level=levelFromTicks(total),r=rankForLevel(level);
-  const currentTicks=total-rankLevelTicks(level),requiredTicks=rankNextTicks(level),maxed=level===250;
+  const currentTicks=total-rankLevelTicks(level),requiredTicks=rankNextTicks(level),maxed=level===POLICY.maxLevel;
   // Only this level's progress is public; payout rules and the full curve stay server-side.
   const progress={current:maxed?0:Math.floor(currentTicks/600*1000)/1000,required:maxed?0:requiredTicks/600,percent:maxed?100:Math.floor(currentTicks/requiredTicks*10000)/100,maxed};
   return {level,code:r.code,name:r.name,icon:`/assets/ui/account-ranks-v2/${r.code.toLowerCase()}-96.webp`,group:r.group,tone:r.tone,
-    attackBp:r.attackBp,hpBp:r.hpBp,coinBp:r.coinBp,dropBp:r.dropBp,presetSlots:r.presetSlots,maxLevel:250,progress};
+    attackBp:r.attackBp,hpBp:r.hpBp,coinBp:r.coinBp,dropBp:r.dropBp,presetSlots:r.presetSlots,maxLevel:POLICY.maxLevel,progress};
 }
 export async function readAccountRank(env,userId){
   await ensureAccountRank(env);

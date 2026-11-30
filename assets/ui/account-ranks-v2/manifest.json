@@ -1,7 +1,7 @@
 {
-  "version": "20261008",
+  "version": "20261130",
   "sourceSha256": "0a8acfb26f3ea2c9865133952ff73d451087185c73a88670fa78fa87eafe7b15",
-  "ranks": 21,
+  "ranks": 24,
   "animatedFrom": "COLONEL",
   "loopSeconds": 6,
   "files": [
@@ -340,6 +340,54 @@
       "animated": true,
       "frames": 100,
       "bytes": 2532576
+    },
+    {
+      "code": "GRAND_MARSHAL",
+      "file": "grand_marshal-96.webp",
+      "size": 96,
+      "animated": true,
+      "frames": 100,
+      "bytes": 177228
+    },
+    {
+      "code": "GRAND_MARSHAL",
+      "file": "grand_marshal-384.webp",
+      "size": 384,
+      "animated": true,
+      "frames": 100,
+      "bytes": 913308
+    },
+    {
+      "code": "COMMANDER_IN_CHIEF",
+      "file": "commander_in_chief-96.webp",
+      "size": 96,
+      "animated": true,
+      "frames": 100,
+      "bytes": 173402
+    },
+    {
+      "code": "COMMANDER_IN_CHIEF",
+      "file": "commander_in_chief-384.webp",
+      "size": 384,
+      "animated": true,
+      "frames": 100,
+      "bytes": 837576
+    },
+    {
+      "code": "IMPERIAL_MARSHAL",
+      "file": "imperial_marshal-96.webp",
+      "size": 96,
+      "animated": true,
+      "frames": 100,
+      "bytes": 178996
+    },
+    {
+      "code": "IMPERIAL_MARSHAL",
+      "file": "imperial_marshal-384.webp",
+      "size": 384,
+      "animated": true,
+      "frames": 100,
+      "bytes": 949228
     }
   ]
 }

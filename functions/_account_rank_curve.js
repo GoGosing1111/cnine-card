@@ -9,12 +9,18 @@ for(let level=1;level<250;level++){
   const cost=Math.ceil(oldCost*(20+Math.max(0,level-184))/20);
   totals[level+1]=totals[level]+cost*600;
 }
-export const MAX_RANK_TICKS=totals[250];
-export const rankLevelTicks=level=>totals[Math.max(1,Math.min(250,Math.trunc(level)))];
-export const rankNextTicks=level=>level>=250?0:rankLevelTicks(level+1)-rankLevelTicks(level);
+export const MARSHAL_RANK_TICKS=totals[250];
+const marshalPromotionCost=MARSHAL_RANK_TICKS-totals[249];
+for(const multiplier of [50,100,200]){
+  totals.push(totals.at(-1)+marshalPromotionCost*multiplier);
+}
+const maxLevel=totals.length-1;
+export const MAX_RANK_TICKS=totals[maxLevel];
+export const rankLevelTicks=level=>totals[Math.max(1,Math.min(maxLevel,Math.trunc(level)))];
+export const rankNextTicks=level=>level>=maxLevel?0:rankLevelTicks(level+1)-rankLevelTicks(level);
 export function levelFromTicks(value){
   const ticks=Math.max(0,Math.min(MAX_RANK_TICKS,Math.floor(Number(value)||0)));
-  let low=1,high=250;
+  let low=1,high=maxLevel;
   while(low<high){
     const mid=Math.ceil((low+high)/2);
     if(totals[mid]<=ticks)low=mid;else high=mid-1;
@@ -34,7 +40,7 @@ export function preGrowthLevelFromTicks(ticks){
 export function preserveRankProgress(ticks){
   if(!Number.isSafeInteger(ticks)||ticks<0||ticks>PRE_GROWTH_MAX_RANK_TICKS)throw Error('Invalid pre-growth rank ticks');
   const level=preGrowthLevelFromTicks(ticks);
-  if(level===250)return MAX_RANK_TICKS;
+  if(level===250)return MARSHAL_RANK_TICKS;
   const current=BigInt(ticks-preGrowthLevelTicks(level));
   const oldRequired=BigInt(preGrowthLevelTicks(level+1)-preGrowthLevelTicks(level));
   const required=BigInt(rankNextTicks(level));

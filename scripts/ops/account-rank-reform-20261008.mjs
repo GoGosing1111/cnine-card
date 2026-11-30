@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {MARSHAL_RANK_TICKS,MAX_RANK_TICKS} from '../../functions/_account_rank_curve.js';
 import {createHash} from 'node:crypto';
-import {LEGACY_MAX_RANK_TICKS,MAX_RANK_TICKS,publicAccountRank} from '../../functions/_account_rank.js';
+import {LEGACY_MAX_RANK_TICKS,publicAccountRank} from '../../functions/_account_rank.js';
 import {RANK_REFORM_NOTICE_TITLE as TITLE,RANK_REFORM_NOTICE_BODY as BODY} from '../../shared/account-rank-reform-notice-20261008.mjs';
 export const MIGRATION_KEY='ops:account-rank-reform:20261008:cap-v1';
 export const NOTICE_KEY='ops:account-rank-reform:20261008:notice-v1';
@@ -25,16 +26,16 @@ export async function migrateRankCap(c){
   await c.query('LOCK TABLE account_rank_progress_v1 IN ACCESS EXCLUSIVE MODE');
   const existing=await saved(c,MIGRATION_KEY),before=await progress(c),cs=(await constraints(c)).filter(r=>r.definition.includes('total_ticks'));
   assert.equal(cs.length,1,'Expected one progress range constraint');
-  if(existing){assert.ok(cs[0].definition.includes(String(MAX_RANK_TICKS)));await c.query('COMMIT');return {...existing,replayed:true};}
-  assert.ok(cs[0].definition.includes(String(LEGACY_MAX_RANK_TICKS))||cs[0].definition.includes(String(MAX_RANK_TICKS)),'Unexpected existing XP cap');
-  assert.ok(Number(before.max_ticks)<=MAX_RANK_TICKS);
-  if(!cs[0].definition.includes(String(MAX_RANK_TICKS))){
+  if(existing){assert.ok([MARSHAL_RANK_TICKS,MAX_RANK_TICKS].some(cap=>cs[0].definition.includes(String(cap))));await c.query('COMMIT');return {...existing,replayed:true};}
+  assert.ok(cs[0].definition.includes(String(LEGACY_MAX_RANK_TICKS))||cs[0].definition.includes(String(MARSHAL_RANK_TICKS)),'Unexpected existing XP cap');
+  assert.ok(Number(before.max_ticks)<=MARSHAL_RANK_TICKS);
+  if(!cs[0].definition.includes(String(MARSHAL_RANK_TICKS))){
    const name=cs[0].conname.replaceAll('"','""');
    await c.query(`ALTER TABLE account_rank_progress_v1 DROP CONSTRAINT "${name}"`);
-   await c.query(`ALTER TABLE account_rank_progress_v1 ADD CONSTRAINT account_rank_progress_v1_total_ticks_check CHECK(total_ticks>=0 AND total_ticks<=${MAX_RANK_TICKS})`);
+   await c.query(`ALTER TABLE account_rank_progress_v1 ADD CONSTRAINT account_rank_progress_v1_total_ticks_check CHECK(total_ticks>=0 AND total_ticks<=${MARSHAL_RANK_TICKS})`);
   }
   const after=await progress(c);assert.deepEqual(after,before,'Migration changed existing experience');
-  const result={status:'COMPLETED',operationKey:MIGRATION_KEY,previousCap:LEGACY_MAX_RANK_TICKS,newCap:MAX_RANK_TICKS,before,after,experiencePreserved:true,extraHistoryRebuilt:false,completedAt:new Date().toISOString()};
+  const result={status:'COMPLETED',operationKey:MIGRATION_KEY,previousCap:LEGACY_MAX_RANK_TICKS,newCap:MARSHAL_RANK_TICKS,before,after,experiencePreserved:true,extraHistoryRebuilt:false,completedAt:new Date().toISOString()};
   await c.query('INSERT INTO app_meta(key,value,updated_at) VALUES($1,$2,CURRENT_TIMESTAMP)',[MIGRATION_KEY,JSON.stringify(result)]);
   await c.query('COMMIT');return result;
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
-import {rankLevelTicks,rankNextTicks,MAX_RANK_TICKS,PRE_GROWTH_MAX_RANK_TICKS,preGrowthLevelTicks,preGrowthLevelFromTicks,preserveRankProgress,levelFromTicks} from '../functions/_account_rank_curve.js';
+import {rankLevelTicks,rankNextTicks,MARSHAL_RANK_TICKS,PRE_GROWTH_MAX_RANK_TICKS,preGrowthLevelTicks,preGrowthLevelFromTicks,preserveRankProgress,levelFromTicks} from '../functions/_account_rank_curve.js';
 import {SHIRANUI_MIN_RANK_TICKS,ensureAccountRank} from '../functions/_account_rank.js';
 import {prepareRankGrowthCap,migrateRankGrowth,MIGRATION_KEY,CAP_KEY} from '../scripts/ops/account-rank-raid-growth-20261021.mjs';
 import {madaraLiveFixture} from './helpers/madara-live-fixture.mjs';
@@ -24,7 +24,7 @@ test('strong growth begins at 185, adds 5 percentage points per level and preser
     }
     previousCost=expected;total+=expected;
   }
-  assert.equal(total,1948378);assert.equal(MAX_RANK_TICKS,total*600);
+  assert.equal(total,1948378);assert.equal(MARSHAL_RANK_TICKS,total*600);
   assert.equal(SHIRANUI_MIN_RANK_TICKS,1002076*600);
   assert.equal(levelFromTicks(SHIRANUI_MIN_RANK_TICKS-1),214);
   assert.equal(levelFromTicks(SHIRANUI_MIN_RANK_TICKS),215);
@@ -37,7 +37,7 @@ test('strong growth begins at 185, adds 5 percentage points per level and preser
       assert.ok(newProgress>=expected-1e-7&&newProgress-expected<1);
     }
   }
-  assert.equal(preserveRankProgress(PRE_GROWTH_MAX_RANK_TICKS),MAX_RANK_TICKS);
+  assert.equal(preserveRankProgress(PRE_GROWTH_MAX_RANK_TICKS),MARSHAL_RANK_TICKS);
 });
 
 test('PostgreSQL migration expands safely, rolls back, preserves every level and progress and replays once',async t=>{
@@ -75,7 +75,7 @@ test('PostgreSQL migration expands safely, rolls back, preserves every level and
   assert.equal((await db.query('SELECT * FROM admin_logs')).rows.length,1);
   assert.equal((await db.query('SELECT * FROM account_rank_receipts_v1')).rows.length,1);
   assert.equal((await db.query('SELECT * FROM app_meta WHERE key=$1',[CAP_KEY])).rows.length,1);
-  await assert.rejects(()=>db.query('UPDATE account_rank_progress_v1 SET total_ticks=$1 WHERE user_id=1',[MAX_RANK_TICKS+1]),/check constraint/);
+  await assert.rejects(()=>db.query('UPDATE account_rank_progress_v1 SET total_ticks=$1 WHERE user_id=1',[MARSHAL_RANK_TICKS+1]),/check constraint/);
 });
 
 for(const postgres of [false,true]){

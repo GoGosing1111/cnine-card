@@ -2,11 +2,11 @@
   "textNewlines": "LF",
   "sourceHashes": {
     "packaging/onestore/web/client-patch.json": "a15bb7b01c910d347420a415812055c747722f13fe3892bcc9187f85e4471dc6",
-    "index.html": "716c80523aeaabe74fe16eab7a83f133d586c1144c4ff48f96520a3425abf002",
+    "index.html": "55c06bc09bec20fa85e5226dbd8dab6ca967478634533c497aa76ffc54e25892",
     "js/app.js": "a6b4dbd5b27a3e004104596313f3593df13f2ec5c7d6f804bc844ca69351a8a9",
     "js/soopketmon-v21-exact-shell-adapter.js": "d22fe08133fa63aa4ed5f1b17496557058e8038246106bd3db36ac6d3c9b62e9",
     "js/soopketmon-v21-runtime-router.js": "0cba253e1e1d5f2f764235d3940f6829e80d61057e471d44b0a3aec527b72af1",
-    "js/adventure-lobby-v2107.js": "072c312603586e3b1795d497507b3b2f98e22c63c5a0ae2cd983212782470dae",
+    "js/adventure-lobby-v2107.js": "1efae0dc30ee5b63b1476c0803619c0b75b83f5629797481de45b064e576e9cb",
     "js/pet-equipment-window-v1.mjs": "8b03d0b14f9c69fbdd883a3b6ddb662081b02394bd679df0c7a0d0d13f79307c",
     "js/adventure-navigation-standalone.js": "88548f492dda7fde2ef4fad6f664f3c63b8fbfb56e135dc59f9507277c9ab552",
     "pet-codex/app.mjs": "da1a80fe26caef76574b5c49872a7e30ed4f0473c41914b03bb11aa39a8b44fd",
@@ -24,7 +24,7 @@
     "onestore/js/app.js": "9dc89f4a205f5fbbd37666a141e81fed9ea75214fe11b801061e04e2251288ca",
     "onestore/js/soopketmon-v21-exact-shell-adapter.js": "c655e6be03b94f595bdb9eb6613e78428f6ce383cd807a0211fe1af20a140a64",
     "onestore/js/soopketmon-v21-runtime-router.js": "fb530e89aa3134448c5e49780f32ed2166826d115fe123eb4628470782711b05",
-    "onestore/js/adventure-lobby-v2107.js": "dffbbb2b0370fc60d7ded0a775d08242eac2a85c4be5053e5656d692583969b9",
+    "onestore/js/adventure-lobby-v2107.js": "31c6964a981eb172f409067308ef805eccfa53f7407b3008c763861d1fd3b81d",
     "onestore/js/pet-equipment-window-v1.mjs": "c3ad2a53497f5223e68c69772cb89c9250c521c52db87af8f611238f60bc5598",
     "onestore/js/adventure-navigation-standalone.js": "f22c79f430308ad5c6c2e4105e6e2904dcb3ad674054379c5ff301bb8f840d23",
     "onestore/pet-codex/app.mjs": "a509e7f3e597e6b54f3b8b365933e3e507868c22e99056630b3833b24d17f9b2",
@@ -33,7 +33,7 @@
     "onestore/h5-policy.js": "654048af9f8e418ae123001beed8ab724d4f23e46988708c1f586b96411e11d3",
     "onestore/h5-sdk.js": "c9e18131d55df5ad36ec1c8bd6bc78f9f1113be8e49cf946f2ed121d58b4ee19",
     "onestore/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27",
-    "onestore/index.html": "1c094b9cd752fcd9bdaad914960945de2b300e4569cbc1ccb74c4eafe3245f83",
-    "shared/onestore-web-assets-v1.mjs": "269d491eaad97d61d8c3f43222dc0e18d4a5bf28333d5a0a09fc0c181acdd767"
+    "onestore/index.html": "4b8cd0b829e862d71101b9c2120db7ac53565ad3ea1223f30f56dde8275ea218",
+    "shared/onestore-web-assets-v1.mjs": "2619407d19a5ad29a2fe307a9abb1253e361634ea790d63fe5ed7ab0fa1cdcea"
   }
 }

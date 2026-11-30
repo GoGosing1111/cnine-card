@@ -1,5 +1,4 @@
 // Public rank catalog. Growth rules are server-only.
-export const POLICY = Object.freeze({maxLevel:250,startLevel:1,pvpBuff:false,status:'LIVE'});
 const rows = [
   ['TRAINEE','훈련병',1,4,'입문','새싹','olive'],
   ['PRIVATE','이병',5,14,'병사','▬','silver'],
@@ -21,19 +20,23 @@ const rows = [
   ['MAJOR_GENERAL','소장',225,234,'장군','★★','gold'],
   ['LIEUTENANT_GENERAL','중장',235,244,'장군','★★★','gold'],
   ['GENERAL','대장',245,249,'장군','★★★★','gold'],
-  ['MARSHAL','원수',250,250,'원수','★★★★★','gold']
+  ['MARSHAL','원수',250,250,'원수','★★★★★','gold'],
+  ['GRAND_MARSHAL','대원수',251,251,'최고 지휘관','★★★★★★','gold',2],
+  ['COMMANDER_IN_CHIEF','총사령관',252,252,'최고 지휘관','★★★★★★★','gold',3],
+  ['IMPERIAL_MARSHAL','제국원수',253,253,'최고 지휘관','★★★★★★★★','gold',5]
 ];
+export const POLICY = Object.freeze({maxLevel:rows.at(-1)[3],startLevel:1,pvpBuff:false,status:'LIVE'});
 const artwork = Object.fromEntries(rows.map(([code])=>[code,`${code.toLowerCase().replaceAll('_','-')}-v1.png`]));
 artwork.SERGEANT_MAJOR='sergeant-major-v2.png';
-export const RANKS=Object.freeze(rows.map(([code,name,min,max,group,insignia,tone],index)=>Object.freeze({
+export const RANKS=Object.freeze(rows.map(([code,name,min,max,group,insignia,tone,combatMultiplier=1],index)=>Object.freeze({
   code,name,min,max,group,insignia,tone,index,art:artwork[code]||null,
   // Total rank effect, never summed across earlier ranks. PVE-only total bonuses.
-  attackBp:index>=7?1000:index*50,hpBp:index>=7?1500:index*75,
+  attackBp:index>=7?1000*combatMultiplier:index*50,hpBp:index>=7?1500*combatMultiplier:index*75,
   coinBp:index>=13?500+(index-13)*25:0,
   dropBp:index>=16?(index-15)*100:0,
   presetSlots:index>=7?5:1+Math.floor(index/5)
 })));
-export function normalizeLevel(value){const n=Number(value);return Number.isFinite(n)?Math.max(1,Math.min(250,Math.floor(n))):1;}
+export function normalizeLevel(value){const n=Number(value);return Number.isFinite(n)?Math.max(1,Math.min(POLICY.maxLevel,Math.floor(n))):1;}
 export function rankForLevel(value){const level=normalizeLevel(value);return RANKS.find(r=>level>=r.min&&level<=r.max);}
 export function rankEffects(value,context){
   // Explicit allow-list: unknown, PvP, clan, territory and scored PvE get nothing.

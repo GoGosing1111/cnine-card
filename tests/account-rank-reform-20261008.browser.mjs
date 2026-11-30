@@ -29,13 +29,13 @@ try{
   await page.locator('soop-adventure-lobby #account-rank-button').click();
   const dialog=page.locator('.account-rank-dialog');await dialog.waitFor();
   assert.match(await dialog.locator('.ar-progress').textContent(),/400 \/ 3,040 EXP/);
-  assert.equal(await dialog.locator('[data-rank]').count(),21);
-  for(const code of ['COLONEL','MARSHAL']){
+  assert.equal(await dialog.locator('[data-rank]').count(),24);
+  for(const code of ['COLONEL','MARSHAL','GRAND_MARSHAL','COMMANDER_IN_CHIEF','IMPERIAL_MARSHAL']){
    await dialog.locator('[data-rank="'+code+'"]').click();
    const art=dialog.locator('.ar-stage>img');await art.evaluate(e=>e.decode());
    assert.ok((await art.getAttribute('src')).endsWith(code.toLowerCase()+'-384'+(reduced?'-still':'')+'.webp'));
   }
-  const benefits=await dialog.locator('.ar-effects').textContent();assert.match(benefits,/6\.75%/);assert.match(benefits,/드랍률\+5%/);
+  const benefits=await dialog.locator('.ar-effects').textContent();assert.match(benefits,/7\.5%/);assert.match(benefits,/드랍률\+8%/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.ok(await dialog.evaluate(e=>e.getBoundingClientRect().left>=0&&e.getBoundingClientRect().right<=innerWidth));
   assert.ok(await dialog.locator('.ar-main').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
@@ -43,7 +43,7 @@ try{
   await dialog.locator('.ar-main').evaluate(e=>e.scrollTop=e.scrollHeight);
   assert.ok(await dialog.locator('.ar-effects>small').isVisible());
   await dialog.locator('[data-close]').click();assert.equal(await page.locator('dialog.account-rank-dialog[open]').count(),0);
-  assert.deepEqual(rankWrites,[]);checks.push({width,height,reducedMotion:reduced,rankCount:21,benefitsVisible:true,noOverflow:true,noWrites:true});await page.close();
+  assert.deepEqual(rankWrites,[]);checks.push({width,height,reducedMotion:reduced,rankCount:24,benefitsVisible:true,noOverflow:true,noWrites:true});await page.close();
  }
  assert.deepEqual(errors,[]);await writeFile(resolve(out,'browser-verification.json'),JSON.stringify({checks,errors},null,2)+'\n');console.log(JSON.stringify({checks,errors}));
 }finally{await browser.close();await new Promise(r=>server.close(r));}

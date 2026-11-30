@@ -4,7 +4,7 @@ import {jointFixture} from './helpers/joint-db.mjs';
 import {accountRankAward,accountRankBenefits,accountRankIdleSettlement,ensureAccountRank,readAccountRank,publicAccountRank,levelFromTicks,MAX_RANK_TICKS,rankCards,rankCoin,settleRankedHunt,handleAccountRank} from '../functions/_account_rank.js';
 import {buildFighter} from '../functions/_battle_v2_preview.js';
 import {RANKS} from '../shared/account-ranks-v1.mjs';
-import {rankLevelTicks} from '../functions/_account_rank_curve.js';
+import {rankLevelTicks,rankNextTicks,MARSHAL_RANK_TICKS} from '../functions/_account_rank_curve.js';
 import {onRequest as docsPrivacy} from '../functions/docs/_middleware.js';
 import {onRequest as scriptsPrivacy} from '../functions/scripts/_middleware.js';
 import {onRequest as testsPrivacy} from '../functions/tests/_middleware.js';
@@ -17,15 +17,15 @@ test('growth documents and settlement code are private; rank art remains public'
   for(const path of ['','index.html','model.mjs','assets/trainee-v1.png'])assert.equal((await previewPrivacy({request:new Request('https://local/preview/account-rank-v1/'+path),next:()=>new Response('asset')})).status,200);
 });
 
-test('all 250 levels have one rank; boundaries, max and defaults are exact',()=>{
-  for(let l=1;l<=250;l++){
+test('all 253 levels have one rank; boundaries, max and defaults are exact',()=>{
+  for(let l=1;l<=253;l++){
     const ticks=rankLevelTicks(l);
     assert.equal(levelFromTicks(ticks),l);
     if(l>1)assert.equal(levelFromTicks(ticks-1),l-1);
     assert.equal(RANKS.filter(r=>r.min<=l&&r.max>=l).length,1);
   }
-  assert.equal(publicAccountRank().level,1);assert.equal(publicAccountRank(Infinity).level,250);
-  assert.equal(publicAccountRank(MAX_RANK_TICKS*2).code,'MARSHAL');
+  assert.equal(publicAccountRank().level,1);assert.equal(publicAccountRank(Infinity).level,253);
+  assert.equal(publicAccountRank(MAX_RANK_TICKS*2).code,'IMPERIAL_MARSHAL');
   assert.equal(publicAccountRank(MAX_RANK_TICKS).presetSlots,5);
   for(const k of ['xp','totalXp','nextXp','ticks','sources','growth'])assert.equal(k in publicAccountRank(100000),false);
 });
@@ -35,7 +35,7 @@ test('public EXP progress resets at level-up, preserves fractions and ends at MA
   assert.deepEqual(publicAccountRank(8*600).progress,{current:8,required:512,percent:1.56,maxed:false});
   assert.deepEqual(publicAccountRank(512*600).progress,{current:0,required:544,percent:0,maxed:false});
   assert.equal(publicAccountRank(301).progress.current,0.501);
-  for(let l=1;l<250;l++){
+  for(let l=1;l<253;l++){
     const start=rankLevelTicks(l),end=rankLevelTicks(l+1);
     assert.equal(publicAccountRank(start).progress.percent,0);
     assert.ok(publicAccountRank(end-1).progress.percent<100);
@@ -56,6 +56,43 @@ test('combat applies attack/HP separately, preserves defense/speed and completel
 
 for(const postgres of [false,true]){
   const label=postgres?'PostgreSQL':'SQLite';
+  test(`${label}: existing Marshal cap widens and each promotion settles once with its combat bonus`,async t=>{
+    const f=await jointFixture(t,{postgres});
+    const oldTable=`CREATE TABLE account_rank_progress_v1(user_id INTEGER PRIMARY KEY,total_ticks INTEGER NOT NULL DEFAULT 0 CHECK(total_ticks>=0 AND total_ticks<=${MARSHAL_RANK_TICKS}),updated_at TEXT NOT NULL DEFAULT 'original')`;
+    if(postgres)await f.env.DB.execSchema(oldTable);
+    else await f.p(oldTable).run();
+    await f.p('INSERT INTO account_rank_progress_v1(user_id,total_ticks) VALUES(7,?)',MARSHAL_RANK_TICKS).run();
+    const original=await f.p('SELECT * FROM account_rank_progress_v1 WHERE user_id=7').first();
+    await ensureAccountRank(f.env);
+    await ensureAccountRank({DB:f.env.DB});
+    assert.deepEqual(await f.p('SELECT * FROM account_rank_progress_v1 WHERE user_id=7').first(),original);
+    const card={id:'1',power:100000,power_type:'ATTACK'};
+    const base=buildFighter(card,0,'A',null,'PVE');
+    const promotions=[
+      [251,'GRAND_MARSHAL',1795200,2000,3000],
+      [252,'COMMANDER_IN_CHIEF',3590400,3000,4500],
+      [253,'IMPERIAL_MARSHAL',7180800,5000,7500]
+    ];
+    for(const [level,code,xp,attackBp,hpBp] of promotions){
+      assert.equal(rankNextTicks(level-1),xp*600);
+      assert.equal(publicAccountRank(rankLevelTicks(level-1)).progress.required,xp);
+      await f.p('UPDATE account_rank_progress_v1 SET total_ticks=? WHERE user_id=7',rankLevelTicks(level)-4800).run();
+      const event='promotion-'+level;
+      await f.env.DB.batch(await accountRankAward(f.env,7,'HUNT',event));
+      await f.env.DB.batch(await accountRankAward(f.env,7,'HUNT',event));
+      const rank=await readAccountRank(f.env,7);
+      assert.deepEqual([rank.level,rank.code,rank.attackBp,rank.hpBp],[level,code,attackBp,hpBp]);
+      assert.equal(rank.progress.current,0);assert.equal(rank.progress.maxed,level===253);
+      const benefits=await accountRankBenefits(f.env,7,'HUNT');
+      const [buffed]=rankCards([card],benefits);
+      const fighter=buildFighter(buffed,0,'A',null,'PVE');
+      assert.equal(fighter.attack,Math.round(base.attack*(1+attackBp/10000)));
+      assert.equal(fighter.maxHp,Math.round(base.maxHp*(1+hpBp/10000)));
+      assert.deepEqual(buildFighter(buffed,0,'A',null,'PVP'),buildFighter(card,0,'A',null,'PVP'));
+    }
+    await assert.rejects(()=>f.p('UPDATE account_rank_progress_v1 SET total_ticks=? WHERE user_id=7',MAX_RANK_TICKS+1).run());
+    assert.equal(Number((await f.p('SELECT COUNT(*) n FROM account_rank_receipts_v1 WHERE user_id=7').first()).n),3);
+  });
   test(`${label}: Lv.1 baseline, every source payout, replay, failed transaction and cap`,async t=>{
     const f=await jointFixture(t,{postgres});await ensureAccountRank(f.env);
     assert.equal((await readAccountRank(f.env,7)).level,1);
@@ -75,9 +112,9 @@ for(const postgres of [false,true]){
     assert.equal(Number((await f.p("SELECT COUNT(*) n FROM account_rank_receipts_v1 WHERE event_id='invalid-settlement'").first()).n),0);
     await f.p('UPDATE account_rank_progress_v1 SET total_ticks=? WHERE user_id=7',MAX_RANK_TICKS-1).run();
     await f.env.DB.batch(await accountRankAward(f.env,7,'SEAL','max'));
-    assert.equal((await readAccountRank(f.env,7)).level,250);
+    assert.equal((await readAccountRank(f.env,7)).level,253);
     for(const scope of ['PVP','RAID','SEAL','SIEGE','TOWER','CLAN','TERRITORY','unknown'])assert.deepEqual(await accountRankBenefits(f.env,7,scope),{attackBp:0,hpBp:0,coinBp:0,dropBp:0});
-    assert.equal(rankCoin(10000,await accountRankBenefits(f.env,7,'HUNT')),10675);
+    assert.equal(rankCoin(10000,await accountRankBenefits(f.env,7,'HUNT')),10750);
     assert.equal((await readAccountRank(f.env,8)).level,1,'another account is isolated');
     await assert.rejects(()=>accountRankAward(f.env,7,'PVP','bad'));
   });
@@ -105,7 +142,7 @@ for(const postgres of [false,true]){
     const request=new Request('https://local/api/account-rank/status');
     assert.equal((await handleAccountRank({path:'account-rank/status',request,env:f.env,deps:{...deps,authenticate:async()=>null}})).status,401);
     const body=await (await handleAccountRank({path:'account-rank/status',request,env:f.env,deps})).json();
-    assert.equal(body.accountRank.level,1);assert.equal(body.ranks.length,21);assert.doesNotMatch(JSON.stringify(body),/total_ticks|139440|referenceDailyXp|XP_SOURCES/);
+    assert.equal(body.accountRank.level,1);assert.equal(body.ranks.length,24);assert.doesNotMatch(JSON.stringify(body),/total_ticks|139440|referenceDailyXp|XP_SOURCES/);
     const locked=await handleAccountRank({path:'account-rank/presets',request:new Request(request.url,{method:'POST',body:JSON.stringify({slot:2})}),env:f.env,deps});assert.equal(locked.status,403);
   });
   test(`${label}: presets use saved owned cards, revalidate ownership/rules and isolate accounts`,async t=>{

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {MAX_RANK_TICKS,publicAccountRank} from '../../functions/_account_rank.js';
+import {MARSHAL_RANK_TICKS,MAX_RANK_TICKS} from '../../functions/_account_rank_curve.js';
+import {publicAccountRank} from '../../functions/_account_rank.js';
 
 export const OPERATION_KEY='ops:pink-marshal:20261013:v1';
 export const TARGET=Object.freeze({id:1,nickname:'핑크빛유두'});
@@ -36,15 +37,15 @@ export async function setPinkMarshal(client,{commit=false}={}){
   assert.ok(progress,'Expected existing account rank progress');
   const before=rankShape(progress);
   assert.ok(Number.isSafeInteger(before.ticks)&&before.ticks>=0&&before.ticks<=MAX_RANK_TICKS);
-  if(before.ticks===MAX_RANK_TICKS){
+  if(before.ticks>=MARSHAL_RANK_TICKS){
    await client.query('ROLLBACK');return {status:'ALREADY_MARSHAL',user:TARGET,before,after:before,changed:false,committed:false};
   }
   const existing=await q('SELECT token FROM account_rank_receipts_v1 WHERE user_id=$1 AND source=$2 AND event_id=$3',[TARGET.id,SOURCE,OPERATION_KEY]);
   assert.equal(existing.length,0,'Rank ledger exists without operation receipt');
-  const deltaTicks=MAX_RANK_TICKS-before.ticks,token=randomUUID();
+  const deltaTicks=MARSHAL_RANK_TICKS-before.ticks,token=randomUUID();
   const ledger=await q('INSERT INTO account_rank_receipts_v1(user_id,source,event_id,ticks,token) VALUES($1,$2,$3,$4,$5) RETURNING token',[TARGET.id,SOURCE,OPERATION_KEY,deltaTicks,token]);
   assert.equal(ledger.length,1);
-  const updated=await q("UPDATE account_rank_progress_v1 SET total_ticks=$1,updated_at=to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') WHERE user_id=$2 AND total_ticks=$3 RETURNING user_id,total_ticks,updated_at",[MAX_RANK_TICKS,TARGET.id,before.ticks]);
+  const updated=await q("UPDATE account_rank_progress_v1 SET total_ticks=$1,updated_at=to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') WHERE user_id=$2 AND total_ticks=$3 RETURNING user_id,total_ticks,updated_at",[MARSHAL_RANK_TICKS,TARGET.id,before.ticks]);
   assert.equal(updated.length,1,'Account rank changed concurrently');
   const after=rankShape(updated[0]);assert.equal(after.rank.level,250);assert.equal(after.rank.code,'MARSHAL');
   assert.deepEqual(checkUser(await q(userSql,[TARGET.nickname])),user,'Account identity or balances changed');
@@ -63,7 +64,7 @@ export async function verifyPinkMarshal(client){
  assert.equal(identity.db,'cnine');assert.equal(identity.recovery,false);
  checkUser(await q(userSql,[TARGET.nickname]));
  const [row]=await q('SELECT total_ticks FROM account_rank_progress_v1 WHERE user_id=$1',[TARGET.id]);
- assert.equal(Number(row?.total_ticks),MAX_RANK_TICKS);
+ assert.ok(Number(row?.total_ticks)>=MARSHAL_RANK_TICKS);
  const [saved]=await q('SELECT value FROM app_meta WHERE key=$1',[OPERATION_KEY]);assert.ok(saved);
  const receipt=JSON.parse(saved.value);assert.equal(receipt.status,'COMPLETED');assert.equal(receipt.operationKey,OPERATION_KEY);assert.equal(receipt.user.id,TARGET.id);
  const [ledger]=await q('SELECT ticks,token FROM account_rank_receipts_v1 WHERE user_id=$1 AND source=$2 AND event_id=$3',[TARGET.id,SOURCE,OPERATION_KEY]);

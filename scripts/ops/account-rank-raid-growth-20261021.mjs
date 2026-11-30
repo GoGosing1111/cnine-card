@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {MAX_RANK_TICKS,PRE_GROWTH_MAX_RANK_TICKS,preGrowthLevelFromTicks,levelFromTicks,preserveRankProgress} from '../../functions/_account_rank_curve.js';
+import {MARSHAL_RANK_TICKS,MAX_RANK_TICKS,PRE_GROWTH_MAX_RANK_TICKS,preGrowthLevelFromTicks,levelFromTicks,preserveRankProgress} from '../../functions/_account_rank_curve.js';
 
 export const CAP_KEY='ops:account-rank-raid-growth:20261021:cap-v1';
 export const MIGRATION_KEY='ops:account-rank-raid-growth:20261021:v1';
@@ -15,10 +15,10 @@ async function expandCap(c){
   const constraints=(await c.query("SELECT conname,pg_get_constraintdef(oid) definition FROM pg_constraint WHERE conrelid='account_rank_progress_v1'::regclass AND contype='c'")).rows.filter(r=>r.definition.includes('total_ticks'));
   assert.equal(constraints.length,1,'Expected one rank range constraint');
   const constraint=constraints[0];
-  if(constraint.definition.includes(String(MAX_RANK_TICKS)))return;
+  if([MARSHAL_RANK_TICKS,MAX_RANK_TICKS].some(cap=>constraint.definition.includes(String(cap))))return;
   assert.ok(constraint.definition.includes(String(PRE_GROWTH_MAX_RANK_TICKS)),'Unexpected previous rank cap');
   await c.query(`ALTER TABLE account_rank_progress_v1 DROP CONSTRAINT "${constraint.conname.replaceAll('"','""')}"`);
-  await c.query(`ALTER TABLE account_rank_progress_v1 ADD CONSTRAINT account_rank_progress_v1_total_ticks_check CHECK(total_ticks>=0 AND total_ticks<=${MAX_RANK_TICKS})`);
+  await c.query(`ALTER TABLE account_rank_progress_v1 ADD CONSTRAINT account_rank_progress_v1_total_ticks_check CHECK(total_ticks>=0 AND total_ticks<=${MARSHAL_RANK_TICKS})`);
 }
 // Safe before runtime deployment: expands the cap without changing any rank.
 export async function prepareRankGrowthCap(c,{dryRun=false}={}){
@@ -26,7 +26,7 @@ export async function prepareRankGrowthCap(c,{dryRun=false}={}){
   try{
     await lock(c);await expandCap(c);
     const prior=await saved(c,CAP_KEY);
-    const result=prior||{status:'COMPLETED',operationKey:CAP_KEY,previousCap:PRE_GROWTH_MAX_RANK_TICKS,newCap:MAX_RANK_TICKS,completedAt:new Date().toISOString()};
+    const result=prior||{status:'COMPLETED',operationKey:CAP_KEY,previousCap:PRE_GROWTH_MAX_RANK_TICKS,newCap:MARSHAL_RANK_TICKS,completedAt:new Date().toISOString()};
     if(!prior)await c.query('INSERT INTO app_meta(key,value,updated_at) VALUES($1,$2,CURRENT_TIMESTAMP)',[CAP_KEY,JSON.stringify(result)]);
     await c.query(dryRun?'ROLLBACK':'COMMIT');
     return {...result,replayed:!!prior,dryRun};

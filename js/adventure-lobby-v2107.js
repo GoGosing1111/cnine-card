@@ -320,7 +320,7 @@ delete window.__TACTICAL_OPERATIONS_CSS__;
       listen(global,'resize',()=>this.update(this.model));
       root.querySelector('.skip-link').onclick=event=>{event.preventDefault();const target=this.dataset.standalone?global.document.querySelector('body main'):this.dataset.view==='route'?this.parentElement.querySelector('.v21-route-body'):root.getElementById('main');if(target){target.tabIndex=-1;target.focus();}};
       root.getElementById('fullscreen-button').onclick=()=>global.SoopketmonV21ExactShell.toggleFullscreen();
-      root.getElementById('account-rank-button').onclick=async()=>{if(!global.AccountRank)await import('/js/account-rank-v1.mjs?v=2122&benefits=20261008');global.AccountRank.open();};
+      root.getElementById('account-rank-button').onclick=async()=>{if(!global.AccountRank)await import('/js/account-rank-v1.mjs?v=2122&benefits=20261130-high-command');global.AccountRank.open();};
       const setMode=mode=>{const pvp=mode==='pvp';for(const tab of root.querySelectorAll('[data-mode]')){const selected=tab.dataset.mode===mode;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;}root.getElementById('departure').setAttribute('aria-labelledby','mode-'+mode);root.getElementById('depart-button').dataset.category=mode;root.getElementById('depart-title').textContent=pvp?'대전 출전':'모험 출전';root.getElementById('depart-kicker').textContent=pvp?'BATTLE / PVP':'EXPEDITION / PVE';root.getElementById('depart-description').textContent=pvp?'랭크전 · 듀오 · 영토전':'토벌 · 레이드 · 원정';root.querySelector('.depart-watermark').textContent=pvp?'PVP':'PVE';};
       for(const tab of root.querySelectorAll('[data-mode]')){listen(tab,'click',()=>setMode(tab.dataset.mode));listen(tab,'keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const mode=event.key==='Home'?'pve':event.key==='End'?'pvp':tab.dataset.mode==='pve'?'pvp':'pve';setMode(mode);root.getElementById('mode-'+mode).focus();});}
       const immersive=enabled=>{root.getElementById('lobby').classList.toggle('immersive',enabled);root.getElementById('restore-ui').hidden=!enabled;root.getElementById('hide-ui').setAttribute('aria-pressed',String(enabled));(enabled?root.getElementById('restore-ui'):root.getElementById('hide-ui')).focus({preventScroll:true});};
@@ -352,7 +352,7 @@ delete window.__TACTICAL_OPERATIONS_CSS__;
       if(!rankButton){
         rankButton=document.createElement('button');rankButton.id='account-rank-button';rankButton.type='button';rankButton.title='계급과 혜택';
         rankButton.className='account-rank-button';
-        rankButton.addEventListener('click',async()=>{if(!global.AccountRank)await import('/js/account-rank-v1.mjs?v=2122&benefits=20261008');global.AccountRank.open();});
+        rankButton.addEventListener('click',async()=>{if(!global.AccountRank)await import('/js/account-rank-v1.mjs?v=2122&benefits=20261130-high-command');global.AccountRank.open();});
         const shortcut=root.getElementById('account-shortcut'),group=document.createElement('div');group.className='profile-summary account-identity';shortcut.className='account-name-shortcut';shortcut.before(group);group.append(shortcut,rankButton);
       }
       const accountRank=user.accountRank;

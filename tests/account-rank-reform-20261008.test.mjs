@@ -12,14 +12,14 @@ import {rankLevelTicks as ticks} from '../functions/_account_rank_curve.js';
 test('approved reform keeps old Marshal at Master Sergeant and every next-level cost increases',()=>{
  const old=publicAccountRank(LEGACY_MAX_RANK_TICKS);
  assert.equal(old.level,80);assert.equal(old.code,'MASTER_SERGEANT');assert.deepEqual(old.progress,{current:400,required:3040,percent:13.15,maxed:false});
- assert.equal(MAX_RANK_TICKS,1169026800);
+ assert.equal(ticks(250),1169026800);
  let previous=0;
  for(let level=1;level<250;level++){const cost=publicAccountRank(ticks(level)).progress.required;assert.ok(cost>previous);previous=cost;}
  for(const r of RANKS){
   const policy=publicAccountRank(ticks(r.min));
   assert.equal(policy.coinBp,r.min<170?0:500+(r.index-13)*25);
   assert.equal(policy.dropBp,r.min<215?0:(r.index-15)*100);
-  if(r.min>=80){assert.equal(policy.attackBp,1000);assert.equal(policy.hpBp,1500);assert.equal(policy.presetSlots,5);}
+  if(r.min>=80&&r.min<=250){assert.equal(policy.attackBp,1000);assert.equal(policy.hpBp,1500);assert.equal(policy.presetSlots,5);}
  }
  assert.equal(publicAccountRank(ticks(249)).progress.required,35904);
 });
@@ -47,8 +47,8 @@ test('rank drop reads once per request, stacks relatively and excludes competiti
  assert.equal(reads,1);
  await f.p('UPDATE account_rank_progress_v1 SET total_ticks=? WHERE user_id=7',MAX_RANK_TICKS).run();
  assert.equal(await rankDropIncreasePercent(scope,7,'HUNT'),1,'one settlement keeps its snapshot');
- scope=withAvatarDropScope(f.env);assert.equal((await resolveAvatarDropRate(scope,7,10,'HUNT')).total,10.5);
- for(const [level,expected] of [[214,0],[215,1],[225,2],[235,3],[245,4],[250,5]]){
+ scope=withAvatarDropScope(f.env);assert.equal((await resolveAvatarDropRate(scope,7,10,'HUNT')).total,10.8);
+ for(const [level,expected] of [[214,0],[215,1],[225,2],[235,3],[245,4],[250,5],[251,6],[252,7],[253,8]]){
   await f.p('UPDATE account_rank_progress_v1 SET total_ticks=? WHERE user_id=7',ticks(level)).run();
   assert.equal(await rankDropIncreasePercent(withAvatarDropScope(f.env),7,'PVE_AUTO'),expected);
  }
@@ -87,7 +87,7 @@ test('PostgreSQL cap migration preserves all XP; notice is atomic, active-only a
  const migration=await migrateRankCap(c);assert.deepEqual(migration.before,before);assert.deepEqual(migration.after,before);
  assert.equal((await migrateRankCap(c)).replayed,true);
  await c.query('UPDATE account_rank_progress_v1 SET total_ticks=$1 WHERE user_id=1',[LEGACY_MAX_RANK_TICKS+4800]);
- await assert.rejects(()=>c.query('UPDATE account_rank_progress_v1 SET total_ticks=$1 WHERE user_id=1',[MAX_RANK_TICKS+1]),/check constraint/);
+ await assert.rejects(()=>c.query('UPDATE account_rank_progress_v1 SET total_ticks=$1 WHERE user_id=1',[ticks(250)+1]),/check constraint/);
  await c.exec("ALTER TABLE admin_logs ADD CONSTRAINT qa_failure CHECK(action_type<>'ACCOUNT_RANK_REFORM_NOTICE')");
  await assert.rejects(()=>publishRankNotice(c),/qa_failure/);
  assert.equal((await c.query('SELECT * FROM user_messages')).rows.length,0);assert.equal((await c.query('SELECT * FROM app_meta WHERE key=$1',[NOTICE_KEY])).rows.length,0);

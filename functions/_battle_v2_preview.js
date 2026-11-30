@@ -1,4 +1,5 @@
 import {odinActionCredit} from '../shared/mercenary-odin-v1.mjs';
+import {RANKS as accountRanks} from '../shared/account-ranks-v1.mjs';
 import {serkaActionCredit} from '../shared/mercenary-serka-v1.mjs';
 import {HIDEOUT_DEFENSES,HIDEOUT_TURRET_COMBAT} from '../shared/hideout-defense-v1.mjs';
 import {saintActionCredit} from '../shared/mercenary-lightning-saint-v1.mjs';
@@ -365,8 +366,9 @@ export function buildFighter(card, index, side, uniqueAbility = null, battleMode
   //   HP 4.25→2.6 (×0.612) 에 맞춰 연장전 100→64, 행동상한 130→83 으로 같이 내렸다.
   //   측정 결과 연장전 발생률과 매치업 승률이 전부 그대로 유지된다.
   const hpScale = mode === 'PVE' ? 2.34 : 2.6;
-  const rankHp=mode==='PVE'&&side==='A'?clamp(card.accountRankBonus?.hpBp||0,0,1500):0;
-  const rankAttack=mode==='PVE'&&side==='A'?clamp(card.accountRankBonus?.attackBp||0,0,1000):0;
+  const highestRank=accountRanks.at(-1);
+  const rankHp=mode==='PVE'&&side==='A'?clamp(card.accountRankBonus?.hpBp||0,0,highestRank.hpBp):0;
+  const rankAttack=mode==='PVE'&&side==='A'?clamp(card.accountRankBonus?.attackBp||0,0,highestRank.attackBp):0;
   const share=Number(card.equipmentShare||0),nonGearShare=Number(card.nonGearShare||0);
   const floor=(key,included=share)=>iconStatFloor(superiority,mode,key,included,iconDef?.role,iconLevel);
   const hpAt=(power,included)=>Math.ceil(statScale*Math.max(100, Math.round(power * profile.hp * hpScale * (1 + hpPct / 100) * (1 + Number(advancementModifiers.maxHpPercent || 0) / 100) * (1 + rankHp / 10000)),Math.ceil(floor('maxHp',included)*(1+rankHp/10000))));

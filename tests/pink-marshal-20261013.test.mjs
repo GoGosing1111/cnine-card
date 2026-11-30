@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
-import {MAX_RANK_TICKS} from '../functions/_account_rank.js';
+import {MAX_RANK_TICKS,MARSHAL_RANK_TICKS} from '../functions/_account_rank_curve.js';
 import {OPERATION_KEY,setPinkMarshal,verifyPinkMarshal} from '../scripts/ops/pink-marshal-20261013.mjs';
 
 async function fixture(t){
@@ -29,7 +29,7 @@ test('target alone reaches Marshal; dry-run rolls back and completed retry never
  const f=await fixture(t),before=await f.snapshot();
  const dry=await setPinkMarshal(f.client);assert.equal(dry.committed,false);assert.deepEqual(await f.snapshot(),before);
  const done=await setPinkMarshal(f.client,{commit:true});assert.equal(done.after.rank.code,'MARSHAL');assert.equal(done.after.rank.level,250);
- assert.equal(done.deltaTicks,MAX_RANK_TICKS-83726400);
+ assert.equal(done.deltaTicks,MARSHAL_RANK_TICKS-83726400);
  const after=await f.snapshot();assert.deepEqual(after.users,before.users);assert.deepEqual(after.account_rank_progress_v1[1],before.account_rank_progress_v1[1]);
  assert.ok(after.account_rank_receipts_v1.some(r=>r.token==='old-token'));assert.equal(after.account_rank_receipts_v1.length,2);
  assert.equal(after.admin_logs.length,1);assert.equal(after.app_meta.length,1);
