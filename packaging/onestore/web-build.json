@@ -2,8 +2,8 @@
   "textNewlines": "LF",
   "sourceHashes": {
     "packaging/onestore/web/client-patch.json": "a15bb7b01c910d347420a415812055c747722f13fe3892bcc9187f85e4471dc6",
-    "index.html": "15679f60602125949ce43e689c118c7dd7d010fe4872534597acba558c307abd",
-    "js/app.js": "9b77c298c3e5d0302d04c84e60595a9ddee82ff7fb739523d0928215d6057276",
+    "index.html": "466d4c395f8b83baee6f81b34d8054c644295ab4e91c577a4334141a7af06c18",
+    "js/app.js": "5871640125b84eb08bfb9170834dcc07da0942942264be07df06b2e71cb19514",
     "js/soopketmon-v21-exact-shell-adapter.js": "d22fe08133fa63aa4ed5f1b17496557058e8038246106bd3db36ac6d3c9b62e9",
     "js/soopketmon-v21-runtime-router.js": "0cba253e1e1d5f2f764235d3940f6829e80d61057e471d44b0a3aec527b72af1",
     "js/adventure-lobby-v2107.js": "6e20d1f30f94a1b62b5e47acf9f25cdced8b6790b6db4911722867cfdbe9cc9a",
@@ -21,7 +21,7 @@
     "packaging/onestore/web/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27"
   },
   "outputs": {
-    "onestore/js/app.js": "79b1251335861e460caad1fd87def2bc3ed3a4594e6d5b97547c255f76f4f7f5",
+    "onestore/js/app.js": "01ec51d83bf9255596efb0369ddb6f15122ec1e20e366988edfb7165ec7cd06c",
     "onestore/js/soopketmon-v21-exact-shell-adapter.js": "c655e6be03b94f595bdb9eb6613e78428f6ce383cd807a0211fe1af20a140a64",
     "onestore/js/soopketmon-v21-runtime-router.js": "fb530e89aa3134448c5e49780f32ed2166826d115fe123eb4628470782711b05",
     "onestore/js/adventure-lobby-v2107.js": "a7d35d76cd85b3a1c83b459141b63d42043886ba1e87cabfb0acc396dc848812",
@@ -33,7 +33,7 @@
     "onestore/h5-policy.js": "654048af9f8e418ae123001beed8ab724d4f23e46988708c1f586b96411e11d3",
     "onestore/h5-sdk.js": "c9e18131d55df5ad36ec1c8bd6bc78f9f1113be8e49cf946f2ed121d58b4ee19",
     "onestore/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27",
-    "onestore/index.html": "07b509d54ef3dab92b2a885aeb29e11d6e89c44062574a70985c43900a1d19c8",
-    "shared/onestore-web-assets-v1.mjs": "89dfb35ae4dbb5ee07ffd4aceebd25b490d0f0ce05c3ad993f00f785a62bfed8"
+    "onestore/index.html": "28280fd5a9d1291bcfc94e74fce6e5c8eb7f43394b0420410a4a5789d263ae54",
+    "shared/onestore-web-assets-v1.mjs": "4b2e35a6428a4ca9b95432d97af10a33378aa73ce144c211bfec97dd895eb9fb"
   }
 }
