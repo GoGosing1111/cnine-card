@@ -85,9 +85,9 @@ async function play(engine,actor,targets,skill,beats){
   const castX=Math.max(32*scale,Math.min(engine.scene.width-32*scale,start.x-face*shortfall));
   const approach=Math.abs(castX-start.x)>10*scale?.14:0,span=skill?skill.durationMs/1000:.57;
   const offset=skill?skill.startMs/1000:0,total=span+2*approach,rate=engine.actionPlaybackSpeed();
-  const clock={t:0},pending=[],flashes=[],done=new Set(),prior=actor.fullBodySprite.renderable;
+  const clock={t:0},flashes=[],prior=actor.fullBodySprite.renderable;
   const extra=new Container();extra.eventMode='none';
-  let x=start.x,frames=0;
+  let x=start.x,frames=0,nextBeat=0;
   const playback=s.assets?new s.Player(pixi,engine,s.assets,{actorDepth:actor.root.zIndex+.01,layout:()=>{
     const floor=toPoint(layer,primary),chest=toPoint(layer,primary,.54);
     return {caster:[x,start.y],target:[chest.x,floor.y],chestOffset:chest.y-floor.y+107*scale,scale,facing:face,liveTarget:true};
@@ -96,20 +96,7 @@ async function play(engine,actor,targets,skill,beats){
     s.guards.get(actor)?.layers.forEach(l=>l.visible=false);}
   engine.effectLayer.addChild(extra);
   const events=s.assets?.data.clips.full.events||[];
-  function draw(){
-    if(!valid())return;
-    const queued=pending.splice(0),raw=clock.t-approach;
-    const t=queued.length?queued.at(-1).at:Math.max(0,Math.min(span,raw));
-    const ramp=approach?Math.min(1,Math.max(0,clock.t/approach),Math.max(0,(total-clock.t)/approach)):1;
-    x=start.x+(castX-start.x)*ramp*ramp*(3-2*ramp);
-    if(primary.root.destroyed){primary=targets.find(t=>!t.root.destroyed);if(!primary)return;}
-    for(const beat of queued){
-      const live=beat.rows.filter(r=>!r.target.root.destroyed);
-      const row=live.find(r=>!r.receipt?.dodge)||live[0];if(!row)continue;
-      primary=row.target;
-      const global=offset+beat.at,contact=events.find(e=>e.type==='contact'&&Math.abs(e.at-global)<.001);
-      for(const r of live)if(r.target!==primary&&!r.receipt?.dodge)flashes.push({target:r.target,at:beat.at,ground:contact?.surface==='ground'||(!contact&&skill?.key==='fault')});
-    }
+  function paint(t){
     if(playback){playback.draw(offset+t);frames++;}
     let visible=0;
     for(let i=flashes.length-1;i>=0;i--){
@@ -118,22 +105,43 @@ async function play(engine,actor,targets,skill,beats){
       if(s.assets&&age>=0)paintSatellite(extra,visible++,s.assets,engine,actor,f.target,age,f.ground);
     }
     for(let i=visible;i<extra.children.length;i++)extra.children[i].visible=false;
-    for(const beat of queued){
-      const hits=[];
-      for(const row of beat.rows)if(!row.target.root.destroyed){row.apply();if(row.receipt)hits.push(row.receipt);}
-      if(hits.length&&engine.battleData?.citadelDamageHud)engine.app.canvas.dispatchEvent(new CustomEvent(ODIN_IMPACT_EVENT,{bubbles:true,detail:{hits}}));
+  }
+  function strike(beat){
+    const rows=beat.rows.filter(r=>!r.target.root.destroyed);
+    const lead=rows.find(r=>!r.receipt?.dodge)||rows[0];
+    if(!lead)return;
+    primary=lead.target;
+    const global=offset+beat.at;
+    const contact=events.find(e=>e.type==='contact'&&Math.abs(e.at-global)<.001);
+    for(const row of rows)if(row.target!==primary&&!row.receipt?.dodge){
+      flashes.push({target:row.target,at:beat.at,ground:contact?.surface==='ground'||(!contact&&skill?.key==='fault')});
     }
+    paint(beat.at);
+    const hits=[];
+    for(const row of rows){row.apply();if(row.receipt)hits.push(row.receipt);}
+    if(hits.length&&engine.battleData?.citadelDamageHud)
+      engine.app.canvas.dispatchEvent(new CustomEvent(ODIN_IMPACT_EVENT,{bubbles:true,detail:{hits}}));
+  }
+  function draw(){
+    if(!valid())return;
+    const raw=clock.t-approach;
+    const ramp=approach?Math.min(1,Math.max(0,clock.t/approach),Math.max(0,(total-clock.t)/approach)):1;
+    x=start.x+(castX-start.x)*ramp*ramp*(3-2*ramp);
+    if(!primary||primary.root.destroyed){primary=targets.find(t=>!t.root.destroyed);if(!primary)return;}
+    // A late or accelerated frame can cover several server beats. Paint and settle
+    // each at its own timestamp before advancing to the next target or floor impact.
+    const previous=nextBeat;
+    while(nextBeat<beats.length&&beats[nextBeat].at<=raw+1e-7)strike(beats[nextBeat++]);
+    if(previous===nextBeat)paint(Math.max(0,Math.min(span,raw)));
   }
   draw();
   return engine.timeline(tl=>{
-    tl.to(clock,{t:total,duration:total,ease:'none'});
-    beats.forEach((b,i)=>tl.call(()=>{if(valid()&&!done.has(i)){done.add(i);pending.push(b);}},[],approach+b.at));
-    tl.eventCallback('onUpdate',draw);
+    tl.to(clock,{t:total,duration:total,ease:'none',onUpdate:draw});
   },()=>{
     playback?.destroy();extra.removeFromParent();extra.destroy({children:true});s.busy.delete(actor);
     if(!actor.root.destroyed){actor.fullBodySprite.renderable=prior;if(valid()&&actor.hp>0)actor.animationController.setState('IDLE');}
     engine.lastMercenaryPlayback={code:ODIN_CODE,mode:skill?.key||'basic',clockOwner:'V3_REGISTERED_GSAP',authoritative:true,
-      contactSeconds:beats.map(b=>b.at),appliedContacts:done.size,paintedFrames:frames,playbackRate:rate,durationSeconds:total,elapsedSeconds:total/rate};
+      contactSeconds:beats.map(b=>b.at),appliedContacts:nextBeat,paintedFrames:frames,playbackRate:rate,durationSeconds:total,elapsedSeconds:total/rate};
   },rate,{owners:[actor,...targets]});
 }
 export function playOdinSkill(engine,event){

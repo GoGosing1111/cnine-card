@@ -177,77 +177,88 @@
         {
           "key": "dawn",
           "calls": 8,
-          "painted": 4,
+          "painted": 461,
+          "replayRate": 1,
           "chestReceipts": 3,
-          "maxChestOffset": 14.142701309156193
+          "maxChestOffset": 16.492252728175234
         },
         {
           "key": "pursuit",
           "calls": 18,
-          "painted": 31,
+          "painted": 28,
+          "replayRate": 16,
           "chestReceipts": 9,
           "maxChestOffset": 17.088487359915813
         },
         {
           "key": "fault",
           "calls": 9,
-          "painted": 44,
+          "painted": 352,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 14.317995671531582
         },
         {
           "key": "helix",
           "calls": 30,
-          "painted": 61,
+          "painted": 576,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 20.124522356567965
         },
         {
           "key": "meridian",
           "calls": 8,
-          "painted": 88,
+          "painted": 704,
+          "replayRate": 1,
           "chestReceipts": 5,
           "maxChestOffset": 18.027856225574904
         },
         {
           "key": "caldera",
           "calls": 30,
-          "painted": 75,
+          "painted": 608,
+          "replayRate": 1,
           "chestReceipts": 3,
           "maxChestOffset": 14.8660620239525
         },
         {
           "key": "solstice",
           "calls": 6,
-          "painted": 37,
+          "painted": 301,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 14.865826593903138
         },
         {
           "key": "vault",
           "calls": 30,
-          "painted": 68,
+          "painted": 550,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 20.248901209695376
         },
         {
           "key": "confluence",
           "calls": 24,
-          "painted": 69,
+          "painted": 557,
+          "replayRate": 1,
           "chestReceipts": 15,
           "maxChestOffset": 16.27902332266896
         },
         {
           "key": "palisade",
           "calls": 10,
-          "painted": 28,
+          "painted": 27,
+          "replayRate": 8,
           "chestReceipts": 0,
           "maxChestOffset": 0
         },
         {
           "key": "terminus",
           "calls": 9,
-          "painted": 56,
+          "painted": 452,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 15.297431165068188
         }
@@ -271,63 +282,72 @@
         {
           "key": "dawn",
           "calls": 8,
-          "painted": 2,
+          "painted": 482,
+          "replayRate": 1,
           "chestReceipts": 3,
-          "maxChestOffset": 14.142701309155857
+          "maxChestOffset": 16.49225272817505
         },
         {
           "key": "pursuit",
           "calls": 18,
-          "painted": 34,
+          "painted": 27,
+          "replayRate": 16,
           "chestReceipts": 9,
           "maxChestOffset": 17.088487359915685
         },
         {
           "key": "fault",
           "calls": 9,
-          "painted": 44,
+          "painted": 352,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 14.317995671531767
         },
         {
           "key": "helix",
           "calls": 30,
-          "painted": 64,
+          "painted": 576,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 20.124522356567727
         },
         {
           "key": "meridian",
           "calls": 8,
-          "painted": 88,
+          "painted": 704,
+          "replayRate": 1,
           "chestReceipts": 5,
           "maxChestOffset": 18.027856225574883
         },
         {
           "key": "caldera",
           "calls": 30,
-          "painted": 75,
+          "painted": 608,
+          "replayRate": 1,
           "chestReceipts": 3,
           "maxChestOffset": 14.866062023952408
         },
         {
           "key": "solstice",
           "calls": 6,
-          "painted": 37,
+          "painted": 301,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 14.86582659390323
         },
         {
           "key": "vault",
           "calls": 30,
-          "painted": 68,
+          "painted": 550,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 20.2489012096954
         },
         {
           "key": "confluence",
           "calls": 24,
-          "painted": 69,
+          "painted": 557,
+          "replayRate": 1,
           "chestReceipts": 15,
           "maxChestOffset": 16.279023322669104
         },
@@ -335,13 +355,15 @@
           "key": "palisade",
           "calls": 10,
           "painted": 27,
+          "replayRate": 8,
           "chestReceipts": 0,
           "maxChestOffset": 0
         },
         {
           "key": "terminus",
           "calls": 9,
-          "painted": 56,
+          "painted": 454,
+          "replayRate": 1,
           "chestReceipts": 6,
           "maxChestOffset": 15.297431165068122
         }
@@ -359,5 +381,6 @@
         ]
       }
     }
-  ]
+  ],
+  "playbackClock": "Baked 1.25x at normal replay speed; accelerated stress tests at 8x and 16x process every contact at its own frame."
 }
