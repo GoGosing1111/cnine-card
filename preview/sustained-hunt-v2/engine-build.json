@@ -1,13 +1,13 @@
 {
   "date": "2026-09-26",
   "engineBase": "0d67ae862a1f9763605ad7323e889acf5d51ad41",
-  "sourceRevision": "5a3bb28cad15b2fa1469921c40a714a9f2df8327",
+  "sourceRevision": "757003f46ecefdda7174a0a4f0b67aa895de5d20",
   "pixi": "8.20.0",
   "gsap": "3.13.0",
-  "serverHash": "db3293cf5c950cd884c9e8d4180a0b3b6f12b0d2e774ff482af84cc2f45dfcee",
-  "engineHash": "0cbeca30f85385f63b3794e2f3e30269307b5262a4d8a7cd635afbef6acd5335",
-  "playbackHash": "45e8a532d607f4e07c3b86cd6dd9b96fd35127a48362f9c571e177e6f44a2b8f",
-  "bundleHash": "c0a6e46cbfa5099622488af625c0e1fcd9429ffe8abc5665560a9aa25bd755ab",
+  "serverHash": "b1446a42cb2ffe3036bf3f82fd7fdbbe7795b9fefbfc3329ddf8c4d13bd264a1",
+  "engineHash": "682c031a679d9e93523f217048257a47ad7654d9d50e1a4603c15919e4192d10",
+  "playbackHash": "c6aa4484f374db2f5e767d9e672a732cff1307301ab11cd1e528e1bfb8a837f1",
+  "bundleHash": "3923eaa7dc7a00d3cc6bb11b709748e2316d9320e5f9933af643a098cdff92c0",
   "commonInputs": [
     "preview/project-v-v3/source/battle/mercenary-advancement/catalog.mjs",
     "preview/project-v-v3/source/battle/mercenary-advancement/AdvancementEffects.mjs",

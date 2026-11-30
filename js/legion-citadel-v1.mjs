@@ -198,6 +198,21 @@ function mountHitReceipts(layer, projection, replay, light, supportImpact) {
  if(ctx)layer.append(canvas);
  let events=[],cursor=0,lastPart=-1,rects=[];
  const format=n=>n>=10000?compactAmount.format(n):coinNumber.format(n);
+ function showPartyWard(event,elapsed){
+  const plane=projection();if(!plane)return;
+  const slots=event.targets.map(row=>allies.get(row.targetId)).filter(Boolean);
+  if(!slots.length)return;
+  const rect=layer.getBoundingClientRect(),points=slots.map(s=>citadelStation(s.kind,s.index,false,plane.compact));
+  const xs=points.map(p=>plane.left+p.x*plane.sx-rect.left),ys=points.map(p=>plane.top+p.y*plane.sy-rect.top);
+  const x=Math.max(0,Math.min(...xs)-94*plane.sx),y=Math.max(0,Math.min(...ys)-155*plane.sy);
+  const right=Math.min(rect.width,Math.max(...xs)+94*plane.sx),bottom=Math.min(rect.height,Math.max(...ys)+30*plane.sy);
+  const dome=document.createElement('div');dome.className='ct-zs-aegis';dome.role='img';dome.setAttribute('aria-label',event.label);
+  Object.assign(dome.style,{left:x+'px',top:y+'px',width:Math.max(1,right-x)+'px',height:Math.max(1,bottom-y)+'px'});
+  layer.prepend(dome);
+  const frames=Array.from({length:12},(_,i)=>({backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*50+'%',opacity:i===0||i===11?0:1,easing:'steps(1,end)'}));
+  const animation=dome.animate(frames,{duration:1700,fill:'both'});animation.currentTime=Math.max(0,elapsed-event.combatAtMs);
+  animation.onfinish=()=>dome.remove();
+ }
  function append(part,chunk) {
   if(part<=lastPart)return;
   lastPart=part;events=events.slice(cursor).concat(chunk.flatMap(e=>citadelVisualReceipts(e,saints,light))).sort((a,b)=>a.combatAtMs-b.combatAtMs);cursor=0;
@@ -220,7 +235,9 @@ function mountHitReceipts(layer, projection, replay, light, supportImpact) {
   }
   const due=new Map(),ready=contact?[contact]:[];
   while(cursor<events.length && events[cursor].combatAtMs<=elapsed){
-   const event=events[cursor++];if(event.combatAtMs<elapsed-750)continue;
+   const event=events[cursor++],isWard=event.type==='BATTLE_SUIT_WARD'&&event.trigger==='LEGION_AUTO';
+   if(event.combatAtMs<elapsed-(isWard?1700:750))continue;
+   if(isWard)showPartyWard(event,elapsed);
    if(event.vehicleSupportHit||event.vehicleSupportGuard)supportImpact?.(event);
    ready.push(event);
   }
@@ -359,7 +376,7 @@ function finder({open,cow,cowTickets,tiers,selectedTier,rooms,tierLabel,waiting,
 export function openCitadel(trigger,firstRead=null){
  if(active){firstRead?.controller.abort();return;}
 
- style('/css/legion-citadel-v1.css?tiers=20261126&v=cow-renewal-20261120-vehicle-20261125&portraits=20261126');
+ style('/css/legion-citadel-v1.css?tiers=20261126&zsWard=20261130&v=cow-renewal-20261120-vehicle-20261125&portraits=20261126');
  const d=document.createElement('dialog');
  active=d;d.className='citadel';d.setAttribute('aria-labelledby','ct-title');
  d.innerHTML='<header class="ct-bar"><div class="ct-brand">'+citadelCrest()+'<b>군단토벌 파티</b></div><button type="button" class="ct-close" data-act="close" aria-label="화면 닫기">'+glyph('close')+'</button></header>'+

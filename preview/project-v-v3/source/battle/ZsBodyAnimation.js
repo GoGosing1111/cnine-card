@@ -5,7 +5,7 @@ import {attachHongryeon} from '../../../../assets/ui/project-v/account-battle-su
 const baseURL=ZS_BODY.image.slice(0,ZS_BODY.image.lastIndexOf('/')+1);
 let manifest;
 function loadManifest(){
-  return manifest??=fetch(baseURL+'manifest.json').then(r=>{
+  return manifest??=fetch(baseURL+'manifest.json?stance=20261130-still').then(r=>{
     if(!r.ok)throw Error('ZS-BODY battle resources '+r.status);
     return r.json();
   }).catch(error=>{manifest=null;throw error;});
@@ -40,13 +40,19 @@ export class ZsBodyAnimation{
     const presence=this.unit.active&&this.engine.visible&&this.unit.root.visible?this.unit.root.alpha:0;
     this.renderer.setPresence(presence);
     if(!presence){
-      this.renderer.stopSound();return;
+      this.renderer.stopSound();this.renderer.stopWardSound();return;
     }
-    const paused=this.engine.skillChipPlayback?.userPaused||this.engine.skillChipPlayback?.holds||this.engine.accountBattleUnitIsPaused?.();
+    const userPaused=this.engine.skillChipPlayback?.userPaused||this.engine.accountBattleUnitIsPaused?.();
+    const dt=Math.min(.12,ticker.deltaMS/1000)*this.rate;
+    if(this.counterWard){
+      if(userPaused)this.renderer.stopWardSound();
+      else this.advanceCounterWard(dt);
+    }
+    const paused=userPaused||this.engine.skillChipPlayback?.holds;
     if(paused){if(!this.paused)this.renderer.stopSound();this.paused=true;return;}
     if(this.mode!=='idle'&&(this.paused||this.audioRate!==this.rate)){this.audioRate=this.rate;this.renderer.startSound(this.rate);}
     this.paused=false;
-    const dt=Math.min(.12,ticker.deltaMS/1000)*this.rate;this.ambient+=dt;
+    this.ambient+=dt;
     if(this.externalCast?.kind==='volley')return;
     const batch=this.activeBatch,end=this.duration(this.mode);
     this.age+=dt*(batch?.speed||1);
@@ -93,8 +99,31 @@ export class ZsBodyAnimation{
     }};
     this.externalCast=cast;return cast;
   }
-  ward(){
+  advanceCounterWard(dt){
+    const ward=this.counterWard,clip=this.clips.aegis;
+    // Hold the fully formed canopy through any enemy wind-up or resource load.
+    const hold=(clip.choreography.blocks[0]-2)/60;
+    ward.age=ward.timed||ward.impacted?ward.age+dt:Math.min(ward.age+dt,hold);
+    if(ward.age>=this.duration('aegis')){this.clearCounterWard();return;}
+    this.renderer.drawWard(ward.age);
+  }
+  confirmWardImpact(event){
+    const ward=this.counterWard;
+    if(!ward||ward.impacted||event.guardSkillCode!==ZS_AEGIS.code||event.actorId!==ward.actorId||(event.skillCode||event.type)!==ward.skillCode)return;
+    ward.impacted=true;ward.age=this.clips.aegis.choreography.blocks.at(-1)/60;
+    this.renderer.drawWard(ward.age);this.renderer.wardCue('block',this.rate);
+  }
+  clearCounterWard(){
+    if(!this.counterWard)return;
+    this.counterWard=null;this.renderer.drawWard(null);this.renderer.stopWardSound();
+  }
+  ward(event){
     if(this.disposed)return;
+    if(event?.trigger==='APOCALYPSE_BOSS_AREA'||event?.trigger==='LEGION_AUTO'){
+      const age=this.clips.aegis.choreography.protectionTick/60;
+      this.counterWard={actorId:event.triggerActorId,skillCode:event.triggerSkillCode,age,timed:event.trigger==='LEGION_AUTO',impacted:false};
+      this.renderer.drawWard(age);this.renderer.wardCue('ward',this.rate);return;
+    }
     this.reservation('ward');this.show('aegis',null,ZS_AEGIS.openingDelayMs/1000);
   }
   beginVolley(event,hits){
@@ -112,7 +141,7 @@ export class ZsBodyAnimation{
         if(frame>=end&&!remaining.size)cast.destroy();
       }});
   }
-  cancel(){this.finishBatch(false);this.externalCast?.destroy();this.renderer.stopSound();}
+  cancel(){this.clearCounterWard();this.finishBatch(false);this.externalCast?.destroy();this.renderer.stopSound();}
   onBattleCancel(){this.cancel();this.ready();}
   usesAsset(url){return String(url||'').includes(baseURL);}
   diagnostics(){return {suit:ZS_BODY.code,mode:this.mode,timeMs:Math.round(this.age*1000),completed:this.completed,intrinsicArea:true,appearance:this.renderer.snapshot().appearanceLayers};}

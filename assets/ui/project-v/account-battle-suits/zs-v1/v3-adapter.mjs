@@ -26,6 +26,11 @@ export async function attachHongryeon(engine, {baseURL, data=globalThis.Hongryeo
  backLight.zIndex=originalBody.zIndex-1;frontLight.zIndex=originalBody.zIndex+1;
  unit.view.addChild(backLight,frontLight);layers.push(floorLight,backLight,frontLight);
  for(const layer of [floorLight,backLight,frontLight])layer.eventMode='none';
+ const wardBack=new pixi.Container(),wardFront=new pixi.Container();
+ wardBack.label='ZS Party Ward Back';wardFront.label='ZS Party Ward Front';
+ wardBack.eventMode=wardFront.eventMode='none';
+ engine.backgroundLayer.addChild(wardBack);engine.effectLayer.addChild(wardFront);
+ const wardLayer=layers.length;layers.push(wardBack,wardFront);
  const pools=layers.map(()=>[]),formation={x:root.baseX??root.x,y:root.baseY??root.y};
  let home={...formation};
  const saved={tex:originalBody.texture,anchor:originalBody.anchor.clone(),scale:originalBody.scale.clone(),pos:originalBody.position.clone(),viewScale:unit.view.scale.clone(),viewPos:unit.view.position.clone(),weapon:unit.weaponSprite?.visible,name:unit.nameHud?.visible,depth:root.depthSortY};
@@ -35,7 +40,13 @@ export async function attachHongryeon(engine, {baseURL, data=globalThis.Hongryeo
  let free=true,radianceVisible=true,phaseBase=0,lastAmbient=0,lastWorld=null,lastActor=null;
  unit.cancelFire?.();unit.stopIdle?.();unit.swordAnimation?.cancel?.();if(unit.weaponSprite)unit.weaponSprite.visible=false;if(unit.nameHud)unit.nameHud.visible=false;
  const canSound=()=>!!sound&&!!engine.audio?.enabled?.()&&engine.audio?.context?.state==='running';
- const foley=globalThis.HongryeonSound.create(data,{context:()=>engine.audio?.context,output:()=>engine.audio?.master,enabled:canSound,baseURL:url});
+ const soundOptions={context:()=>engine.audio?.context,output:()=>engine.audio?.master,enabled:canSound,baseURL:url};
+ const foley=globalThis.HongryeonSound.create(data,soundOptions);
+ const wardAudio=globalThis.HongryeonSound.create(data,soundOptions);
+ function wardCue(clip,rate){
+  const cue=core.soundCues('aegis',world()).filter(c=>c.clip===clip).at(-1);
+  if(cue)wardAudio.play([{...cue,t:0}],()=>0,rate).catch(()=>wardAudio.stop());
+ }
  function syncAudio(){foley.play(core.soundCues(mode,world()),()=>time,speed).catch(()=>foley.stop());}
  function tex(c){const key=c.file+':'+c.rect.join(',');if(!pieces.has(key))pieces.set(key,new pixi.Texture({source:pages.get(c.file).source,frame:new pixi.Rectangle(...c.rect)}));return pieces.get(key);}
  function unitPoint(a){const p=parent.toLocal(a.root.toGlobal({x:0,y:0})),top=parent.toLocal(a.root.toGlobal({x:0,y:-(a.fullBodyHeight||245)}));return {id:String(a.id),x:p.x,y:p.y,height:Math.max(1,Math.abs(top.y-p.y))};}
@@ -66,6 +77,18 @@ export async function attachHongryeon(engine, {baseURL, data=globalThis.Hongryeo
    sprite.rotation=rot;sprite.skew.set(rot-Math.atan2(-yx,yy),0);sprite.scale.set(Math.hypot(xx,xy),Math.hypot(yx,yy));
   }else{sprite.rotation=c.rotation;sprite.skew.set(0,0);sprite.scale.set(c.flip*c.w/c.rect[2]*factor,c.h/c.rect[3]*factor);}
   sprite.alpha=c.alpha;sprite.blendMode=c.blend;sprite.visible=true;
+ }
+ function drawWard(age){
+  const counts=[0,0],transforms=[];
+  if(age!==null&&effects&&!disposed){
+   const sample=core.sample('aegis',age,world(),true,age,false);
+   for(let i=0;i<sample.commands.length;i++){
+    if(i===sample.behind)continue;
+    const group=i<sample.behind?0:1;
+    paint(sample.commands[i],wardLayer+group,counts[group]++,transforms);
+   }
+  }
+  counts.forEach((n,i)=>{for(const sprite of pools[wardLayer+i].slice(n))sprite.visible=false;});
  }
  function paintAppearance(r,transforms=[]){
   const draws=r?[r.ground,r.back,r.front]:[[],[],[]];
@@ -160,10 +183,10 @@ export async function attachHongryeon(engine, {baseURL, data=globalThis.Hongryeo
    }});
   },()=>{if(token===generation){clock=null;free=mode!=='down';}},speed);
  }
- function destroy(){if(disposed)return;engine.app?.ticker?.remove(tickAppearance);cancel();disposed=true;root.position.set(formation.x,formation.y);if(camera)engine.camera?.reset(true);root.depthSortY=saved.depth;unit.view.scale.copyFrom(saved.viewScale);unit.view.position.copyFrom(saved.viewPos);originalBody.texture=saved.tex;originalBody.anchor.copyFrom(saved.anchor);originalBody.scale.copyFrom(saved.scale);originalBody.position.copyFrom(saved.pos);
+ function destroy(){if(disposed)return;wardAudio.stop();engine.app?.ticker?.remove(tickAppearance);cancel();disposed=true;root.position.set(formation.x,formation.y);if(camera)engine.camera?.reset(true);root.depthSortY=saved.depth;unit.view.scale.copyFrom(saved.viewScale);unit.view.position.copyFrom(saved.viewPos);originalBody.texture=saved.tex;originalBody.anchor.copyFrom(saved.anchor);originalBody.scale.copyFrom(saved.scale);originalBody.position.copyFrom(saved.pos);
   if(unit.weaponSprite)unit.weaponSprite.visible=saved.weapon;if(unit.nameHud)unit.nameHud.visible=saved.name;
   if(camera)originalTargets.filter(s=>!s.a.view.destroyed).forEach(s=>{s.a.view.position.set(s.x,s.y);if(s.tint!==undefined)s.a.view.tint=s.tint;});grade.destroy();layers.forEach(l=>l.destroy({children:true}));pieces.forEach(t=>t.destroy(false));pieces.clear();
  }
  seek(0);engine.app?.ticker?.add(tickAppearance);
- return {setMode,setPresence(alpha){for(const layer of layers.slice(0,3))layer.alpha=alpha;},setTargets(ids){focusIds=ids?ids.map(String):null;},draw(t,ambient){free=false;return seek(t,ambient);},startSound(rate){speed=rate;syncAudio();},stopSound(){foley.stop();},soundCues:()=>core.soundCues(mode,world()),seek(t){free=false;foley.stop();if(clock){clock.kill();clock=null;++generation;}return seek(t);},play,pause(){free=false;clock?.pause();foley.stop();},cancel,destroy,setSpeed(v){speed=Math.max(.25,Math.min(2,Number(v)||1));clock?.timeScale(speed);if(clock&&!clock.paused())syncAudio();},setEffects(v){effects=!!v;return seek(time,lastAmbient);},setRadiance(v){radianceVisible=!!v;return seek(time,lastAmbient);},snapshot(){const w=world();return {mode,time,effects,disposed,clock:!!clock,soundSources:foley.active(),backdrop:grade.visible,layerCounts:pools.slice(0,2).map(p=>p.filter(s=>s.visible).length),appearanceLayers:pools.slice(2).map(p=>p.filter(s=>s.visible).length),appearancePhase:lastAmbient,root:[root.x,root.y],scale:w.height,targets:w.enemies.length,allies:w.allies.length,cues:core.contacts(mode,w)};}};
+ return {setMode,drawWard,wardCue,stopWardSound:()=>wardAudio.stop(),setPresence(alpha){for(const layer of [layers[0],layers[1],floorLight,wardBack,wardFront])layer.alpha=alpha;},setTargets(ids){focusIds=ids?ids.map(String):null;},draw(t,ambient){free=false;return seek(t,ambient);},startSound(rate){speed=rate;syncAudio();},stopSound(){foley.stop();},soundCues:()=>core.soundCues(mode,world()),seek(t){free=false;foley.stop();if(clock){clock.kill();clock=null;++generation;}return seek(t);},play,pause(){free=false;clock?.pause();foley.stop();},cancel,destroy,setSpeed(v){speed=Math.max(.25,Math.min(2,Number(v)||1));clock?.timeScale(speed);if(clock&&!clock.paused())syncAudio();},setEffects(v){effects=!!v;return seek(time,lastAmbient);},setRadiance(v){radianceVisible=!!v;return seek(time,lastAmbient);},snapshot(){const w=world();return {mode,time,effects,disposed,clock:!!clock,soundSources:foley.active(),backdrop:grade.visible,layerCounts:pools.slice(0,2).map(p=>p.filter(s=>s.visible).length),appearanceLayers:pools.slice(2,5).map(p=>p.filter(s=>s.visible).length),appearancePhase:lastAmbient,root:[root.x,root.y],scale:w.height,targets:w.enemies.length,allies:w.allies.length,cues:core.contacts(mode,w)};}};
 }

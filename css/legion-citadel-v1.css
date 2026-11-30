@@ -284,3 +284,5 @@ body:has(>.citadel.in-battle.ct-light-field)>#app{display:none}
 .ct-lite .ct-vehicle-body.ct-showroom{mask-image:radial-gradient(ellipse at center,#000 37%,transparent 73%)}
 .ct-lite .ct-vehicle-bloom{width:110%;height:65%;left:40%;top:14%;mix-blend-mode:screen}
 .ct-vehicle-stats{position:absolute;bottom:-9%;width:130%;left:-15%;text-align:center;color:#f2f9de;font:700 clamp(11px,1.3vw,16px)/1.3 system-ui;text-shadow:0 1px 3px #03070b,0 0 4px #03070b}
+
+.ct-hit-layer .ct-zs-aegis{position:absolute;pointer-events:none;background-image:url('/assets/ui/project-v/account-battle-suits/zs-v1/fx/canopy.webp');background-repeat:no-repeat;background-size:400% 300%}

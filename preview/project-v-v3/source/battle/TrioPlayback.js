@@ -11,6 +11,7 @@ export async function playTrioSkill(engine,event,showApocalypseStatus){
  const apply=()=>{
   if(record.impacts||engine.disposed||engine.playbackEpoch!==epoch||engine.battleData!==session)return;
   record.impacts++;
+  if(event.guardSkillCode)engine.accountBattleUnit?.swordAnimation?.confirmWardImpact?.(event);
   for(const hit of hits){const target=engine.combatantById(hit.targetId);if(!target)continue;
    if(hit.statuses)showApocalypseStatus(engine,{targetId:hit.targetId,statuses:hit.statuses});
    if(Number.isFinite(hit.targetHpAfter))engine.syncTargetHp(target,engine.eventHpPercent(target,hit.targetHpAfter,hit.targetMaxHp));

@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {createHuntSession} from '../preview/sustained-hunt-v2/session.mjs';
+import {buildCitadelBattle} from '../functions/_legion_citadel_battle.js';
+import {citadelSquads} from './helpers/legion-citadel-fixture.mjs';
+import {buildApocalypseLegion} from '../functions/_apocalypse_legion.js';
+import {MAGIC_SEASON2_REVIEW} from '../shared/magic-season2-v1.mjs';
+import {APOCALYPSE_LEGION_BOSSES} from '../shared/apocalypse-legion-v1.mjs';
+import '../assets/ui/project-v/account-battle-suits/zs-v1/battle.js';
 import {buildBattleSuitFighter,buildFighter,buildMonsterFighter,simulateBattleV2Preview} from '../functions/_battle_v2_preview.js';
 import {ensureZsBodyEquipment,publicBattleSuitCatalog} from '../functions/_battle_suit_zs_body.js';
 import {__equipmentTest} from '../functions/_equipment.js';
@@ -70,4 +78,87 @@ test('party aegis refreshes real shields without stacking, preserving dead slots
  assert.equal(volley(simulate(ZS_BODY.code,{apocalypse:true,defense:100})).calculatedDamage,0);
  for(const battle of [simulate(ZS_BODY.code,{pvp:true}),simulate(ZS_BODY.code,{power:0}),simulate(SX_SUIT_CODE)])
   assert.ok(!battle.timeline.some(e=>e.type==='BATTLE_SUIT_WARD'));
+});
+
+test('the body, weapon, outline and wing roots stay planted throughout idle and both guard clips',()=>{
+ const data=JSON.parse(readFileSync(new URL('../assets/ui/project-v/account-battle-suits/zs-v1/manifest.json',import.meta.url)));
+ const core=HongryeonBattle.create(data),world={home:{id:'s',x:300,y:400},height:200,facing:1,allies:[],enemies:[]};
+ const still=core.sample('idle',0,world,true,0);
+ for(const mode of ['idle','ward','aegis']){
+  const clip=data.actors[mode],animatedWings=new Set();
+  for(let tick=0;tick<clip.frameCount;tick++){
+   const t=tick/60,sample=core.sample(mode,t,world,true,t);
+   assert.deepEqual(sample.commands[sample.behind],still.commands[still.behind]);
+   assert.deepEqual(sample.radiance.near,still.radiance.near);
+   const ink=sample.radiance.back.find(c=>c.role==='white-contour'),base=still.radiance.back.find(c=>c.role==='white-contour');
+   assert.deepEqual([ink.file,ink.rect,ink.x,ink.y,ink.ax,ink.ay],[base.file,base.rect,base.x,base.y,base.ax,base.ay]);
+   animatedWings.add(JSON.stringify(sample.radiance.back.filter(c=>c.role?.includes('wing'))));
+  }
+  assert.ok(animatedWings.size>1);
+ }
+ for(const mode of ['dash','charge','thrust','lancevolley']){
+  const clip=data.actors[mode];assert.ok(new Set(clip.frames.map(f=>f[0])).size>10);
+  assert.deepEqual(clip.frames.at(-1).slice(1),data.actors.idle.frames[0].slice(1));
+ }
+});
+
+function bossEncounter(id,{code=ZS_BODY.code,enabled=true,opening=0,season2=false}={}){
+ const monster={id,is_boss:1,pve_difficulty:'APOCALYPSE',battle_power:50000000,pve_apocalypse_skill:{enabled,ultimate:{enabled,attackPercent:100,shieldPiercePercent:100}}};
+ const enemies=buildApocalypseLegion(monster,buildMonsterFighter)||[buildMonsterFighter(monster)];
+ for(const enemy of enemies)Object.assign(enemy,{attack:40000,hp:1e14,maxHp:1e14,shield:0,defense:1,speed:enemy.isBoss?50000:35});
+ const team=Array.from({length:5},(_,i)=>({...buildFighter({id:'c'+i,power_type:'ATTACK',power:30000},i,'A',null,'PVE'),hp:1e7,maxHp:1e7,attack:1,defense:0,speed:200,shield:0,maxShield:0}));
+ const suit=buildBattleSuitFighter({code,pvePower:ZS_BODY.pvePower});
+ return simulateBattleV2Preview({[MAGIC_SEASON2_REVIEW]:season2,teamA:[...team,suit],teamB:enemies,maxActions:90,maxCombatDurationMs:65000,forcedMonsterEvery:1,openingBossUltimatePercent:opening,bossUltimateCapPercent:500,seed:27});
+}
+test('one party response before each actual Apocalypse boss area hit, including two-target cleaves and full pierce',()=>{
+ for(const boss of APOCALYPSE_LEGION_BOSSES){
+  const run=bossEncounter(boss.monsterId),wards=run.timeline.filter(e=>e.type==='BATTLE_SUIT_WARD');
+  assert.equal(wards.length,1,boss.code);const ward=wards[0];
+  const ultimate=run.timeline.find(e=>e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate');
+  assert.ok(ultimate,boss.code);assert.equal(ward.trigger,'APOCALYPSE_BOSS_AREA');
+  assert.equal(ward.triggerActorId,ultimate.actorId);assert.equal(ward.triggerSkillCode,ultimate.skillCode);
+  assert.equal(ward.targets.length,6);assert.equal(ward.combatGroup,ultimate.combatGroup);assert.ok(ward.seq<ultimate.seq);
+  assert.equal(ultimate.guardSkillCode,ZS_AEGIS.code);assert.equal(ultimate.shieldPiercePercent,100);
+  assert.equal(ultimate.hits.length,boss.skills.find(s=>s.kind==='ultimate').targetCount==='ALL'?5:2);
+  for(const hit of ultimate.hits){assert.equal(hit.damage,0,boss.code);assert.ok(hit.absorbed>0,JSON.stringify([boss.code,hit]));assert.ok(hit.targetShieldAfter<hit.targetMaxHp);}
+  assert.ok(run.timeline.filter(e=>e.type==='APOCALYPSE_SKILL'&&e.kind!=='ultimate').every(e=>!e.guardSkillCode));
+ }
+ assert.ok(!bossEncounter(75,{enabled:false}).timeline.some(e=>e.type==='BATTLE_SUIT_WARD'));
+ const combined=bossEncounter(75,{season2:true}).timeline.find(e=>e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate');
+ assert.ok(combined.hits.every(h=>h.damage===0&&h.absorbed>0));
+ const sx=bossEncounter(75,{code:SX_SUIT_CODE}).timeline;
+ assert.ok(!sx.some(e=>e.type==='BATTLE_SUIT_WARD'));assert.ok(sx.find(e=>e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate').hits.some(h=>h.damage>0));
+});
+test('legacy opening Apocalypse area strike spends the shield first and passes excess through to HP',()=>{
+ const run=bossEncounter(999,{opening:150}),wards=run.timeline.filter(e=>e.type==='BATTLE_SUIT_WARD'),boss=run.timeline.find(e=>e.type==='BOSS_ULTIMATE');
+ assert.equal(wards.length,1);assert.equal(wards[0].triggerSkillCode,'BOSS_ULTIMATE');assert.equal(wards[0].combatAtMs,0);
+ assert.ok(wards[0].seq<boss.seq);assert.ok(boss.hits.every(h=>h.absorbed===h.targetMaxHp&&h.damage>0));
+ assert.ok(!bossEncounter(999).timeline.some(e=>e.type==='BATTLE_SUIT_WARD'));
+});
+
+test('solo Legion Hunt automatically refreshes the equipped ZS ward from the authoritative hunt clock',()=>{
+ const suit={code:ZS_BODY.code,pvePower:ZS_BODY.pvePower};
+ const snapshot={cards:Array.from({length:5},(_,i)=>({id:'HUNT'+i,title:'테스트',power:30000000,power_type:'ATTACK'})),battleSuit:suit,cardSupportBonus:0,characterBonus:{battleSuitPve:suit.pvePower,equippedBattleSuit:suit}};
+ const session=createHuntSession({snapshot,difficulty:'normal',seed:91,limitMs:45000});
+ const timeline=session.payload.battleV2.result.timeline,wards=timeline.filter(e=>e.type==='BATTLE_SUIT_WARD');
+ assert.ok(wards.length>=2);assert.equal(wards[0].combatAtMs,250);
+ for(const [index,ward] of wards.entries()){
+  assert.equal(ward.trigger,'LEGION_AUTO');assert.equal(ward.combatAtMs,250+index*20000);assert.ok(ward.targets.length>=5);
+ }
+});
+test('two-person Legion deploys one automatic party shield regardless of carrier count, saved in replay frames',()=>{
+ const squads=citadelSquads();
+ for(const owners of [[0,1],[1],[]]){
+  const {chunks,replay}=buildCitadelBattle(squads.map((s,i)=>({...s,zsAegis:owners.includes(i)})),101);
+  const wards=chunks.flatMap(c=>c.events).filter(e=>e.type==='BATTLE_SUIT_WARD');
+  if(!owners.length){assert.equal(wards.length,0);continue;}
+  assert.ok(wards.length>=2);assert.equal(wards[0].targets.length,8);
+  for(const [index,ward] of wards.entries()){
+   assert.equal(ward.trigger,'LEGION_AUTO');assert.equal(ward.combatAtMs,250+index*20000);
+   assert.ok(owners.some(i=>squads[i].ownerId===ward.ownerId));
+  }
+  const first=chunks[0].frames.find(f=>f[0]===250);assert.ok(first);
+  const visible=new Map();for(let i=0;i<first[1].length;i+=3)visible.set(replay.units[first[1][i]]?.id,first[1][i+2]);
+  for(const target of wards[0].targets)assert.equal(visible.get(target.targetId),target.targetShieldAfter);
+ }
 });

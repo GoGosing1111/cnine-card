@@ -337,7 +337,7 @@ export class BattleSuitSkillChipPlayback{
         if(event.type==='SKILL_CHIP_CAST'){this.cast(event);this.notify(event);}
         else if(event.type==='SKILL_CHIP_HIT'){this.remember(event);this.hit(event);this.notify(event);}
         else if(event.type==='BATTLE_SUIT_WARD'){
-          this.engine.accountBattleUnit?.swordAnimation?.ward?.();
+          this.engine.accountBattleUnit?.swordAnimation?.ward?.(event);
           for(const row of event.targets||[]){const member=this.engine.combatantById(row.targetId);if(member)this.engine.syncTargetShield(member,row.targetShieldAfter,row.targetMaxShieldAfter);}
           this.remember(event);this.engine.updateStatus(event.label+' · 아군 전체 보호');this.notify(event);
         }else regular.push(event);
@@ -361,6 +361,7 @@ export class BattleSuitSkillChipPlayback{
               // leaving a corpse to receive the rest of the queued attacks.
               if(!shot)this.remember(prepared);
               await this.engine.playEvents([prepared],{timedInternal:true});
+              if(prepared.guardSkillCode)this.engine.accountBattleUnit?.swordAnimation?.confirmWardImpact?.(prepared);
             }
             if(this.valid())this.notify(event);
           };

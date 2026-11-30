@@ -27,7 +27,7 @@ export function buildApocalypseLegion(monster,build){
  return [leader,...minions];
 }
 // One approved cast on each of the boss's first three actions. No legacy opening ultimate.
-export function castApocalypseAction(actor,targets,{damage,damageCombined=null,knockout,emit,random}){
+export function castApocalypseAction(actor,targets,{damage,damageCombined=null,knockout,emit,random,beforeAreaDamage}){
  const boss=actor?.apocalypseSkillsEnabled?apocalypseLegionBoss(actor):null,baseSkill=boss?.skills[actor.actions-1];
  const skill=baseSkill?.kind==='ultimate'?{...baseSkill,...apocalypseLegionUltimate(actor,actor.apocalypseUltimate)}:baseSkill;
  if(!skill||actor.hp<=0)return false;
@@ -37,6 +37,8 @@ export function castApocalypseAction(actor,targets,{damage,damageCombined=null,k
   const shieldOrder=skill.targetOrder==='SHIELD'?(b.shield||0)-(a.shield||0):0;
   return shieldOrder||b.attack-a.attack||a.slot-b.slot;
  }).slice(0,skill.targetCount);
+ const damagingArea=skill.kind==='ultimate'&&(skill.targetCount==='ALL'||Number(skill.targetCount)>1);
+ const guardSkillCode=damagingArea&&selected.length?beforeAreaDamage?.(actor,skill.code):null;
  const glancing=skill.glancingHit;
  const glancingTargets=glancing?new Set(selected.filter(()=>random()*100<glancing.chancePercent)):null;
  const hits=[];
@@ -53,12 +55,14 @@ export function castApocalypseAction(actor,targets,{damage,damageCombined=null,k
    const normal=Math.max(0,gross-pierce-Math.round(target.defense*.35));
    // S2 intercept/protection must see one logical impact, including its pierce.
    // Existing callers retain the exact split-damage path.
-   const base=damageCombined?damageCombined(target,normal,pierce):damage(target,normal,{apocalypseSource:actor}),direct=damageCombined?{hpDamage:0}:damage(target,pierce,{ignoreShield:true,apocalypseSource:actor});
-   actor.damageDealt+=base.hpDamage+base.absorbed+direct.hpDamage;
-   hits.push({targetId:target.id,...(glanced?{glancing:true}:{}),damage:base.hpDamage+direct.hpDamage,absorbed:base.absorbed,targetHpAfter:target.hp,targetMaxHp:target.maxHp,targetShieldAfter:target.shield});
+   const zsAegisPierceCover=guardSkillCode?target.maxHp:0;
+   const base=damageCombined?damageCombined(target,normal,pierce,zsAegisPierceCover):damage(target,normal,{apocalypseSource:actor}),direct=damageCombined?{hpDamage:0,absorbed:0}:damage(target,pierce,{ignoreShield:true,apocalypseSource:actor,zsAegisPierceCover});
+   const absorbed=base.absorbed+(direct.absorbed||0);
+   actor.damageDealt+=base.hpDamage+direct.hpDamage+absorbed;
+   hits.push({targetId:target.id,...(glanced?{glancing:true}:{}),damage:base.hpDamage+direct.hpDamage,absorbed,targetHpAfter:target.hp,targetMaxHp:target.maxHp,targetShieldAfter:target.shield});
   }
  }
- emit('APOCALYPSE_SKILL',{actorId:actor.id,skillCode:skill.code,label:skill.name,kind:skill.kind,...(skill.kind==='ultimate'?{attackPercent:skill.attackPercent,shieldPiercePercent:skill.shieldPiercePercent}:{}),hits});
+ emit('APOCALYPSE_SKILL',{actorId:actor.id,skillCode:skill.code,label:skill.name,kind:skill.kind,...(guardSkillCode?{guardSkillCode}:{}),...(skill.kind==='ultimate'?{attackPercent:skill.attackPercent,shieldPiercePercent:skill.shieldPiercePercent}:{}),hits});
  for(const target of selected)if(target.hp<=0)knockout(target);
  return true;
 }

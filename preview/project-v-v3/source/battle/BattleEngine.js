@@ -3174,6 +3174,7 @@ export class BaseBattleEngine{
       timeline.call(()=>this.audio?.scheduleApocalypseBossUltimate?.({impactAt,playbackSpeed}),[],0);
       effect.play(timeline,{impactAt});
       timeline.call(()=>{
+        if(event.guardSkillCode)this.accountBattleUnit?.swordAnimation?.confirmWardImpact?.(event);
         whiteFlashHandle?.release();
         whiteFlashHandle=this.triggerAdvancementScreenFlash({durationMs:Math.round(50/playbackSpeed),alpha:.2});
         damageLabels.forEach(({target,hit})=>{
