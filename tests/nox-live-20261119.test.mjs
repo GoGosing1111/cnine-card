@@ -3,7 +3,11 @@ import {noxFixture,NOX_DECK} from './helpers/nox-live-fixture.mjs';
 import {defaultNoxSettings,NOX_ENTRY_COINS,NOX_CREATE_COINS,NOX_CLIENT_VERSION} from '../functions/_raid_nox_live.js';
 import {createNoxRoom,addNoxMember,readyNoxMember,startNoxRoom,tickNoxRoom,actNoxRoom,NOX_RULES,noxView} from '../functions/_raid_nox.js';
 import {nearestNoxNote,noxRhythmTime,noxNoteY} from '../js/nox-input-v1.mjs';
-import {noxTrack} from '../shared/nox-raid-chart-v1.mjs';
+import {noxTrack,NOX_RHYTHM_VERSION} from '../shared/nox-raid-chart-v1.mjs';
+import {JIN_JOKRO_AREA_EVENT,jinJokroDeploymentSnapshot} from '../shared/mercenary-jin-jokro-v1.mjs';
+import {RAZAK_EVENT,razakDeploymentSnapshot} from '../shared/mercenary-razak-v1.mjs';
+import {CRYVERN_CODE} from '../shared/mercenary-cryvern-v1.mjs';
+import {candidate as mercenaryCandidate} from '../scripts/measure-berkan-balance.mjs';
 import {noxClearKey} from '../functions/_milestone_trophies.js';
 import {pigCoinRewardWeek} from '../shared/loot-shop-policy-v1.mjs';
 test('closed default; TEST allowlist, OWNER exception, ADMIN denial and OFF block',async t=>{const h=await noxFixture(t);assert.equal(defaultNoxSettings().mode,'OFF');for(const [user,visible]of [[1,true],[2,true],[4,false],[5,false]])assert.equal((await h.call('feature',{user})).body.visible,visible);assert.equal((await h.command('create',{size:3},4)).status,403);assert.equal((await h.call('admin/raid/nox/settings',{user:5})).status,403);await h.configure({mode:'OFF'});assert.equal((await h.command('create',{size:3})).status,423);assert.equal((await h.call('feature',{user:0})).status,401);});
@@ -183,8 +187,9 @@ test('practice is private, idempotent and free in both difficulties, including a
 });
 test('solo can clear each of the three mechanics and all three rounds in Normal and Hell',()=>{
   for(const difficulty of ['NORMAL','HELL']){
-    const room=createNoxRoom({id:'0123456789',hostId:'1',size:1,practice:true,difficulty,now:0,seed:7});
-    addNoxMember(room,{id:'1',cards:NOX_DECK});
+    const room=createNoxRoom({id:'0123456789',hostId:'1',size:1,practice:true,difficulty,rhythmVersion:NOX_RHYTHM_VERSION,now:0,seed:7});
+    const deckSnapshot=difficulty==='HELL'?{mercenary:jinJokroDeploymentSnapshot()}:null;
+    addNoxMember(room,{id:'1',cards:NOX_DECK,deckSnapshot});
     readyNoxMember(room,'1');
     startNoxRoom(room,'1',0);
     const player=room.members[0];
@@ -195,10 +200,12 @@ test('solo can clear each of the three mechanics and all three rounds in Normal 
       assert.equal(player.role,round-1);
       assert.equal(challenge.travelMs,difficulty==='HELL'?800:1250);
       assert.equal(challenge.chart.length,Math.round(noxTrack(challenge.trackId).notes.length*(difficulty==='HELL'?1.75:1)));
-      for(const {at,lane} of challenge.chart){
-        const time=challenge.musicStartAt+at;
-        send([{lane,at:time}],time);
-      }
+      const inputs=challenge.chart.flatMap(note=>[
+        {lane:note.lane,at:challenge.musicStartAt+note.at},
+        ...(note.endAt===undefined?[]:[{lane:note.lane,at:challenge.musicStartAt+note.endAt,release:true}])
+      ]).sort((a,b)=>a.at-b.at);
+      for(const input of inputs)send([input],input.at);
+      assert.equal(player.score,challenge.chart.length);
       tickNoxRoom(room,challenge.deadline);
       challenge=room.challenge;
       assert.equal(challenge.stage,'MEMORY');
@@ -211,9 +218,55 @@ test('solo can clear each of the three mechanics and all three rounds in Normal 
       send([{lane:player.role,at:challenge.targetAt}],challenge.targetAt);
       tickNoxRoom(room,challenge.deadline+NOX_RULES.receiptGraceMs);
       assert.equal(room.stage,'EXPOSED');
+      const beforeHp=room.boss.hp, since=room.eventSeq;
       while(room.status==='ACTIVE'&&room.stage==='EXPOSED')tickNoxRoom(room,room.clock+1000);
+      if(difficulty==='HELL'){
+        const view=noxView(room,'1',since);
+        const strike=view.events.find(e=>e.type===JIN_JOKRO_AREA_EVENT);
+        assert.ok(strike,'Jin Jokro must land a visible hit after the five tiles and resonance');
+        assert.equal(strike.hits.length,1);
+        assert.equal(strike.hits[0].targetId,room.boss.id);
+        assert.equal(strike.hits[0].damage,beforeHp-view.bossHp);
+        assert.equal(strike.damage,strike.hits[0].damage);
+        assert.equal(strike.hits[0].targetHpAfter,view.bossHp);
+        assert.equal(strike.targetHpAfter,view.bossHp);
+        assert.equal(view.status,round===3?'CLEAR':'ACTIVE');
+      }
     }
     assert.equal(room.status,'CLEAR',JSON.stringify(room.failure));
+  }
+});
+test('exposed boss HP follows capped mercenary hits and combo impacts even without a parent damage total',()=>{
+  for(const [mercenary,type,field] of [
+    [razakDeploymentSnapshot(),RAZAK_EVENT,'hits'],
+    [mercenaryCandidate(CRYVERN_CODE),'MERCENARY_CRYSTAL_CROWN','impacts']
+  ]){
+    const room=createNoxRoom({id:'CROWNTEST1',hostId:'1',size:1,practice:true,difficulty:'HELL',seed:7});
+    addNoxMember(room,{id:'1',cards:NOX_DECK,deckSnapshot:{mercenary}});
+    readyNoxMember(room,'1');startNoxRoom(room,'1',0);
+    room.stage='EXPOSED';
+    room.lastAttackAt=room.startedAt;
+    room.challenge={stage:'EXPOSED',startsAt:room.startedAt,deadline:room.startedAt+15000};
+    room.boss.hp=room.boss.maxHp=60000000;
+    const since=room.eventSeq;
+    tickNoxRoom(room,room.startedAt+1000);
+    const strikes=noxView(room,'1',since).events.filter(e=>e.type===type);
+    assert.ok(strikes.length,type);
+    const actor=room.members[0].fighters.find(f=>f.isMercenary);
+    for(const strike of strikes){
+      assert.equal(strike.actorId,actor.id);
+      assert.ok(strike.damage>0&&strike.damage<=Math.round(actor.attack*8));
+      assert.equal(strike[field].reduce((sum,hit)=>sum+hit.damage,0),strike.damage);
+      let hp=strike.targetHpAfter+strike.damage;
+      for(const hit of strike[field]){
+        hp-=hit.damage;
+        assert.equal(hit.targetId,room.boss.id);
+        assert.equal(hit.targetHpAfter,hp);
+        assert.equal(hit.targetMaxHp,room.boss.maxHp);
+      }
+    }
+    const damage=room.events.filter(e=>e.seq>since&&e.targetId===room.boss.id).reduce((sum,e)=>sum+e.damage,0);
+    assert.equal(room.boss.maxHp-room.boss.hp,damage);
   }
 });
 test('three complete rounds clear in 3/6 players; shared 80/160ms, mines, cooperative receipt grace retained',()=>{for(const size of [3,6]){const r=createNoxRoom({id:'0123456789',hostId:'1',size,now:0,seed:7});for(let i=1;i<=size;i++){addNoxMember(r,{id:String(i),cards:NOX_DECK});readyNoxMember(r,String(i));}startNoxRoom(r,'1',0);const send=(m,inputs,now)=>actNoxRoom(r,m.id,{seq:m.lastSequence+1,challengeId:r.challenge.id,inputs},now);for(let round=1;round<=3;round++){let c=r.challenge;for(const n of c.chart){const at=c.musicStartAt+n.at;for(const m of r.members)send(m,[{lane:n.lane,at}],at);}tickNoxRoom(r,c.deadline);c=r.challenge;assert.equal(c.stage,'MEMORY');assert.equal(c.tiles.filter(t=>t.kind==='mine').length,27);assert.equal(noxView(r,'1').challenge.cues.length,3);for(const m of r.members)send(m,c.sequence.map(lane=>({lane,at:c.revealEnd+30})),c.revealEnd+300);tickNoxRoom(r,c.deadline+NOX_RULES.receiptGraceMs);c=r.challenge;for(const m of r.members)send(m,[{lane:m.role,at:c.targetAt}],c.targetAt+500);tickNoxRoom(r,c.deadline+NOX_RULES.receiptGraceMs);assert.equal(r.stage,'EXPOSED');while(r.status==='ACTIVE'&&r.stage==='EXPOSED')tickNoxRoom(r,r.clock+1000);}assert.equal(r.status,'CLEAR',JSON.stringify(r.failure));}

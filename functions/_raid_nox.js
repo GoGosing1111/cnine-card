@@ -10,6 +10,7 @@ export const NOX_BOSS = Object.freeze({ id:'NOX_RED_CROWN', name:NOX_RULES.bossN
 const HELL_RHYTHM=Object.freeze({travelMs:800,noteMultiplier:1.75});
 const LEGACY_HELL_RHYTHM=Object.freeze({travelMs:1000,noteMultiplier:1.5});
 const NORMAL_MEMORY_STEPS=3, HELL_MEMORY_STEPS=5;
+const EXPOSED_ATTACK_TYPES=new Set(['TURN','SKILL','COUNTER','ATTACK','SKILL_CHIP_HIT']);
 const copy=x=>structuredClone(x);
 const fail=(code,message,status=409)=>{throw Object.assign(new Error(message),{code,status});};
 const live=room=>room.members.filter(m=>m.hp>0&&!m.left);
@@ -164,12 +165,42 @@ export function startNoxRoom(room,id,now=room.clock){
   if(room.difficulty==='HELL')room.hellRhythm=HELL_RHYTHM;
   room.clock=Math.max(now,room.clock);room.status='ACTIVE';room.startedAt=room.clock+5000;room.endsAt=room.startedAt+noxEnrageMs(room.playlist);room.round=1;openStage(room,'RHYTHM',room.startedAt);room.revision++;return room;
 }
+function applyExposedAttack(room,memberId,actor,strike,floor){
+  const boss=room.boss;
+  const limit=Math.min(boss.hp-floor,Math.round(actor.attack*8));
+  if(limit<=0)return;
+  // Area and combo skills store actual HP loss on each contact. A parent
+  // damage value, when present, summarizes those same contacts.
+  const group=Array.isArray(strike.hits)?'hits':Array.isArray(strike.impacts)?'impacts':null;
+  const contacts=[];
+  let damage=0;
+  for(const hit of group?strike[group]:[strike]){
+    if((hit.targetId??strike.targetId)!==boss.id||!Number.isFinite(hit.damage))continue;
+    const amount=Math.min(limit-damage,Math.round(hit.damage));
+    if(amount<=0)continue;
+    damage+=amount;
+    if(group)contacts.push({...hit,damage:amount,targetHpAfter:boss.hp-damage,targetMaxHp:boss.maxHp});
+    if(damage===limit)break;
+  }
+  if(!damage)return;
+  boss.hp-=damage;
+  event(room,strike.type,strike.label||'집중 공격',{
+    ...strike,...(group?{[group]:contacts,targetIds:[boss.id]}:{}),memberId,
+    targetId:boss.id,damage,targetHpAfter:boss.hp,targetMaxHp:boss.maxHp
+  });
+}
 function attacks(room,at){
   const floor=room.round===3?0:Math.ceil(room.boss.maxHp*(1-room.round/3));
   for(const m of live(room)){
     const attackers=[...m.fighters,...(m.supports||[])];
     const result=simulateBattleV2Preview({teamA:attackers.filter(f=>f.hp>0).map(f=>({...f,alive:true})),teamB:[{...room.boss,hp:room.boss.maxHp,alive:true,defense:Math.round(room.boss.defense*.2)}],seed:room.seed+room.eventSeq+Math.floor(at),maxActions:5,forcedMonsterEvery:99,healerPenalty:true});
-    for(const e of result.timeline){const f=attackers.find(f=>f.id===e.actorId);if(!f||e.targetId!==room.boss.id||!['TURN','SKILL','COUNTER','ATTACK','SKILL_CHIP_HIT'].includes(e.type))continue;const damage=Math.min(room.boss.hp-floor,Math.max(0,Math.round(Number(e.damage)||0)),Math.round(f.attack*8));if(damage<=0)continue;room.boss.hp-=damage;event(room,e.type,e.label||'집중 공격',{...e,memberId:m.id,damage,targetHpAfter:room.boss.hp,targetMaxHp:room.boss.maxHp});}
+    for(const strike of result.timeline){
+      const actor=attackers.find(f=>f.id===strike.actorId);
+      if(!actor)continue;
+      if(EXPOSED_ATTACK_TYPES.has(strike.type)||(actor.isMercenary&&strike.type.startsWith('MERCENARY_'))){
+        applyExposedAttack(room,m.id,actor,strike,floor);
+      }
+    }
   }
   if(room.boss.hp<=floor){if(room.round===3)finish(room,'CLEAR','CLEAR','적관의 지휘자를 침묵시켰습니다.');else{room.round++;openStage(room,'RHYTHM',at+3000);}}
 }
