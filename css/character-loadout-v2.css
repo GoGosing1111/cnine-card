@@ -1,5 +1,12 @@
 @import url('/css/equipment-icons-20261114.css');
 
+.clv2-suit-catalog { margin: 8px 0; }
+.clv2-suit-catalog button { padding: 6px 10px; border: 1px solid var(--clv2-line-strong); border-radius: 5px; background: var(--clv2-panel-2); color: inherit; cursor: pointer; }
+.clv2-suit-catalog ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 17rem; overflow: auto; }
+.clv2-suit-catalog li { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 46px; border-bottom: 1px solid var(--clv2-line); }
+.clv2-suit-catalog li img { width: 42px; height: 42px; object-fit: contain; position: static; }
+.clv2-suit-catalog li span { font-size: 12px; font-variant-numeric: tabular-nums; }
+
 :root {
   color-scheme: dark;
   --clv2-bg: #03060b;

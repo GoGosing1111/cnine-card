@@ -3,6 +3,13 @@ import {readRuntimeData,cacheRuntimeData} from './_runtime_data_cache.js';
 
 export const ZS_UPGRADE_KEY='safe_runtime_upgrade_zs_body_20261130';
 
+export async function publicBattleSuitCatalog(env){
+  const {results}=await env.DB.prepare(`SELECT code,name,image_url,pve_power FROM character_equipment_items
+    WHERE slot='BATTLE_SUIT' AND is_active=1 AND is_public=1
+    ORDER BY pve_power DESC,sort_order,code`).all();
+  return {suits:results.map(row=>({code:row.code,name:row.name,image:row.image_url||'',pvePower:Number(row.pve_power)||0}))};
+}
+
 export async function ensureZsBodyEquipment(env){
   if(readRuntimeData(env,ZS_UPGRADE_KEY))return true;
   const saved=await env.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(ZS_UPGRADE_KEY).first();

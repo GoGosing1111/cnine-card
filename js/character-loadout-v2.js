@@ -69,6 +69,7 @@
       notice: null,
       noticeTimer: 0
     };
+    const suitCatalog = { open: false, suits: null, pending: false, failed: false };
     let destroyed = false;
     let loadGeneration = 0;
     let quantitiesLoading = false;
@@ -244,6 +245,31 @@
       </aside>`;
     }
 
+    function battleSuitCatalog() {
+      if (state.slot !== BATTLE_SUIT_SLOT) return '';
+      let content = '';
+      if (suitCatalog.open) {
+        if (suitCatalog.pending) content = '<p role="status">배틀슈트 목록을 불러오는 중입니다.</p>';
+        else if (suitCatalog.failed) content = '<button type="button" data-retry-suit-catalog>다시 불러오기</button>';
+        else {
+          const rows = suitCatalog.suits || [];
+          content = rows.length ? '<ul>' + rows.map(suit => `<li>${art(suit)}<strong>${escapeHtml(suit.name)}</strong><span>PVE +${formatNumber(suit.pvePower)}</span></li>`).join('') + '</ul>' : '<p>공개된 배틀슈트가 없습니다.</p>';
+        }
+      }
+      return `<section class="clv2-suit-catalog"><button type="button" data-suit-catalog aria-expanded="${suitCatalog.open}" aria-controls="clv2-public-suits">배틀슈트 도감</button><div id="clv2-public-suits">${content}</div></section>`;
+    }
+
+    async function toggleSuitCatalog(retry = false) {
+      suitCatalog.open = retry || !suitCatalog.open;
+      if (!suitCatalog.open || suitCatalog.suits || suitCatalog.pending) { render(); return; }
+      suitCatalog.pending = true;
+      suitCatalog.failed = false;
+      render();
+      try { suitCatalog.suits = (await request('character/battle-suits')).suits; }
+      catch { suitCatalog.failed = true; }
+      finally { suitCatalog.pending = false; if (!destroyed) render(); }
+    }
+
     function inventoryPanel() {
       const rows = filteredEquipment();
       return `<aside class="clv2-inventory-panel">
@@ -257,6 +283,7 @@
           <button type="button" class="${state.slot === 'ALL' ? 'is-active' : ''}" data-slot-filter="ALL">전체</button>
           ${SLOT_ORDER.map((slot) => `<button type="button" class="${state.slot === slot ? 'is-active' : ''}" data-slot-filter="${slot}">${SLOT_LABELS[slot]}</button>`).join('')}
         </div>
+        ${battleSuitCatalog()}
         <div class="clv2-inventory-grid">${rows.length ? rows.map(equipmentItem).join('') : '<div class="clv2-empty-state"><b>조건에 맞는 장비가 없습니다.</b><span>필터를 변경해 주세요.</span></div>'}</div>
       </aside>`;
     }
@@ -857,6 +884,8 @@
         renderTuningDialog(`[data-tuning-stage="${tuning.stage}"]`);
       } else if (target.hasAttribute('data-open-avatar-shop')) {
         options.onOpenAvatarShop?.();
+      } else if (target.hasAttribute('data-suit-catalog') || target.hasAttribute('data-retry-suit-catalog')) {
+        void toggleSuitCatalog(target.hasAttribute('data-retry-suit-catalog'));
       } else if (target.hasAttribute('data-quantities-retry')) {
         void loadQuantities();
       } else if (target.dataset.tab) {

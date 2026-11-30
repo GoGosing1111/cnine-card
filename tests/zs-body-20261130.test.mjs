@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {buildBattleSuitFighter,buildFighter,buildMonsterFighter,simulateBattleV2Preview} from '../functions/_battle_v2_preview.js';
-import {ensureZsBodyEquipment} from '../functions/_battle_suit_zs_body.js';
+import {ensureZsBodyEquipment,publicBattleSuitCatalog} from '../functions/_battle_suit_zs_body.js';
 import {__equipmentTest} from '../functions/_equipment.js';
 import {SX_SUIT_CODE} from '../shared/sx-suit-v1.mjs';
 import {ZS_BODY,ZS_AEGIS,zsVolleyImpactMs} from '../shared/zs-body-v1.mjs';
@@ -13,13 +13,16 @@ test('the equipment foundation registers one strong PvE suit and CMS round trips
     CREATE TABLE character_equipment_items(code TEXT UNIQUE,name TEXT,slot TEXT,subtype TEXT,rarity TEXT,image_url TEXT,
     description TEXT,total_power INTEGER,pve_power INTEGER,pvp_power INTEGER,is_active INTEGER,is_public INTEGER,sort_order INTEGER,supply_enabled INTEGER,supply_weight INTEGER);
     INSERT INTO character_equipment_items(code,slot,pve_power,sort_order) VALUES('BATTLE_SUIT_SX','BATTLE_SUIT',80000000,145);`);
-  const env=()=>({DB:{prepare:sql=>({bind:(...args)=>({first:()=>db.prepare(sql).get(...args),run:()=>db.prepare(sql).run(...args)})}),
+  const env=()=>({DB:{prepare:sql=>({all:()=>({results:db.prepare(sql).all()}),bind:(...args)=>({first:()=>db.prepare(sql).get(...args),run:()=>db.prepare(sql).run(...args)})}),
     batch:async rows=>{db.exec('BEGIN');try{for(const row of rows)row.run();db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}}});
   await ensureZsBodyEquipment(env());await ensureZsBodyEquipment(env());
   const row=db.prepare('SELECT * FROM character_equipment_items WHERE code=?').get(ZS_BODY.code);
   assert.equal(row.name,'ZS-BODY');assert.equal(row.sort_order,155);assert.equal(row.pve_power,130000000);
   assert.equal(row.total_power,row.pve_power);assert.equal(row.pvp_power,0);assert.equal(row.supply_enabled,0);
   assert.equal(row.is_public,1);assert.equal(row.is_active,1);
+  db.exec("UPDATE character_equipment_items SET name='SX',is_active=1,is_public=1 WHERE code='BATTLE_SUIT_SX'");
+  db.exec("INSERT INTO character_equipment_items(code,slot,is_active,is_public) VALUES('DRAFT','BATTLE_SUIT',1,0),('DISABLED','BATTLE_SUIT',0,1),('OTHER','TOP',1,1)");
+  assert.deepEqual((await publicBattleSuitCatalog(env())).suits.map(s=>[s.code,s.pvePower]),[[row.code,130000000],[SX_SUIT_CODE,80000000]]);
   assert.deepEqual(__equipmentTest.equipmentPowerForSlot('BATTLE_SUIT',{code:row.code,totalPower:row.total_power}),{total:130000000,pve:130000000,pvp:0});
   assert.equal(__equipmentTest.equipmentPowerForSlot('BATTLE_SUIT',{code:SX_SUIT_CODE,pvePower:130000000}).pve,100000000);
   db.prepare('UPDATE character_equipment_items SET pve_power=7 WHERE code=?').run(row.code);

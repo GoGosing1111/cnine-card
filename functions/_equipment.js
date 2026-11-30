@@ -15,7 +15,7 @@ import { handleSkillChips,skillChipPayload,equippedSkillChipCodes } from './_ski
 import {H_BODY_ITEM,ensureHBodyEquipment} from './_battle_suit_h_body.js';
 import {SZ_BODY_BY_CODE,ensureSzBodyEquipment} from './_battle_suit_sz_body.js';
 import {ZS_BODY,isZsSuit} from '../shared/zs-body-v1.mjs';
-import {ZS_UPGRADE_KEY,ensureZsBodyEquipment} from './_battle_suit_zs_body.js';
+import {ZS_UPGRADE_KEY,ensureZsBodyEquipment,publicBattleSuitCatalog} from './_battle_suit_zs_body.js';
 import {X_BODY_ITEM,X_BODY_UPGRADE_KEY,ensureXBodyEquipment} from './_battle_suit_x_body.js';
 import {OVERLORD_ITEM,OVERLORD_UPGRADE_KEY,ensureOverlordEquipment,displayOverlordDescription} from './_battle_suit_overlord.js';
 import {ensureZBodySwordAppearance,Z_SWORD_APPEARANCE_KEY} from './_battle_suit_z_sword.js';
@@ -815,6 +815,7 @@ export async function handleEquipment({path,request,env,deps}){
   if(!(path==='character/loadout'||path.startsWith('character/')||path.startsWith('equipment/supply-box')||path.startsWith('admin/equipment')||path.startsWith('admin/title')||path.startsWith('admin/garage')))return null;
   await ensureEquipmentFoundation(env);
   const {authenticate,readBody,json,writeAdminLog}=deps;
+  if(path==='character/battle-suits'&&request.method==='GET')return json(await publicBattleSuitCatalog(env));
   if(path==='character/garage/tuning'){
     try{return await handleGarageTuning({path,request,env,deps});}
     catch(error){
