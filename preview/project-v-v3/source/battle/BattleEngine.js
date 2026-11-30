@@ -1414,6 +1414,35 @@ export class BaseBattleEngine{
     }
   }
 
+  showZsWard(event){
+    const animation=this.accountBattleUnit?.swordAnimation;
+    if(event.trigger!=='APOCALYPSE_DEPLOY'||this.zsShockwaveEpoch!==this.playbackEpoch)animation?.ward?.(event);
+    for(const row of event.targets||[]){
+      const member=this.combatantById(row.targetId);
+      if(member&&hasFiniteNumber(row.targetShieldAfter))this.syncTargetShield(member,row.targetShieldAfter,row.targetMaxShieldAfter);
+    }
+    this.updateStatus('성채의 맹세 · 아군 전체 보호');
+  }
+
+  showZsGuardImpact(event){
+    this.accountBattleUnit?.swordAnimation?.confirmWardImpact?.(event);
+    for(const hit of event.hits||[]){
+      const member=hit.guarded&&this.combatantById(hit.targetId);
+      if(!member?.root?.visible)continue;
+      const text=hit.blockedStatus==='seal'?'봉인 차단':hit.blockedStatus==='curse'?'저주 차단':'방어 · 피해 0';
+      const mark=new Text({text,style:{fontFamily:'sans-serif',fontSize:this.mobile?22:25,fontWeight:'800',fill:0xe4fcff,stroke:{color:0x133b56,width:5}}});
+      mark.label='ZS 방어 판정';mark.anchor.set(.5,1);
+      const point=this.uiLayer.toLocal(member.root.toGlobal({x:0,y:-(member.fullBodyHeight||245)*.92}));
+      mark.position.set(clamp(point.x,mark.width/2+3,this.scene.width-mark.width/2-3),Math.max(56,point.y));
+      mark.eventMode='none';this.uiLayer.addChild(mark);
+      void this.timeline(tl=>{
+        tl.fromTo(mark,{alpha:0},{alpha:1,duration:.07},0);
+        tl.to(mark,{y:mark.y-10,duration:.18,ease:'power2.out'},0);
+        tl.to(mark,{alpha:0,duration:.23},.64);
+      },()=>mark.destroy(),1);
+    }
+  }
+
   showAccountBattleUnitDamage(victim,{damage=0,critical=false,playbackRate=1,compactArea=false,impactPoint=null}={}){
     const amount=Math.max(0,Number(damage)||0);
     if(!victim?.root||!amount||this.battleData?.citadelDamageHud)return false;
@@ -3138,7 +3167,7 @@ export class BaseBattleEngine{
     if(this.apocalypseSignatureSkill)center.y+=this.mobile?120:135;
     const effect=runtime.create({x:center.x,y:center.y,scale:this.mobile?.76:1.02,origin:attacker?.root?{x:attacker.root.x,y:attacker.root.y-130}:null,reducedMotion:this.reducedMotion,viewport:this.scene}).attach(this.effectLayer);
     if(!effect.display){effect.release();return false}
-    const damageLabels=hits.map(({hit,target})=>{
+    const damageLabels=hits.filter(({hit})=>!hit.guarded).map(({hit,target})=>{
       const label=this.pools.damage.acquire();
       configureDamageText(label,{
         kind:SKILL_EFFECT_KIND.ATTACK,
@@ -3174,12 +3203,11 @@ export class BaseBattleEngine{
       timeline.call(()=>this.audio?.scheduleApocalypseBossUltimate?.({impactAt,playbackSpeed}),[],0);
       effect.play(timeline,{impactAt});
       timeline.call(()=>{
-        if(event.guardSkillCode)this.accountBattleUnit?.swordAnimation?.confirmWardImpact?.(event);
+        if(event.guardSkillCode)this.showZsGuardImpact(event);
         whiteFlashHandle?.release();
         whiteFlashHandle=this.triggerAdvancementScreenFlash({durationMs:Math.round(50/playbackSpeed),alpha:.2});
-        damageLabels.forEach(({target,hit})=>{
-          target.setState(CHARACTER_STATE.HIT);
-          target.tint=profile.hitTint||0xffc2ac;
+        hits.forEach(({target,hit})=>{
+          if(!hit.guarded){target.setState(CHARACTER_STATE.HIT);target.tint=profile.hitTint||0xffc2ac;}
           this.syncTargetShield(target,hit.targetShieldAfter,hit.targetMaxShieldAfter??hit.targetMaxShield);
           const hp=this.eventHpPercent(target,hit.targetHpAfter,hit.targetMaxHp??hit.maxHp);
           if(hasFiniteNumber(hp))this.syncTargetHp(target,hp);
@@ -3281,6 +3309,18 @@ export class BaseBattleEngine{
         if(this.formationCoop&&type==='GUARD_PROTECT')this.queueSupportEffect(target||explicitActor,{kind:SKILL_EFFECT_KIND.DEFENSE});
       }
       else if(type==='PET_OPENING_BUFF')playPetOpening(this,event);
+      else if(type==='BATTLE_SUIT_WARD')this.showZsWard(event);
+      else if(type==='ZS_SHOCKWAVE_GUARD'){
+        this.zsShockwaveEpoch=this.playbackEpoch;
+        const skill='APOCALYPSE_SHOCKWAVE';
+        const rows=event.targetIds.map(targetId=>({targetId,guarded:true}));
+        this.showZsWard({trigger:'APOCALYPSE_BOSS_AREA',triggerActorId:event.actorId,triggerSkillCode:skill,targets:rows});
+        this.queueBanner('성채의 맹세',0xb5f3ff,'ZS-BODY');
+        await this.timeline(tl=>{
+          tl.call(()=>this.showZsGuardImpact({actorId:event.actorId,skillCode:skill,guardSkillCode:event.skillCode,hits:rows}),[],.44);
+          tl.to({},{duration:1.24},0);
+        },()=>{},1);
+      }
       else if(type==='APOCALYPSE_SKILL')await playApocalypseLegionSkill(this,event);
       else if(type==='APOCALYPSE_STATUS')showApocalypseStatus(this,event);
       else if(['ICON_TECHNIQUE','ICON_SUMMON','ICON_SUMMON_END'].includes(type))await playIconTechnique(this,event);
@@ -3349,8 +3389,13 @@ export class BaseBattleEngine{
         const apocalypsePlayed=(this.apocalypseMode||this.originalIpUltimateMode)&&await this.playApocalypseBossUltimate(event,bossActor);
         if(!apocalypsePlayed){
           this.queueBanner(event.label||'보스 광역 공격',0xff5c6e,'BOSS ULTIMATE');
+          if(event.guardSkillCode)this.showZsGuardImpact(event);
           for(const hit of event.hits||[]){
             const hitTarget=this.combatantById(hit.targetId);
+            if(hit.guarded){
+              if(hitTarget){this.syncTargetHp(hitTarget,this.eventHpPercent(hitTarget,hit.targetHpAfter,hit.targetMaxHp));this.syncTargetShield(hitTarget,hit.targetShieldAfter);}
+              continue;
+            }
             await this.normalAttack(0,{damage:Number(hit.damage||0)+Number(hit.absorbed||0),critical:Boolean(hit.critical),attacker:bossActor,target:hitTarget,targetHp:this.eventHpPercent(hitTarget,hit.targetHpAfter,hit.targetMaxHp??hit.maxHp),targetShield:hit.targetShieldAfter,healing:Number(hit.healing||0),hitCount:Number(hit.hitCount||1)});
           }
         }

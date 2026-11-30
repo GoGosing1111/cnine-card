@@ -105,13 +105,13 @@ export class ZsBodyAnimation{
     const hold=(clip.choreography.blocks[0]-2)/60;
     ward.age=ward.timed||ward.impacted?ward.age+dt:Math.min(ward.age+dt,hold);
     if(ward.age>=this.duration('aegis')){this.clearCounterWard();return;}
-    this.renderer.drawWard(ward.age);
+    this.renderer.drawWard(ward.age,ward.targets);
   }
   confirmWardImpact(event){
     const ward=this.counterWard;
     if(!ward||ward.impacted||event.guardSkillCode!==ZS_AEGIS.code||event.actorId!==ward.actorId||(event.skillCode||event.type)!==ward.skillCode)return;
     ward.impacted=true;ward.age=this.clips.aegis.choreography.blocks.at(-1)/60;
-    this.renderer.drawWard(ward.age);this.renderer.wardCue('block',this.rate);
+    this.renderer.drawWard(ward.age,ward.targets,true);this.renderer.wardCue('block',this.rate);
   }
   clearCounterWard(){
     if(!this.counterWard)return;
@@ -119,10 +119,10 @@ export class ZsBodyAnimation{
   }
   ward(event){
     if(this.disposed)return;
-    if(event?.trigger==='APOCALYPSE_BOSS_AREA'||event?.trigger==='LEGION_AUTO'){
+    if(event?.trigger==='APOCALYPSE_BOSS_AREA'||event?.trigger==='APOCALYPSE_DEPLOY'||event?.trigger==='LEGION_AUTO'){
       const age=this.clips.aegis.choreography.protectionTick/60;
-      this.counterWard={actorId:event.triggerActorId,skillCode:event.triggerSkillCode,age,timed:event.trigger==='LEGION_AUTO',impacted:false};
-      this.renderer.drawWard(age);this.renderer.wardCue('ward',this.rate);return;
+      this.counterWard={actorId:event.triggerActorId,skillCode:event.triggerSkillCode,age,targets:event.targets?.map(row=>row.targetId),timed:event.trigger!=='APOCALYPSE_BOSS_AREA',impacted:false};
+      this.renderer.drawWard(age,this.counterWard.targets);this.renderer.wardCue('ward',this.rate);return;
     }
     this.reservation('ward');this.show('aegis',null,ZS_AEGIS.openingDelayMs/1000);
   }

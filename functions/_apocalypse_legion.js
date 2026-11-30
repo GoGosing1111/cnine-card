@@ -26,24 +26,37 @@ export function buildApocalypseLegion(monster,build){
  });
  return [leader,...minions];
 }
+// The barrier takes this cast before on-hit effects can redirect damage to another ally.
+export function blockZsAreaHit(target,amount){
+ const incoming=Math.max(0,amount);
+ const absorbed=Math.min(target.shield,incoming);
+ target.shield-=absorbed;
+ return {targetId:target.id,guarded:true,damage:0,absorbed,preventedDamage:incoming-absorbed,
+  targetHpBefore:target.hp,targetHpAfter:target.hp,targetMaxHp:target.maxHp,targetShieldAfter:target.shield};
+}
+
 // One approved cast on each of the boss's first three actions. No legacy opening ultimate.
-export function castApocalypseAction(actor,targets,{damage,damageCombined=null,knockout,emit,random,beforeAreaDamage}){
+export function castApocalypseAction(actor,targets,{damage,damageCombined=null,knockout,emit,random,beforeAreaSkill}){
  const boss=actor?.apocalypseSkillsEnabled?apocalypseLegionBoss(actor):null,baseSkill=boss?.skills[actor.actions-1];
  const skill=baseSkill?.kind==='ultimate'?{...baseSkill,...apocalypseLegionUltimate(actor,actor.apocalypseUltimate)}:baseSkill;
  if(!skill||actor.hp<=0)return false;
  if(skill.kind==='ultimate'&&!skill.enabled)return false;
- const living=targets.filter(t=>t.alive&&t.hp>0&&!t.untargetable&&!t.isBattleSuit);
+ const living=targets.filter(t=>t.alive&&t.hp>0&&t.battleActive!==false&&!t.untargetable&&!t.isBattleSuit);
  const selected=skill.targetCount==='ALL'?living:[...living].sort((a,b)=>{
   const shieldOrder=skill.targetOrder==='SHIELD'?(b.shield||0)-(a.shield||0):0;
   return shieldOrder||b.attack-a.attack||a.slot-b.slot;
  }).slice(0,skill.targetCount);
- const damagingArea=skill.kind==='ultimate'&&(skill.targetCount==='ALL'||Number(skill.targetCount)>1);
- const guardSkillCode=damagingArea&&selected.length?beforeAreaDamage?.(actor,skill.code):null;
+ const area=skill.targetCount==='ALL'||Number(skill.targetCount)>1;
+ const guardSkillCode=area&&selected.length?beforeAreaSkill?.(actor,skill.code):null;
  const glancing=skill.glancingHit;
  const glancingTargets=glancing?new Set(selected.filter(()=>random()*100<glancing.chancePercent)):null;
  const hits=[];
  for(const target of selected){
   if(skill.kind!=='ultimate'){
+   if(guardSkillCode){
+    hits.push({...blockZsAreaHit(target,0),blockedStatus:skill.kind,statuses:structuredClone(target.apocalypseStatus||{})});
+    continue;
+   }
    target.apocalypseStatus??={};target.apocalypseStatus[skill.kind]={remaining:skill.statusActions,sourceId:actor.id,skillCode:skill.code};
    hits.push({targetId:target.id,status:skill.kind,remainingActions:skill.statusActions,statuses:structuredClone(target.apocalypseStatus),targetHpAfter:target.hp,targetShieldAfter:target.shield});
   }else{
@@ -53,10 +66,14 @@ export function castApocalypseAction(actor,targets,{damage,damageCombined=null,k
    const gross=glanced?Math.min(fullDamage,Math.round(target.maxHp*glancing.maxHpPercent/100)):fullDamage;
    const pierce=Math.round(gross*skill.shieldPiercePercent/100);
    const normal=Math.max(0,gross-pierce-Math.round(target.defense*.35));
-   // S2 intercept/protection must see one logical impact, including its pierce.
-   // Existing callers retain the exact split-damage path.
-   const zsAegisPierceCover=guardSkillCode?target.maxHp:0;
-   const base=damageCombined?damageCombined(target,normal,pierce,zsAegisPierceCover):damage(target,normal,{apocalypseSource:actor}),direct=damageCombined?{hpDamage:0,absorbed:0}:damage(target,pierce,{ignoreShield:true,apocalypseSource:actor,zsAegisPierceCover});
+   if(guardSkillCode){
+    const blocked=blockZsAreaHit(target,normal+pierce);
+    actor.damageDealt+=blocked.absorbed;hits.push({...blocked,...(glanced?{glancing:true}:{})});
+    continue;
+   }
+   // S2 receives one logical impact, including its piercing portion.
+   const base=damageCombined?damageCombined(target,normal,pierce):damage(target,normal,{apocalypseSource:actor});
+   const direct=damageCombined?{hpDamage:0,absorbed:0}:damage(target,pierce,{ignoreShield:true,apocalypseSource:actor});
    const absorbed=base.absorbed+(direct.absorbed||0);
    actor.damageDealt+=base.hpDamage+direct.hpDamage+absorbed;
    hits.push({targetId:target.id,...(glanced?{glancing:true}:{}),damage:base.hpDamage+direct.hpDamage,absorbed,targetHpAfter:target.hp,targetMaxHp:target.maxHp,targetShieldAfter:target.shield});

@@ -2,6 +2,16 @@ import {jointGuard,jointGuardEnd,ensureJointAtomicSchema} from './_joint_atomic.
 import {apocalypseMonsterLimits} from '../shared/apocalypse-legion-v1.mjs';
 import {prepareApocalypseRewards} from './_apocalypse_rewards.js';
 
+import {isZsActor,ZS_AEGIS} from '../shared/zs-body-v1.mjs';
+
+function openingWard(battle){
+  const team=battle?.teams?.A;
+  const suit=team?.supports?.find(actor=>isZsActor(actor)&&actor.hp>0);
+  if(!suit)return null;
+  const members=[...(team.cards||[]),...(team.mercenaries||[])].filter(actor=>actor.id&&actor.hp>0&&actor.battleActive!==false);
+  return members.length?{skillCode:ZS_AEGIS.code,actorId:suit.id,targetIds:members.map(actor=>actor.id)}:null;
+}
+
 const PREFIX='apocalypse_battle_v2:',WINDOW_MS=6000,GRACE_MS=1000,LEASE_MS=20000,RETENTION_MS=20*60*1000;
 const fail=(message,status=409)=>{throw Object.assign(new Error(message),{status,code:'APOCALYPSE_CHALLENGE'});};
 const integer=(value,max)=>value==null||value===''?null:Math.max(0,Math.min(max,Math.floor(Number(value)||0)));
@@ -18,6 +28,7 @@ const terminal=s=>['CLAIMED','FAILED'].includes(s.status);
 const snapshot=state=>({version:2,requestId:state.requestId,monsterId:state.monsterId,windowMs:WINDOW_MS,
   status:state.status,safeZone:state.status==='OPEN'?state.safeZone:undefined,openedAt:state.openedAt||null,expiresAt:state.expiresAt,
   finishAfter:state.finishAfter||null,success:state.success===true,reason:state.reason||null,
+  ...(state.ward?{ward:state.ward}:{}),...(state.shockwaveBlocked?{shockwaveBlocked:true}:{}),
   ...(terminal(state)?{settlement:state.settlement,replayed:true}:{})});
 async function read(env,userId,requestId){
   const key=keyFor(userId,requestId),row=await env.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(key).first();
@@ -73,7 +84,7 @@ export async function apocalypseChallengeAction(env,user,action,body,now=Date.no
     // in-memory nonce may actively cancel a live attempt; status expires stale runs.
     if(action==='abandon'&&body.runToken!==state.runToken)fail('전투를 시작한 화면에서만 중단할 수 있습니다.');
     const expired=now>state.expiresAt||now>state.leaseUntil;
-    const missed=state.status==='OPEN'&&now>state.openedAt+WINDOW_MS+GRACE_MS;
+    const missed=state.status==='OPEN'&&!state.ward&&now>state.openedAt+WINDOW_MS+GRACE_MS;
     if(action==='abandon'||expired||missed){
       const reason=action==='abandon'?'ABANDONED':missed?'MECHANIC_FAILED':'DISCONNECTED';
       return commitTerminal(env,user,row,{...state,status:'FAILED',success:false,reason,settlement:defeat(state,reason),completedAt:now});
@@ -86,12 +97,15 @@ export async function apocalypseChallengeAction(env,user,action,body,now=Date.no
     }else if(action==='open'){
       if(state.status!=='READY')return snapshot(state);
       next.status='OPEN';next.openedAt=now;
-      next.finishAfter=now+WINDOW_MS+state.playbackMinMs;
+      const ward=openingWard(state.battleV2);
+      if(ward)next.ward=ward;
+      next.finishAfter=now+(ward?1000:WINDOW_MS)+state.playbackMinMs;
     }else if(action==='answer'){
       if(state.status==='ANSWERED')return snapshot(state);
       if(state.status!=='OPEN')fail('공략을 먼저 시작하세요.');
       if(!Number.isInteger(body.zone)||body.zone< -1||body.zone>2)fail('이동할 구역을 확인하세요.',400);
-      next.success=body.zone===state.safeZone&&now<=state.openedAt+WINDOW_MS+GRACE_MS;
+      next.success=Boolean(state.ward)||(body.zone===state.safeZone&&now<=state.openedAt+WINDOW_MS+GRACE_MS);
+      if(state.ward)next.shockwaveBlocked=true;
       if(!next.success)return commitTerminal(env,user,row,{...next,status:'FAILED',reason:'MECHANIC_FAILED',settlement:defeat(state,'MECHANIC_FAILED'),completedAt:now});
       next.status='ANSWERED';
     }else if(action==='claim'){

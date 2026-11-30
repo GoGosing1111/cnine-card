@@ -105,15 +105,18 @@ test('the body, weapon, outline and wing roots stay planted throughout idle and 
 function bossEncounter(id,{code=ZS_BODY.code,enabled=true,opening=0,season2=false}={}){
  const monster={id,is_boss:1,pve_difficulty:'APOCALYPSE',battle_power:50000000,pve_apocalypse_skill:{enabled,ultimate:{enabled,attackPercent:100,shieldPiercePercent:100}}};
  const enemies=buildApocalypseLegion(monster,buildMonsterFighter)||[buildMonsterFighter(monster)];
- for(const enemy of enemies)Object.assign(enemy,{attack:40000,hp:1e14,maxHp:1e14,shield:0,defense:1,speed:enemy.isBoss?50000:35});
+ for(const enemy of enemies)Object.assign(enemy,{attack:9e11,hp:1e14,maxHp:1e14,shield:0,defense:1,speed:enemy.isBoss?50000:35});
  const team=Array.from({length:5},(_,i)=>({...buildFighter({id:'c'+i,power_type:'ATTACK',power:30000},i,'A',null,'PVE'),hp:1e7,maxHp:1e7,attack:1,defense:0,speed:200,shield:0,maxShield:0}));
+ // Boss basics are capped in this fixture so the full roster is present at the counter.
+ for(const enemy of enemies)if(!enemy.isBoss)enemy.attack=1;
  const suit=buildBattleSuitFighter({code,pvePower:ZS_BODY.pvePower});
  return simulateBattleV2Preview({[MAGIC_SEASON2_REVIEW]:season2,teamA:[...team,suit],teamB:enemies,maxActions:90,maxCombatDurationMs:65000,forcedMonsterEvery:1,openingBossUltimatePercent:opening,bossUltimateCapPercent:500,seed:27});
 }
 test('one party response before each actual Apocalypse boss area hit, including two-target cleaves and full pierce',()=>{
  for(const boss of APOCALYPSE_LEGION_BOSSES){
   const run=bossEncounter(boss.monsterId),wards=run.timeline.filter(e=>e.type==='BATTLE_SUIT_WARD');
-  assert.equal(wards.length,1,boss.code);const ward=wards[0];
+  assert.equal(wards[0].trigger,'APOCALYPSE_DEPLOY');
+  const ward=wards.find(w=>w.triggerSkillCode===boss.skills.find(s=>s.kind==='ultimate').code);
   const ultimate=run.timeline.find(e=>e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate');
   assert.ok(ultimate,boss.code);assert.equal(ward.trigger,'APOCALYPSE_BOSS_AREA');
   assert.equal(ward.triggerActorId,ultimate.actorId);assert.equal(ward.triggerSkillCode,ultimate.skillCode);
@@ -121,19 +124,26 @@ test('one party response before each actual Apocalypse boss area hit, including 
   assert.equal(ultimate.guardSkillCode,ZS_AEGIS.code);assert.equal(ultimate.shieldPiercePercent,100);
   assert.equal(ultimate.hits.length,boss.skills.find(s=>s.kind==='ultimate').targetCount==='ALL'?5:2);
   for(const hit of ultimate.hits){assert.equal(hit.damage,0,boss.code);assert.ok(hit.absorbed>0,JSON.stringify([boss.code,hit]));assert.ok(hit.targetShieldAfter<hit.targetMaxHp);}
-  assert.ok(run.timeline.filter(e=>e.type==='APOCALYPSE_SKILL'&&e.kind!=='ultimate').every(e=>!e.guardSkillCode));
+  for(const event of run.timeline.filter(e=>e.type==='APOCALYPSE_SKILL'&&e.kind!=='ultimate')){
+   const count=boss.skills.find(s=>s.code===event.skillCode).targetCount;
+   const area=count==='ALL'||count>1;
+   assert.equal(Boolean(event.guardSkillCode),area,boss.code);
+   assert.ok(event.hits.every(hit=>area?hit.blockedStatus===event.kind&&!hit.status:hit.status===event.kind));
+  }
+  assert.ok(ultimate.hits.every(h=>h.guarded&&h.targetHpAfter===h.targetHpBefore));
+  assert.ok(ultimate.hits.some(h=>h.preventedDamage>h.targetMaxHp||h.glancing));
  }
- assert.ok(!bossEncounter(75,{enabled:false}).timeline.some(e=>e.type==='BATTLE_SUIT_WARD'));
+ assert.ok(!bossEncounter(75,{enabled:false}).timeline.some(e=>e.trigger==='APOCALYPSE_BOSS_AREA'));
  const combined=bossEncounter(75,{season2:true}).timeline.find(e=>e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate');
  assert.ok(combined.hits.every(h=>h.damage===0&&h.absorbed>0));
  const sx=bossEncounter(75,{code:SX_SUIT_CODE}).timeline;
  assert.ok(!sx.some(e=>e.type==='BATTLE_SUIT_WARD'));assert.ok(sx.find(e=>e.type==='APOCALYPSE_SKILL'&&e.kind==='ultimate').hits.some(h=>h.damage>0));
 });
-test('legacy opening Apocalypse area strike spends the shield first and passes excess through to HP',()=>{
- const run=bossEncounter(999,{opening:150}),wards=run.timeline.filter(e=>e.type==='BATTLE_SUIT_WARD'),boss=run.timeline.find(e=>e.type==='BOSS_ULTIMATE');
+test('legacy opening Apocalypse area strike cannot spill damage through the ZS formation counter',()=>{
+ const run=bossEncounter(999,{opening:500}),wards=run.timeline.filter(e=>e.trigger==='APOCALYPSE_BOSS_AREA'),boss=run.timeline.find(e=>e.type==='BOSS_ULTIMATE');
  assert.equal(wards.length,1);assert.equal(wards[0].triggerSkillCode,'BOSS_ULTIMATE');assert.equal(wards[0].combatAtMs,0);
- assert.ok(wards[0].seq<boss.seq);assert.ok(boss.hits.every(h=>h.absorbed===h.targetMaxHp&&h.damage>0));
- assert.ok(!bossEncounter(999).timeline.some(e=>e.type==='BATTLE_SUIT_WARD'));
+ assert.ok(wards[0].seq<boss.seq);assert.ok(boss.hits.every(h=>h.absorbed===h.targetMaxHp&&h.damage===0&&h.preventedDamage>h.targetMaxHp&&h.targetHpBefore===h.targetHpAfter));
+ assert.ok(!bossEncounter(999).timeline.some(e=>e.trigger==='APOCALYPSE_BOSS_AREA'));
 });
 
 test('solo Legion Hunt automatically refreshes the equipped ZS ward from the authoritative hunt clock',()=>{

@@ -39,7 +39,7 @@ import {OVERLORD_RELEASE_ENABLED,isOverlordAreaActor} from '../shared/overlord-s
 import {ZS_BODY,ZS_AREA_SKILL,ZS_AEGIS,isZsSuit,isZsActor,zsVolleyImpactMs} from '../shared/zs-body-v1.mjs';
 import {SX_RELEASE_ENABLED,SX_ATTACK_SPEED,isSxSuit,isSxAreaActor} from '../shared/sx-suit-v1.mjs';
 import {battleSuitIntrinsicDamage} from '../shared/z-body-area-skill.mjs';
-import {buildApocalypseLegion,castApocalypseAction,apocalypseSealed,apocalypseCursed,clearApocalypseStatus,finishApocalypseAction} from './_apocalypse_legion.js';
+import {buildApocalypseLegion,blockZsAreaHit,castApocalypseAction,apocalypseSealed,apocalypseCursed,clearApocalypseStatus,finishApocalypseAction} from './_apocalypse_legion.js';
 import {APOCALYPSE_KNIGHTS} from '../shared/apocalypse-knights-v1.mjs';
 import {SKILL_CHIP_RUNTIME_ENABLED,SKILL_CHIP_CLOCK,normalizeSkillChipCodes,skillChipDamage,splitSkillChipDamage,skillChipCombatEventMs} from '../shared/battle-suit-skill-chips.mjs';
 import {mercenaryAdvancementCombat} from './_mercenary_advancement_combat.js';
@@ -679,8 +679,7 @@ function applyCanonicalDamage(target, incoming, options = {}) {
   if (options.aetherVeil) remaining = Math.round(remaining * (100 - options.aetherVeil) / 100);
   const shieldBefore = target.shield;
   const bypass=options.ignoreShield?remaining:Math.floor(remaining*clamp(Number(options.shieldPierce||0),0,1));
-  // A countered boss area strike can spend one max-HP of the ward on piercing damage.
-  const shieldable=remaining-bypass+Math.min(bypass,options.zsAegisPierceCover||0);
+  const shieldable=remaining-bypass;
   const baseAbsorbed=Math.min(target.shield,shieldable);
   const extraShield = options.advancementBreaker ? Math.min(target.shield-baseAbsorbed,Math.round(baseAbsorbed*.50)) : 0;
   const absorbed = baseAbsorbed + extraShield;
@@ -1286,7 +1285,7 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
   const chipActor=SKILL_CHIP_RUNTIME_ENABLED&&isPveBattle?independentSupports.find(actor=>normalizeSkillChipCodes(actor.skillChips).length||(zAreaEnabled&&isZBodyAreaActor(actor))||(xAreaEnabled&&isXBodyAreaActor(actor))||(OVERLORD_RELEASE_ENABLED&&isOverlordAreaActor(actor))||(SX_RELEASE_ENABLED&&isSxAreaActor(actor))||isZsActor(actor)):null;
   const citadelWardOwners=new Set(cooperative?.zsAegisOwners||[]);
   const wardTeam=isZsActor(chipActor)?(chipActor.side==='A'?a:b):citadelWardOwners.size?a:null;
-  const apocalypseBoss=unit=>unit?.isMonster&&unit.isBoss&&unit.isApocalypse;
+  const apocalypseBoss=unit=>unit?.isMonster&&unit.isApocalypse&&(unit.isBoss||Boolean(unit.apocalypseBossCode));
   const reserveWardForBoss=isZsActor(chipActor)&&!sustainedEncounter&&(chipActor.side==='A'?b:a).some(apocalypseBoss);
   function raiseZsAegis(threat=null,skillCode=null){
     if(!wardTeam)return null;
@@ -1299,10 +1298,11 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
       card.maxShield=Math.max(card.maxShield||0,card.shield);
       return {targetId:card.id,shieldBefore:before,targetShieldAfter:card.shield,targetMaxShieldAfter:card.maxShield,targetMaxHp:card.maxHp};
     });
-    const trigger=threat?{trigger:'APOCALYPSE_BOSS_AREA',triggerActorId:threat.id,triggerSkillCode:skillCode}:{intervalMs:ZS_AEGIS.intervalMs,...(sustainedEncounter?{trigger:'LEGION_AUTO'}:{})};
+    const trigger=threat?{trigger:'APOCALYPSE_BOSS_AREA',triggerActorId:threat.id,triggerSkillCode:skillCode}:{intervalMs:ZS_AEGIS.intervalMs,...(sustainedEncounter?{trigger:'LEGION_AUTO'}:reserveWardForBoss?{trigger:'APOCALYPSE_DEPLOY'}:{})};
     emitTimeline(timeline,clock,'BATTLE_SUIT_WARD',{actorId:caster.id,...(citadelWardOwners.size?{ownerId:caster.ownerId}:{}),actorKind:'BATTLE_SUIT',skillCode:ZS_AEGIS.code,label:ZS_AEGIS.name,targets,...trigger});
     return ZS_AEGIS.code;
   }
+  if(reserveWardForBoss)raiseZsAegis();
   const bossOpeningCap = clamp(bossUltimateCapPercent, 100, 500);
   const bossOpeningPercent = clamp(openingBossUltimatePercent, 0, bossOpeningCap);
   if (!escortMode && bossOpeningPercent > 0 && targetableAlive(a).length && targetableAlive(b).length) {
@@ -1326,11 +1326,13 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
       //   실드부터 깎으므로, 15% 궁극기가 실드에 100% 흡수돼 방어형 덱은 어떤 보스
       //   궁극기도 체력이 1도 안 닳았다(측정: 방어5 덱 피해 0.0%).
       //   궁극기는 실드를 관통한다.
-      const damageState = applyDamage(target, amount, { ignoreShield: true,direct:true,apocalypseSource:b[0],zsAegisPierceCover:guardSkillCode?target.maxHp:0 });
+      const blocked=guardSkillCode?blockZsAreaHit(target,amount):null;
+      const damageState=blocked||applyDamage(target,amount,{ignoreShield:true,direct:true,apocalypseSource:b[0]});
       hits.push({
         targetId: target.id,
-        damage: damageState.hpDamage,
+        damage: blocked?0:damageState.hpDamage,
         absorbed: damageState.absorbed,
+        ...(blocked?{guarded:true,preventedDamage:blocked.preventedDamage,targetHpBefore:blocked.targetHpBefore}:{}),
         configuredDamagePercent: bossOpeningPercent,
         effectiveDamagePercent: Number(effectiveDamagePercent.toFixed(3)),
         supportMitigationPercent: Number(supportMitigationPercent.toFixed(3)),
@@ -1801,7 +1803,7 @@ export function simulateBattleV2Preview({ teamA = [], teamB = [], hideoutDefense
     const enemyTeam=coopRuntime?coopRuntime.targetTeam(actor,allEnemies):allEnemies;
     const monsterDamage=advancement&&actor.isMonster?(target,n,opt)=>applyDamage(target,n,{...opt,advancementSource:actor,advancementDirect:true}):applyDamage;
     if(castLegionRegionAction(actor,actor.side==='A'?a:b,enemyTeam,{damage:monsterDamage,knockout:t=>settleKnockout(t,timeline,clock+.00001,reviveFromMagic),emit:(type,data)=>emitTimeline(timeline,clock,type,data)}))continue;
-    if(castApocalypseAction(actor,enemyTeam,{random,beforeAreaDamage:raiseZsAegis,damage:monsterDamage,damageCombined:season2Runtime?(target,normal,pierce,zsAegisPierceCover)=>applyDamage(target,normal+pierce,{actor,direct:true,zsAegisPierceCover,shieldPierce:normal+pierce>0?pierce/(normal+pierce):0}):null,knockout:t=>settleKnockout(t,timeline,clock+.00001,reviveFromMagic),emit:(type,data)=>emitTimeline(timeline,clock,type,data)}))continue;
+    if(castApocalypseAction(actor,enemyTeam,{random,beforeAreaSkill:raiseZsAegis,damage:monsterDamage,damageCombined:season2Runtime?(target,normal,pierce)=>applyDamage(target,normal+pierce,{actor,direct:true,shieldPierce:normal+pierce>0?pierce/(normal+pierce):0}):null,knockout:t=>settleKnockout(t,timeline,clock+.00001,reviveFromMagic),emit:(type,data)=>emitTimeline(timeline,clock,type,data)}))continue;
     if(!independentAction&&mercenaryRuntime?.beforeAction(actor,{healingAllowed:!suddenDeath}))continue;
     // A basic action spent on the deployed structure consumes the same card
     // gauge as an attack on a fighter. It cannot also proc a hit on a card.

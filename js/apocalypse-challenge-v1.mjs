@@ -53,6 +53,24 @@ export async function playDodge({stage,phase,data,apocalypseAttempt:attempt}){
   style();attempt.ensure();const initial=data.apocalypseChallenge;
   const opened=apply(data,await request('open',initial.requestId,{runToken:attempt.runToken},()=>attempt.ensure()));
   if(opened.status==='FAILED'){attempt.stopPulse();return opened.settlement;}
+  if(opened.ward&&(opened.status==='OPEN'||opened.status==='ANSWERED')){
+    const answer=()=>request('answer',initial.requestId,{runToken:attempt.runToken,zone:-1},()=>attempt.ensure());
+    let guarded=opened;
+    if(opened.status==='OPEN'){
+      try{guarded=await answer();}
+      catch(error){
+        guarded=await request('status',initial.requestId,{},()=>attempt.ensure());
+        if(guarded.status==='OPEN')guarded=await answer();
+        else if(!['ANSWERED','FAILED'].includes(guarded.status))throw error;
+      }
+      apply(data,guarded);
+    }
+    if(guarded.status==='FAILED'){attempt.stopPulse();return guarded.settlement;}
+    if(!guarded.shockwaveBlocked)throw new Error('충격파 방어 결과를 확인하지 못했습니다.');
+    phase.textContent='성채의 맹세 · 편성 전체 충격파 차단';
+    await window.ProjectVPixiBattle.playEvents([{type:'ZS_SHOCKWAVE_GUARD',...guarded.ward}]);
+    attempt.ensure();phase.textContent='자동 전투';return null;
+  }
   if(opened.status!=='OPEN')throw new Error('회피 기믹을 시작하지 못했습니다.');
   const remaining=Math.max(0,opened.openedAt+opened.windowMs-Number(opened.serverNow||Date.now()));
   const panel=document.createElement('section');panel.className='apocalypse-dodge';panel.setAttribute('aria-label','아포칼립스 안전지대 회피');

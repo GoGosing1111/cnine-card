@@ -51,12 +51,12 @@ export async function attachHongryeon(engine, {baseURL, data=globalThis.Hongryeo
  function tex(c){const key=c.file+':'+c.rect.join(',');if(!pieces.has(key))pieces.set(key,new pixi.Texture({source:pages.get(c.file).source,frame:new pixi.Rectangle(...c.rect)}));return pieces.get(key);}
  function unitPoint(a){const p=parent.toLocal(a.root.toGlobal({x:0,y:0})),top=parent.toLocal(a.root.toGlobal({x:0,y:-(a.fullBodyHeight||245)}));return {id:String(a.id),x:p.x,y:p.y,height:Math.max(1,Math.abs(top.y-p.y))};}
   let focusIds=null;
- function world(){
+ function world(wardTargets=null){
   const available=engine.enemies.filter(a=>a.root&&!a.root.destroyed&&a.root.visible&&a.battleActive!==false);
   const victims=focusIds?focusIds.map(id=>available.find(actor=>String(actor.id)===id)).filter(Boolean):available;
   const source={x:root.baseX??home.x,y:root.baseY??home.y,id:unit.id??'suit'};
   return {home:source,bounds:{left:0,right:engine.scene.width},height:334*Math.abs(root.scale.y),facing,
-   allies:engine.allies.filter(a=>a.root&&a!==unit&&a.root.visible&&a.battleActive!==false).map(unitPoint),
+   allies:(wardTargets?wardTargets.map(id=>engine.combatantById(id)):engine.allies).filter(a=>a?.root&&a!==unit&&a.root.visible&&a.battleActive!==false).map(unitPoint),
    enemies:victims.map(unitPoint),volleyOrder:focusIds};
  }
  function paint(c,index,n,transforms){
@@ -78,10 +78,11 @@ export async function attachHongryeon(engine, {baseURL, data=globalThis.Hongryeo
   }else{sprite.rotation=c.rotation;sprite.skew.set(0,0);sprite.scale.set(c.flip*c.w/c.rect[2]*factor,c.h/c.rect[3]*factor);}
   sprite.alpha=c.alpha;sprite.blendMode=c.blend;sprite.visible=true;
  }
- function drawWard(age){
+ function drawWard(age,targets=null,impact=false){
   const counts=[0,0],transforms=[];
   if(age!==null&&effects&&!disposed){
-   const sample=core.sample('aegis',age,world(),true,age,false);
+   if(impact)engine.effectLayer.setChildIndex(wardFront,engine.effectLayer.children.length-1);
+   const sample=core.sample('aegis',age,world(targets),true,age,false);
    for(let i=0;i<sample.commands.length;i++){
     if(i===sample.behind)continue;
     const group=i<sample.behind?0:1;

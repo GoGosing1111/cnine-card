@@ -80,6 +80,35 @@ for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'}: Apoc
  assert.equal((await act('claim','battle-defeat',{played:true},now+8000)).settlement.result,'LOSE');assert.equal(await money(),1100);
 });
 
+test('equipped ZS intercepts the opening shockwave for five cards and two mercenaries; combat and claim remain authoritative',async t=>{
+ const f=await apocalypseFixture();t.after(()=>f.close());
+ const now=Date.now(),runToken=crypto.randomUUID(),suit={id:'A:SUPPORT:ZS',cardId:'BATTLE_SUIT:BATTLE_SUIT_ZS_BODY',isBattleSuit:true,hp:1};
+ f.battle.teams.A.mercenaries.push({id:'M2',hp:40,maxHp:50});
+ const act=(id,action,extra={},offset=0)=>apocalypseChallengeAction(f.env,f.user,action,{requestId:id,runToken,...extra},now+offset);
+ const start=async(id,code,won)=>{
+  f.battle.teams.A.supports=[{...suit,cardId:code}];
+  await reserveApocalypseBattle(f.env,{userId:1,requestId:id,runToken,monsterId:85},now);
+  await registerApocalypseChallenge(f.env,{userId:1,requestId:id,runToken,monsterId:85,won,battleV2:f.battle,plan:won?f.plan:{...f.plan,reward:0,bonuses:{}},log:{ids:[],monsterPower:200,playerPower:100}},now);
+  return act(id,'open');
+ };
+ const id='zs-shockwave-live',opened=await start(id,suit.cardId,true);
+ assert.deepEqual(opened.ward.targetIds,['A1','A2','A3','A4','A5','M1','M2']);
+ assert.equal((await act(id,'status',{},8000)).status,'OPEN');
+ const blocked=await act(id,'answer',{zone:-1},8500);
+ assert.equal(blocked.shockwaveBlocked,true);assert.equal(blocked.success,true);
+ assert.equal((await act(id,'answer',{zone:-1},8501)).status,'ANSWERED');
+ const victory=await act(id,'claim',{played:true},9000);
+ assert.equal(victory.settlement.result,'WIN');
+ assert.equal((await act(id,'claim',{played:true},9100)).replayed,true);
+ assert.equal(Number((await f.p('SELECT COUNT(*) n FROM battle_logs').first()).n),1);
+ const lost='zs-combat-loss';await start(lost,suit.cardId,false);
+ await act(lost,'answer',{zone:-1},100);assert.equal((await act(lost,'claim',{played:true},10000)).settlement.result,'LOSE');
+ const left='zs-abandoned';await start(left,suit.cardId,true);assert.equal((await act(left,'abandon')).status,'FAILED');
+ const expired='zs-disconnected';await start(expired,suit.cardId,true);assert.equal((await act(expired,'answer',{zone:-1},21000)).status,'FAILED');
+ const old='sx-no-counter',ordinary=await start(old,'BATTLE_SUIT:BATTLE_SUIT_SX',true);assert.equal(ordinary.ward,undefined);
+ assert.equal((await act(old,'answer',{zone:-1,ward:opened.ward,shockwaveBlocked:true},100)).status,'FAILED');
+});
+
 test('manual Apocalypse defers every award and log; legacy/automatic calls cannot bypass required nonce',()=>{
  const source=fs.readFileSync(new URL('../functions/api/[[path]].js',import.meta.url),'utf8'),fight=source.slice(source.indexOf("    if(path==='battle/fight'"),source.indexOf("    if(path==='tower/",source.indexOf("    if(path==='battle/fight'")));
  for(const name of ['settleRankedHunt','safeEquipmentDrop','rollBlackMiracleDrop','resolveMagicCrystalReward'])assert.ok(fight.includes("!deferred&&result==='WIN'?"+name));

@@ -471,7 +471,7 @@
   }
 
   window.playPveBattleV2Live = async options => {
-    const challenge=options.data?.apocalypseChallenge?await import('./apocalypse-challenge-v1.mjs?v=20261006-foreground'):null;
+    const challenge=options.data?.apocalypseChallenge?await import('./apocalypse-challenge-v1.mjs?v=20261006-foreground&zsGuard=20261130-v3'):null;
     const attempt=options.apocalypseAttempt;let renderer;
     try{
       if(challenge){
