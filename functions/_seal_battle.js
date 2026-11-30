@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS = {
 
 // No gameplay coin-reward cap; retain only JavaScript's exact-integer boundary.
 const SEAL_COIN_REWARD_MAX = Number.MAX_SAFE_INTEGER;
+const SEAL_MASTER_STAR_MAX = 10_000_000_000;
 // Seal health is the role target; keep only the exact-integer storage boundary.
 const SEAL_HEALTH_MAX = Number.MAX_SAFE_INTEGER;
 const DRAGON_TABLE = 'seal_battle_dragon_events_v20261022';
@@ -155,7 +156,7 @@ function cleanSettings(raw = {}) {
     clearReward: {
       coin: clampInt(clearReward.coin, base.clearReward.coin, 0, SEAL_COIN_REWARD_MAX),
       shards: clampInt(clearReward.shards, base.clearReward.shards, 0, 1000000),
-      masterStar: clampInt(clearReward.masterStar, 0, 0, 1000000)
+      masterStar: clampInt(clearReward.masterStar, 0, 0, SEAL_MASTER_STAR_MAX)
     },
     rankRewards: cleanRankRewards(raw.rankRewards || base.rankRewards),
     receiptRetentionDays: clampInt(raw.receiptRetentionDays, base.receiptRetentionDays, 1, 90),
@@ -197,13 +198,31 @@ async function ensureRewardAttemptsSchema(env, deps) {
   await env.DB.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP').bind(marker, '1').run();
 }
 
-async function ensureMasterStarSchema(env, deps = {}) {
-  const marker = 'seal_master_star_schema_20260925_v1';
+async function ensureMasterStarSchema(env) {
+  const marker = 'seal_master_star_schema_20261201_v1';
   if ((await env.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(marker).first())?.value === '1') return;
-  const ddl = 'CREATE TABLE IF NOT EXISTS seal_battle_clear_rewards_v20260925(event_id BIGINT PRIMARY KEY,master_star BIGINT NOT NULL DEFAULT 0 CHECK(master_star>=0 AND master_star<=1000000))';
-  if (env.DB.dialect === 'postgres') await env.DB.execSchema([ddl]);
-  else await env.DB.prepare(ddl).run();
-  // Old rounds keep zero. Activating the current round is an explicit audited operation.
+  const table = 'seal_battle_clear_rewards_v20260925';
+  const check = `CHECK(master_star>=0 AND master_star<=${SEAL_MASTER_STAR_MAX})`;
+  const columns = `(event_id BIGINT PRIMARY KEY,master_star BIGINT NOT NULL DEFAULT 0 ${check})`;
+  const create = `CREATE TABLE IF NOT EXISTS ${table}${columns}`;
+  if (env.DB.dialect === 'postgres') {
+    const constraint = table + '_master_star_check';
+    await env.DB.execSchema([create,
+      `ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${constraint}, ADD CONSTRAINT ${constraint} ${check}`
+    ]);
+  } else {
+    const existing = await env.DB.prepare("SELECT 1 AS found FROM sqlite_master WHERE type='table' AND name=?").bind(table).first();
+    if (existing) {
+      // SQLite replaces a CHECK by copying the existing snapshots in one transaction.
+      const replacement = 'seal_battle_clear_rewards_copy_20261201';
+      await env.DB.batch([
+        env.DB.prepare(`CREATE TABLE ${replacement}${columns}`),
+        env.DB.prepare(`INSERT INTO ${replacement}(event_id,master_star) SELECT event_id,master_star FROM ${table}`),
+        env.DB.prepare(`DROP TABLE ${table}`),
+        env.DB.prepare(`ALTER TABLE ${replacement} RENAME TO ${table}`)
+      ]);
+    } else await env.DB.prepare(create).run();
+  }
   await env.DB.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP').bind(marker, '1').run();
 }
 
@@ -341,7 +360,7 @@ async function ensureFoundation(env, deps = {}) {
       env.DB.prepare("INSERT OR REPLACE INTO app_meta(key,value,updated_at) VALUES('safe_runtime_upgrade_v1283_seal_battle','1',CURRENT_TIMESTAMP)")
     ]);
     await ensureRewardAttemptsSchema(env, deps);
-    await ensureMasterStarSchema(env, deps);
+    await ensureMasterStarSchema(env);
     await ensureDragonSchema(env);
 
     const additions = [
@@ -421,8 +440,8 @@ async function saveSettings(env, value) {
       throw new Error(`본체 ${key === 'hp' ? '체력' : '전투력'}은 1~${max.toLocaleString('ko-KR')} 정수로 입력하세요.`);
     }
   }
-  if (value.clearReward?.masterStar !== undefined && (!Number.isSafeInteger(Number(value.clearReward.masterStar)) || Number(value.clearReward.masterStar) < 0 || Number(value.clearReward.masterStar) > 1000000)) {
-    throw new Error('완료 보상 마스터의 별은 0~1,000,000개 정수로 입력하세요.');
+  if (value.clearReward?.masterStar !== undefined && (!Number.isSafeInteger(Number(value.clearReward.masterStar)) || Number(value.clearReward.masterStar) < 0 || Number(value.clearReward.masterStar) > SEAL_MASTER_STAR_MAX)) {
+    throw new Error('완료 보상 마스터의 별은 0~100억 개 사이의 정수로 입력하세요.');
   }
   if (Object.values(value.targets || {}).some(target => !Number.isSafeInteger(Number(target)) || Number(target) < 1)) {
     throw new Error('역할별 봉인 체력(목표 공헌도)은 1 이상의 안전한 정수로 입력하세요.');

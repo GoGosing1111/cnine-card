@@ -26,10 +26,54 @@ for(const dialect of ['sqlite','postgres']){
    // Previously opened CMS clients preserve the new value when saving old fields.
    assert.equal((await f.request('admin/seal-battle/settings',{clearReward:{coin:6000000000,shards:0}})).body.settings.clearReward.masterStar,300000);
    assert.equal((await f.request('admin/seal-battle/settings',{clearReward:{masterStar:200000}},'USER')).status,403);
-   for(const masterStar of [-1,.5,1000001,'x'])assert.equal((await f.request('admin/seal-battle/settings',{clearReward:{masterStar}})).status,400);
+   for(const masterStar of [-1,.5,10_000_000_001,'x'])assert.equal((await f.request('admin/seal-battle/settings',{clearReward:{masterStar}})).status,400);
    assert.equal((await f.request('admin/seal-battle/settings',{clearReward:{masterStar:0}})).body.settings.clearReward.masterStar,0);
   }finally{await f.close();}
  });
+ test(`${dialect}: migrate stored rounds and collect 150조 coins and 100억 stars once`,async()=>{
+  const f=await sealStarFixture(dialect);
+  try {
+   const table='seal_battle_clear_rewards_v20260925';
+   const legacy=[
+    `DROP TABLE ${table}`,
+    `CREATE TABLE ${table}(event_id BIGINT PRIMARY KEY,master_star BIGINT NOT NULL DEFAULT 0 CHECK(master_star>=0 AND master_star<=1000000))`,
+    `INSERT INTO ${table}(event_id,master_star) VALUES(${f.event.id},200000)`,
+    "DELETE FROM app_meta WHERE key='seal_master_star_schema_20261201_v1'"
+   ];
+   if(dialect==='postgres') await f.pg.exec(legacy.join(';'));
+   else await f.DB.batch(legacy.map(sql=>f.DB.prepare(sql)));
+   await assert.rejects(f.run(`UPDATE ${table} SET master_star=? WHERE event_id=?`,10_000_000_000,f.event.id));
+   await f.api.ensureMasterStarSchema(f.env);
+   await f.api.ensureMasterStarSchema(f.env);
+   assert.equal(Number((await f.row(`SELECT master_star FROM ${table} WHERE event_id=?`,f.event.id)).master_star),200000);
+   assert.equal((await f.api.loadSettings(f.env)).clearReward.masterStar,200000);
+
+   const coin=150_000_000_000_000, masterStar=10_000_000_000;
+   const saved=await f.request('admin/seal-battle/settings',{clearReward:{coin,masterStar}});
+   assert.equal(saved.status,200);
+   const settings=await f.api.loadSettings(f.env);
+   assert.deepEqual(settings.clearReward,{coin,shards:3,masterStar});
+   await f.run("UPDATE seal_battle_events SET status='FAILED' WHERE id=?",f.event.id);
+   const next=await f.api.adminStart(f.env,settings,f.owner);
+   assert.deepEqual(next.clearReward,settings.clearReward);
+   assert.equal(Number((await f.row(`SELECT master_star FROM ${table} WHERE event_id=?`,f.event.id)).master_star),200000);
+   await f.run("INSERT INTO seal_battle_user_progress(event_id,user_id,day_key,total_attempts) VALUES(?,2,'2026-12-01',20)",next.id);
+   await f.run("UPDATE seal_battle_events SET status='CLEARED' WHERE id=?",next.id);
+   const claim=()=>f.request('seal-battle/clear-reward',{eventId:next.id},'USER');
+   const paid=await claim();
+   assert.equal(paid.status,200);
+   assert.deepEqual(paid.body.reward,{coin,shards:3,masterStar});
+   assert.equal((await claim()).status,409);
+   assert.equal(Number((await f.row('SELECT coin FROM users WHERE id=2')).coin),1000+coin);
+   const item=await f.row("SELECT quantity,unseen_quantity FROM cnine_user_inventory WHERE user_id=2 AND item_code='MASTER_STAR'");
+   assert.equal(Number(item.quantity),masterStar);
+   assert.equal(Number(item.unseen_quantity),masterStar);
+   const log=await f.row('SELECT change_amount,reference_id FROM inventory_logs');
+   assert.equal(Number(log.change_amount),masterStar);
+   assert.equal(log.reference_id,next.eventKey);
+  } finally {await f.close();}
+ });
+
  test(`${dialect}: item/log failure rolls back all rewards; retry and uncertain commit never duplicate stars`,async()=>{
   const f=await sealStarFixture(dialect);try{
    await f.run("UPDATE seal_battle_events SET status='CLEARED'");const claim=()=>f.request('seal-battle/clear-reward',{eventId:f.event.id},'USER');
@@ -45,7 +89,7 @@ for(const dialect of ['sqlite','postgres']){
 
 test('legacy initialization adds an independent star snapshot table and leaves past rounds and CMS untouched',async()=>{
  const f=await sealStarFixture('postgres');try{
-  await f.pg.exec("DROP TABLE seal_battle_clear_rewards_v20260925; DELETE FROM app_meta WHERE key='seal_master_star_schema_20260925_v1';");
+  await f.pg.exec("DROP TABLE seal_battle_clear_rewards_v20260925; DELETE FROM app_meta WHERE key='seal_master_star_schema_20261201_v1';");
   const before=(await f.row("SELECT value FROM app_meta WHERE key='seal_battle_settings_v1'")).value;
   await f.api.ensureMasterStarSchema(f.env,f.deps);await f.api.ensureMasterStarSchema(f.env,f.deps);
   assert.equal(await f.row('SELECT * FROM seal_battle_clear_rewards_v20260925'),null);
@@ -60,7 +104,8 @@ test('seal player/CMS star quantities and refreshed loaders remain connected',()
  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
  assert.match(read('admin/seal-battle-admin.js'),/id="sealClearMasterStar"/);
  assert.match(read('js/seal-battle.js'),/pendingClearReward\.reward\.masterStar/);
- for(const file of ['index.html','admin/index.html'])assert.match(read(file),/seal-battle(?:-admin)?\.js\?[^"\n]*masterStar=20260925/);
+ assert.match(read('index.html'),/seal-battle\.js\?[^"\n]*masterStar=20260925/);
+ assert.match(read('admin/index.html'),/seal-battle-admin\.js\?[^"\n]*masterStar=20261201/);
 });
 
 test('current round publication: only 49 plus CMS change, dry run and failure roll back, retry preserves later operator edits',async()=>{

@@ -4,6 +4,7 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[char]));
   const num = value => Math.max(0, Number(value || 0)).toLocaleString();
+  const maxClearMasterStars = 10_000_000_000;
   let installed = false;
   let current = null;
   let loadSequence = 0;
@@ -123,7 +124,7 @@
         </section>
         <div class="seal-admin-reward-grid">
           <article><header><small>PER ATTEMPT</small><h4>참여 1회 보상</h4></header><label><span>코인 · 한도 없음</span><input id="sealAttemptCoin" type="number" min="0" step="1"></label><label><span>카드 조각</span><input id="sealAttemptShards" type="number" min="0"></label></article>
-          <article><header><small>SERVER CLEAR</small><h4>봉인 완료 참여자 보상</h4></header><label><span>코인 · 한도 없음</span><input id="sealClearCoin" type="number" min="0" step="1"></label><label><span>카드 조각</span><input id="sealClearShards" type="number" min="0"></label><label><span>마스터의 별 · 봉인 성공 시</span><div class="input-unit"><input id="sealClearMasterStar" type="number" min="0" max="1000000" step="1"><em>개</em></div></label></article>
+          <article><header><small>SERVER CLEAR</small><h4>봉인 완료 참여자 보상</h4></header><label><span>코인 · 한도 없음</span><input id="sealClearCoin" type="number" min="0" step="1"></label><label><span>카드 조각</span><input id="sealClearShards" type="number" min="0"></label><label><span>마스터의 별 · 봉인 성공 시</span><div class="input-unit"><input id="sealClearMasterStar" type="number" min="0" max="${maxClearMasterStars}" step="1"><em>개</em></div></label></article>
           <article><header><small>STORAGE LIMIT</small><h4>소형 기록 보존</h4></header><label><span>요청 영수증</span><div class="input-unit"><input id="sealReceiptDays" type="number" min="1" max="90"><em>일</em></div></label><label><span>종료 이벤트 개인 집계</span><div class="input-unit"><input id="sealProgressDays" type="number" min="7" max="365"><em>일</em></div></label></article>
         </div>
         <div class="seal-rank-reward-note"><b>보상 지급 조건</b><span>이번 회차의 파괴·수호·정화 전투를 합산해 최소 공격 횟수 이상이어야 완료 보상을 받습니다. 승패와 관계없이 처리 완료된 전투만 집계하며, 참여 1회 보상은 그대로 지급됩니다. 클리어 코인 100억(10,000,000,000) 설정·지급을 지원합니다.</span></div>
@@ -274,7 +275,7 @@
     const coinRewards = [settings.attemptReward.coin, settings.clearReward.coin];
     if (coinRewards.some(value => !Number.isSafeInteger(value) || value < 0)) return '코인 보상은 0 이상의 안전한 정수로 입력하세요.';
     const masterStar = settings.clearReward.masterStar ?? 0;
-    if (!Number.isSafeInteger(masterStar) || masterStar < 0 || masterStar > 1000000) return '완료 보상 마스터의 별은 0~1,000,000개 정수로 입력하세요.';
+    if (!Number.isSafeInteger(masterStar) || masterStar < 0 || masterStar > maxClearMasterStars) return '완료 보상 마스터의 별은 0~100억 개 사이의 정수로 입력하세요.';
     return '';
   }
 
