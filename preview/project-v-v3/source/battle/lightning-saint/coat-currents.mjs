@@ -1,4 +1,5 @@
 import {clamp} from './effects/paint.mjs';
+import {drawWingCurrent} from './wing-current.mjs';
 
 // Unused area below actor page eight in the seam plane. Both tiles decode with the coat.
 export const coatOptics={x:1040,y:2720,size:80};
@@ -103,15 +104,14 @@ export function paintCoatTrain(ctx, material, p, knee, tip, side, height, time, 
   ctx.restore();
 }
 
-export function drawCoatJewels(ctx,material,p,pins,height,time,charge){
+export function drawCoatJewels(ctx,material,p,pins,height,time,charge,wings){
  if(!pins)return;
- const [shoulder,belt,leftHip,leftKnee,leftTip,rightHip,rightKnee,rightTip]=pins;
+ const [,belt,leftHip,leftKnee,leftTip,rightHip,rightKnee,rightTip]=pins;
  panelCurrent(ctx,material,p,leftHip,leftKnee,leftTip,-1,height,time,charge);
  panelCurrent(ctx,material,p,rightHip,rightKnee,rightTip,1,height,time,charge);
  if(belt)glint(ctx,material,p,...belt,height*(.067+.096*charge),-.27,.66+.25*charge);
- if(shoulder){
-  const pulse=(.5+.5*Math.cos(tau*time*.78))**3;
-  const size=height*(.085+.12*charge+.035*pulse);
-  glint(ctx,material,p,...shoulder,size,-.39+.10*Math.sin(time*2),clamp(.49+.38*charge+.12*pulse));
- }
+ if(!wings)return;
+ drawWingCurrent(ctx,wings[1],time,charge,true,wings[0] ? .60 : .94);
+ drawWingCurrent(ctx,wings[0],time,charge);
+ if(wings[0])glint(ctx,material,p,...wings[0][0],height*(.043+.049*charge),-.39,.55+.26*charge);
 }

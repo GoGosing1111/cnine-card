@@ -206,7 +206,7 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
  }
  const inlay=coatInlays[key];
  if(inlay&&(atlas.material.naturalHeight||atlas.material.height)>3072*p){
-  const [u,v,tw,th,cx,cy,cw,ch,pins]=inlay,dstX=dx+cx*w/sw,dstY=dy+cy*h/sh;
+  const [u,v,tw,th,cx,cy,cw,ch,pins,wings]=inlay,dstX=dx+cx*w/sw,dstY=dy+cy*h/sh;
   const width=cw*w/sw,height=ch*h/sh;
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=alpha*.88;
   ctx.drawImage(atlas.material,u*p,v*p,tw*p,th*p,dstX,dstY,width,height);
@@ -221,7 +221,7 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
    ctx.drawImage(atlas.material,u*p,(v+lo*th)*p,tw*p,(hi-lo)*th*p,dstX,dstY+lo*height,width,(hi-lo)*height);
   }
   ctx.globalAlpha=alpha;ctx.translate(dx,dy);ctx.scale(w/sw,h/sh);
-  drawCoatJewels(ctx,atlas.material,p,pins,ch,time,charge);
+  drawCoatJewels(ctx,atlas.material,p,pins,ch,time,charge,wings);
  }
  ctx.restore();bladeCurrent(ctx,bladeTracks[key],dx,dy,time,atlas.auraArt,charge);
 }

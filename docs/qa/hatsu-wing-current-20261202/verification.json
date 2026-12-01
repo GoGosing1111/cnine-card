@@ -1,0 +1,71 @@
+{
+  "character": "하츠",
+  "code": "V-957",
+  "baseline": "ae21a3ba6",
+  "scope": "리버스콜 전투 견갑 전류",
+  "fabricSHA256": {
+    "guard.webp": "18af91636f4c72ddbfe2d343f6c7e4e0246bb83ff55aad4875e0d369136b6e8b",
+    "battle-hd.bin": "7f5ca3c9255cb8daac438429157c02e48955fb1bf39acd06c5be4f019d2267ac",
+    "battle-sd.bin": "8020c9b07fec9cd532c8d7da4ddc028022d84e7d46a57f36bea53d8504f3164a"
+  },
+  "material": {
+    "name": "storm-material-v5.webp",
+    "width": 1536,
+    "height": 4012,
+    "bytes": 2378256,
+    "sha256": "d74ed5cac290961e9241afd88db143deea4b604bf6c35fc73da896ca17e141dc"
+  },
+  "featherRegistration": {
+    "poses": 296,
+    "nearVisible": 231,
+    "farVisible": 241,
+    "eitherVisible": 288,
+    "bothOccluded": 8
+  },
+  "localField": [
+    {
+      "width": 1152,
+      "height": 680,
+      "materialWidth": 1536,
+      "observedWingStrokes": {
+        "cap": 304,
+        "veins": 293,
+        "gapIdle": 9,
+        "gapCombat": 215
+      },
+      "basic": true,
+      "skills": 11,
+      "skillContacts": 83,
+      "matchedTargetUpdates": 267
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "materialWidth": 768,
+      "observedWingStrokes": {
+        "cap": 302,
+        "veins": 285,
+        "gapIdle": 7,
+        "gapCombat": 219
+      },
+      "basic": true,
+      "skills": 11,
+      "skillContacts": 83,
+      "matchedTargetUpdates": 267
+    }
+  ],
+  "detailPreview": {
+    "width": 640,
+    "height": 292,
+    "frames": 69,
+    "durationMs": 2760
+  },
+  "battleVideo": {
+    "width": 960,
+    "height": 524,
+    "fps": 24,
+    "frames": 144,
+    "durationSeconds": 6
+  },
+  "deployment": "LOCAL"
+}

@@ -90,27 +90,46 @@ export function lightCoatThread(cloth, off, src, row, x, steel, pattern, detail,
 // Search the baked pigment so a weapon or painted slash can occlude a socket on any cel.
 const coatJoints = [[68,20],[95,92],[76,117],[62,159],[19,213],[127,115],[141,156],[176,207]];
 
-export function locateCoatPins(detail, width, spans) {
-  if (!spans) return coatJoints.map(() => null);
+function locateInk(detail, width, spans, joints, radiusU, radiusV) {
+  if (!spans) return joints.map(() => null);
   const top = spans.findIndex(Boolean), bottom = spans.findLastIndex(Boolean);
-  return coatJoints.map(([artX, artY]) => {
+  return joints.map(([artX, artY]) => {
     const u = artX / 192, v = artY / 256;
-    const y0 = Math.max(top, Math.floor(top + (v - .055) * (bottom - top)));
-    const y1 = Math.min(bottom, Math.ceil(top + (v + .055) * (bottom - top)));
+    const y0 = Math.max(top, Math.floor(top + (v - radiusV) * (bottom - top)));
+    const y1 = Math.min(bottom, Math.ceil(top + (v + radiusV) * (bottom - top)));
     let best = 1, pin = null;
     for (let y = y0; y <= y1; y++) {
       const row = spans[y];
       if (!row) continue;
-      const x0 = Math.max(0, Math.floor(row.left + (u - .10) / row.invWidth));
-      const x1 = Math.min(width - 1, Math.ceil(row.left + (u + .10) / row.invWidth));
+      const x0 = Math.max(0, Math.floor(row.left + (u - radiusU) / row.invWidth));
+      const x1 = Math.min(width - 1, Math.ceil(row.left + (u + radiusU) / row.invWidth));
       for (let x = x0; x <= x1; x++) {
         const k = 4 * (y * width + x);
         if (detail[k + 3] < 140 || Math.max(detail[k], detail[k + 2]) < 83) continue;
-        const du = ((x - row.left) * row.invWidth - u) / .10;
-        const dv = (row.v - v) / .055, distance = du * du + dv * dv;
+        const du = ((x - row.left) * row.invWidth - u) / radiusU;
+        const dv = (row.v - v) / radiusV, distance = du * du + dv * dv;
         if (distance < best) { best = distance; pin = [x, y]; }
       }
     }
     return pin;
+  });
+}
+
+export function locateCoatPins(detail, width, spans) {
+  return locateInk(detail, width, spans, coatJoints, .10, .055);
+}
+
+// Gem, upper bend, outer rim and the three vane tips, in the SVG group's own units.
+// A tighter ink search keeps a hidden tip from jumping to the neighbouring feather.
+const wingJoints = [[65,18],[40,13],[8,29],[6,43],[20,51],[38,55]];
+const shoulders = [
+  wingJoints.map(([x,y])=>[3+x,2+y]),
+  wingJoints.map(([x,y])=>[191-.67*x,4+.77*y]),
+];
+
+export function locateWingContacts(detail, width, spans) {
+  return shoulders.map(joints=>{
+    const pins=locateInk(detail,width,spans,joints,.032,.020);
+    return pins[0] && pins[1] && pins.slice(3).some(Boolean) ? pins : null;
   });
 }

@@ -20,18 +20,35 @@
       <path d="M7 -2 5 4 0 9 0 2Z" fill="#5988c6"/>
       <path d="M0 -8 1 -2 -4 -1Z" fill="#f4f7df"/>
     </g>
-    <g id="shoulder" stroke-linejoin="round">
-      <!-- The overlapping blue vanes form one swept epaulette. Each metal edge
-           turns back into the shoulder instead of ringing the arm. -->
-      <path d="M2 31 Q14 12 45 8 L66 7 86 13 75 24 63 30 43 49 33 53 37 42 18 51 22 40 5 44 10 35Z"
-            fill="url(#silk)" stroke="#9c693f" stroke-width="3.3"/>
-      <path d="M4 28 Q22 9 51 8 L69 8 82 13 64 15 46 24 23 25Z" fill="url(#gold)"/>
-      <path d="M12 29 Q30 16 52 16 L43 23 26 33 7 39Z M20 40 Q40 26 56 22 L45 35 24 46Z M37 44 L61 25 70 23 58 37 40 49Z"
-            fill="url(#quill)" stroke="#233959" stroke-width="1.8"/>
-      <path d="M11 35 42 20 M23 42 48 27 M42 44 61 29 M60 15 74 12" fill="none" stroke="#e5cf89" stroke-width="2.2"/>
-      <path d="M7 32 21 19 41 14 M36 51 45 48 56 38" fill="none" stroke="#ffd981" stroke-width="2.4"/>
-      <use href="#gem" transform="translate(65 18) rotate(15) scale(.93 .84)"/>
-      <path d="M20 54 Q32 49 39 47 M22 59 L30 55" fill="none" stroke="url(#gold)" stroke-width="3.1"/>
+    <linearGradient id="feather-enamel" x1=".08" y1=".98" x2=".82" y2=".06" gradientUnits="objectBoundingBox">
+      <stop stop-color="#4c5196"/><stop offset=".26" stop-color="#314884"/>
+      <stop offset=".49" stop-color="#4370b1"/><stop offset=".72" stop-color="#79a9d8"/>
+      <stop offset=".85" stop-color="#506ca7"/><stop offset="1" stop-color="#26375e"/>
+    </linearGradient>
+    <linearGradient id="feather-brass" x1="0" y1="1" x2=".85" y2=".1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#79543f"/><stop offset=".27" stop-color="#c99b62"/><stop offset=".48" stop-color="#efcf8a"/>
+      <stop offset=".62" stop-color="#b78250"/><stop offset=".85" stop-color="#e6c38b"/><stop offset="1" stop-color="#896448"/>
+    </linearGradient>
+    <g id="shoulder" stroke-linejoin="round" stroke-linecap="round">
+      <!-- A single brass cap feeds three separate enamel vanes. The dark cuts
+           between them stay open when the bright traveling veins light up. -->
+      <path d="M3 32 Q15 14 39 8 Q62 2 84 12 L79 21 67 27 58 42 36 60 37 49 16 57 20 44 2 47 7 35Z"
+            fill="#202b48" stroke="#73604e" stroke-width="2.4"/>
+      <g fill="url(#feather-enamel)" stroke="#25334f" stroke-width="1.8">
+        <path d="M54 14 Q25 17 12 31 L4 44 16 40 14 43 32 32 28 32 43 23Z"/>
+        <path d="M62 18 Q39 23 27 35 L18 53 30 47 28 51 46 37 42 37 54 27Z"/>
+        <path d="M73 21 Q55 25 47 37 L36 57 48 49 46 53 61 40 58 39 69 30Z"/>
+      </g>
+      <path d="M6 43 21 33 18 34 40 22 M20 51 34 39 31 40 51 27 M38 55 50 42 48 43 63 30"
+            fill="none" stroke="#a3c6e2" stroke-width="1.9"/>
+      <path d="M14 35 19 28 M26 30 32 23 M30 42 33 35 M40 36 45 29 M48 46 51 38"
+            fill="none" stroke="#6586bc" stroke-width="1.5"/>
+      <path d="M2 31 Q18 12 40 9 Q62 3 83 12 L78 17 Q60 12 43 17 L30 20 20 26 15 25 6 33Z"
+            fill="url(#feather-brass)" stroke="#65513e" stroke-width="1.6"/>
+      <path d="M8 29 18 21 25 20 33 15 43 13 47 11 60 11 M77 13 81 13"
+            fill="none" stroke="#f2dba8" stroke-width="1.7"/>
+      <path d="M17 54 23 50 M36 57 43 52 M56 42 61 37" fill="none" stroke="url(#feather-brass)" stroke-width="2"/>
+      <use href="#gem" transform="translate(65 18) rotate(15) scale(.85 .73)"/>
     </g>
     <g id="plume" stroke-linejoin="round">
       <!-- A woven lapis panel follows the flaring skirt. Gaps between the

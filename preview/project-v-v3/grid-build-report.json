@@ -826,7 +826,7 @@
     },
     {
       "file": "preview/project-v-v3/source/battle/LightningSaintCombatPlayback.js",
-      "sha256": "72791ff2cceef70c8e49aea8f9a5356522c166afe245832f7bffb7653fd7b716"
+      "sha256": "ffd5ad3c4b6f69d16cec5d0f46231a6158f9fe28e487768e5952674e750534e6"
     },
     {
       "file": "preview/project-v-v3/source/battle/lightning-saint/mercenary.mjs",
@@ -834,7 +834,7 @@
     },
     {
       "file": "preview/project-v-v3/source/battle/lightning-saint/aura.mjs",
-      "sha256": "51385961f2d989a1b50e49d5cb8472eb00c456f0501d10f5d00e9431d5799fe2"
+      "sha256": "912a32fe223e3840d6027634f707acedeb6455c25120b85362d66d142f712b63"
     },
     {
       "file": "preview/project-v-v3/source/battle/lightning-saint/blade-tracks.mjs",
@@ -842,11 +842,15 @@
     },
     {
       "file": "preview/project-v-v3/source/battle/lightning-saint/coat-inlays.mjs",
-      "sha256": "c5c16c0175c0d1c5340db58c9a7fc578bdeab3a56dc9b41e594a66536b4a9af4"
+      "sha256": "bcc18f10ac185df09faf6d733bf19789a3838d3c8ff162826f96630ab8ec9f9a"
     },
     {
       "file": "preview/project-v-v3/source/battle/lightning-saint/coat-currents.mjs",
-      "sha256": "cb82ac975291e7d62d974e291914f9cd527c773febe2bc711aaf778df88df916"
+      "sha256": "6d56ead68c8338c33e9101be6cbbe3aafda304926302040a20bf20f0555ba117"
+    },
+    {
+      "file": "preview/project-v-v3/source/battle/lightning-saint/wing-current.mjs",
+      "sha256": "54c0847f2758c82f873926995d987514bc1d28d4012ba6b3cbe0e56e86362fa5"
     },
     {
       "file": "preview/project-v-v3/source/battle/lightning-saint/choreography.mjs",
@@ -1344,58 +1348,58 @@
   "outputs": [
     {
       "file": "preview/project-v-v3/project-v-pixi-battle.bundle.js",
-      "sha256": "a279ef6cf3723d7c2c24569cb1a8857dd41c445ceb8b880651341cc79c2a7a7e",
+      "sha256": "0b14b72a70e5f6c4393259ffb01d4a8003cecc23956c58c1bf250829d8a89475",
       "commonGrid": true
     },
     {
       "file": "preview/scrapyard-v3-v1/battle.bundle.js",
-      "sha256": "a6e6668289befb04d59abfd4c128f50f925edf2fea8f9fca5202bc46ef0e1e09",
+      "sha256": "359b461645d337ae53e5373fc7e0e6945e2591bf2944f24b40e3dd41a5c78c36",
       "commonGrid": true
     },
     {
       "file": "preview/cow-room-v3-v1/battle.bundle.js",
-      "sha256": "b8ff0177ce65769272db42977b2fc4a1aec76c9638ce00bce23cd9403e03e2e7",
+      "sha256": "6f760a5c8dd094e00d69d254a64f5e14e0b436d2cd601030922a4c7fa78a5d2a",
       "commonGrid": true
     },
     {
       "file": "preview/infinite-tower-v3-v1/battle.bundle.js",
-      "sha256": "fa6c95f268b799d2250af1ca5f1fb09ab96afd9b61a6bed7972a9f9f50bc3a7c",
+      "sha256": "7e07dfc9285b7e7a9f35dd445d9343a44c56bbefcc1e3b8380ae07c3a64d9025",
       "commonGrid": true
     },
     {
       "file": "pve-v3/battle.bundle.js",
-      "sha256": "8874e0aa88302bb78cd869d1f1000eb0c21e5a3b25f0cd84b09709ef5a5e1b57",
+      "sha256": "549a3f554eab7b80c9f98d544d41c83a080ad78460b3146408b1c750fc7602ad",
       "commonGrid": true
     },
     {
       "file": "preview/v3-wide-grid-v1/battle.bundle.js",
-      "sha256": "e232d157ffb2c474c4d9db1afefd0b4a1ccf5de1100f5ab33f5969e214570c93",
+      "sha256": "8980a2707911058210cb7b9d11ad48e91ea7fac868c1091686c377451c0ac020",
       "commonGrid": true
     },
     {
       "file": "preview/boss-resources-v2048/lab.bundle.js",
-      "sha256": "d24408571b0932e9b3d9f828494946c69cc3eb0ab783ff453ab096484a9144bd",
+      "sha256": "5cf24171e8bc8f4a23a114f739cb9ec25c59172a2c8c11f5e98a0e27fa609743",
       "commonGrid": true
     },
     {
       "file": "preview/battle-suit-skill-chip-v1/skill-chip-lab.bundle.js",
-      "sha256": "c1f13781d31c2dc2aaeb1de2d4ece48803f40b264889d5c44d3c5a09ae0a5e21",
+      "sha256": "1933dd337ca3c3e467836dbdca5ca9ee674b1ca791c11ae311bc77a524aafe3d",
       "commonGrid": true
     },
     {
       "file": "preview/project-v-mercenary-system-v1/skills.bundle.js",
-      "sha256": "bd93b05c450420b4d35c226be8c39850bda71bef1752c30ffd8011938605b2da",
+      "sha256": "f93e47375a870564d89d70bca787c9340ea783b4a02010e0e5c8cb9b7686e7a9",
       "commonGrid": true
     },
     {
       "file": "preview/coop-defense-v1/defense.bundle.js",
-      "sha256": "03a1d251af130c43aecba93c1f2e8b2be0be6b71a90147d0ee47f894050f86fe",
+      "sha256": "28431f40ccdd68b4502f1b821334e1c94f0f9ef0fee02027c20875ef11f9faac",
       "commonGrid": true,
       "standaloneEngine": true
     },
     {
       "file": "preview/sustained-hunt-v2/battle.bundle.js",
-      "sha256": "d94d275e9dcb4189f21a355b3727eae5116551695ca84da1bc3701d3a9c11004",
+      "sha256": "dbcea1888e9016c4b2cd8da5523cc3c5799b8a94e9f64329bf3c9e0cee4e073c",
       "commonGrid": true
     }
   ],

@@ -32,7 +32,7 @@ export async function packCoatTrains(source, layout) {
   return tiles;
 }
 
-export async function trimInlay(data, width, height, key, guard, pins) {
+export async function trimInlay(data, width, height, key, guard, pins, wings) {
   let left = width, right = -1, top = height, bottom = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -48,7 +48,7 @@ export async function trimInlay(data, width, height, key, guard, pins) {
   const tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
   const image = await sharp(data, { raw: { width, height, channels: 4 } })
     .extract({ left, top, width: w, height: h }).resize(tw, th).png().toBuffer();
-  return {key, image, tw, th, crop: [left, top, w, h], pins};
+  return {key, image, tw, th, crop: [left, top, w, h], pins, wings};
 }
 
 export function packInlays(inlays, count, width, startY) {
@@ -58,7 +58,7 @@ export function packInlays(inlays, count, width, startY) {
     if (x + cel.tw + 2 > width) {
       x = 2; y += rowHeight + 4; rowHeight = 0;
     }
-    rects[cel.key] = [x, y, cel.tw, cel.th, ...cel.crop, cel.pins];
+    rects[cel.key] = [x, y, cel.tw, cel.th, ...cel.crop, cel.pins, cel.wings];
     tiles.push({input: cel.image, left: x, top: y});
     x += cel.tw + 4;
     rowHeight = Math.max(rowHeight, cel.th);
