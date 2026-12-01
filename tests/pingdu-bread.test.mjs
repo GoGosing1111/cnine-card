@@ -450,6 +450,7 @@ test('a supplier 502 can recover the exact KST day total from two disjoint compl
   assert.equal(reviewed.seconds,21600);
   assert.deepEqual(calls.slice(1).flatMap(r=>r.streamerIds),roster);
   assert(calls.every(r=>r.dateGte===day && r.dateLt==='2026-02-01' && r.userSoopIds[0]==='viewer-1'));
+  assert(calls.every(r=>r.userSoopIds.length===1 && r.pagination.page===1 && r.pagination.size===100));
 });
 test('a failed second streamer group yields no partial watch time and a permission denial is never retried',async t=>{
   const f=await setup(t), roster=CNINE_WATCH_STREAMERS.map(member=>member.id);

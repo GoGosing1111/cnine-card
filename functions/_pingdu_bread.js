@@ -128,23 +128,28 @@ async function savePool(env, actorId, body) {
 }
 const lastWatchError=new Map();
 let unavailableWatchGroups;
-function reportWatchResult(code,streamers,day,stage) {
-  const key=stage+' '+code;
+function reportWatchResult(result,streamers,day,stage) {
+  const code=result?.status || result?.code || (result===200 ? 200 : 'CONNECTION');
+  const source=result===200 ? 'verified' : result?.path && result.status ? 'provider' : result?.code || 'client';
+  const field=result?.field;
+  const key=[stage,code,source,field].join(' ');
   if (Date.now()-(lastWatchError.get(key)??0)>60000) {
     lastWatchError.set(key,Date.now());
-    console.warn('PINGDU_BREAD_WATCH_LOOKUP',{code,streamers:streamers.length,day,stage});
+    console.warn('PINGDU_BREAD_WATCH_LOOKUP',{code,streamers:streamers.length,day,stage,source,field,detail:result?.detail});
   }
 }
 async function watchSeconds(client, soopId, streamers, day) {
   const next = new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
   async function secondsFor(streamerIds) {
-    const result=await client.getWatchRanking({userSoopIds:[soopId],streamerIds,dateGte:day,dateLt:next,pagination:{page:1,size:1}});
+    const result=await client.getWatchRanking({userSoopIds:[soopId],streamerIds,dateGte:day,dateLt:next,pagination:{page:1,size:100}});
     return result.ranking.data[0].watchSeconds;
   }
   try {
-    return await secondsFor(streamers);
+    const seconds=await secondsFor(streamers);
+    reportWatchResult(200,streamers,day,'combined');
+    return seconds;
   } catch (error) {
-    reportWatchResult(error.status || error.code || 'CONNECTION',streamers,day,'combined');
+    reportWatchResult(error,streamers,day,'combined');
     if (error.status!==502 || error.path!=='/api/v2/ext/soop/watch/ranking' || streamers.length<2) throw error;
     if (unavailableWatchGroups?.day===day && Date.now()<unavailableWatchGroups.until) throw error;
   }
@@ -159,7 +164,7 @@ async function watchSeconds(client, soopId, streamers, day) {
     return total;
   } catch (error) {
     if (error.status===502) unavailableWatchGroups={day,until:Date.now()+60000};
-    reportWatchResult(error.status || error.code || 'CONNECTION',streamers,day,'groups');
+    reportWatchResult(error,streamers,day,'groups');
     throw error;
   }
 }

@@ -28,17 +28,34 @@ export function normalizeWatchRequest(input = {}) {
   return {userSoopIds,streamerIds,dateGte:input.dateGte,dateLt:input.dateLt,pagination:{page,size},includeStreamerRankings:false};
 }
 export function validateWatchResponse(body, request) {
-  const fail = () => { throw new SoopWatchError('SOOP_WATCH_BAD_RESPONSE','DK 시청시간 응답을 검증하지 못했습니다.',502); };
+  const fail = (field, detail) => {
+    const error=new SoopWatchError('SOOP_WATCH_BAD_RESPONSE','DK 시청시간 응답을 검증하지 못했습니다.',502);
+    error.field=field;
+    error.detail=detail;
+    throw error;
+  };
+  const count = value => Number.isSafeInteger(value) ? value : typeof value;
+  const datePart = value => typeof value==='string' && /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value) ? value.slice(0,10) : typeof value;
   const ranking = body?.ranking, {page,size} = request.pagination, total = request.userSoopIds.length;
-  if (body?.dateGte !== request.dateGte || body?.dateLt !== request.dateLt || typeof body?.generatedAt !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/.test(body.generatedAt) || !Number.isFinite(Date.parse(body.generatedAt))) fail();
-  if (!ranking || ranking.total !== total || ranking.page !== page || ranking.size !== size || !Array.isArray(ranking.data) || ranking.data.length !== Math.max(0,Math.min(size,total-(page-1)*size)) || ranking.more !== (page*size < total)) fail();
+  if (body?.dateGte !== request.dateGte || body?.dateLt !== request.dateLt) {
+    fail('period',{start:datePart(body?.dateGte),end:datePart(body?.dateLt),ranking:!!ranking,nestedRanking:!!body?.data?.ranking});
+  }
+  if (typeof body?.generatedAt !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/.test(body.generatedAt) || !Number.isFinite(Date.parse(body.generatedAt))) {
+    fail('generatedAt',{date:datePart(body?.generatedAt),parseable:Number.isFinite(Date.parse(body?.generatedAt))});
+  }
+  if (!ranking || ranking.total!==total) fail('ranking.total',{total:count(ranking?.total)});
+  if (ranking.page!==page || ranking.size!==size) fail('ranking.pagination',{page:count(ranking.page),size:count(ranking.size)});
+  if (!Array.isArray(ranking.data) || ranking.data.length!==Math.max(0,Math.min(size,total-(page-1)*size)) || ranking.more!==(page*size<total)) {
+    fail('ranking.coverage',{rows:Array.isArray(ranking.data) ? ranking.data.length : typeof ranking.data,more:typeof ranking.more==='boolean' ? ranking.more : typeof ranking.more});
+  }
   const allowed = new Set(request.userSoopIds), seen = new Set();
   let previous;
   const data = ranking.data.map((row,index) => {
     const position = (page-1)*size+index+1;
-    if (!allowed.has(row?.soopUserId) || seen.has(row.soopUserId) || !Number.isSafeInteger(row.watchSeconds) || row.watchSeconds < 0 || row.position !== position || !Number.isSafeInteger(row.rank) || row.rank < 1 || row.rank > position) fail();
-    if (position === 1 && row.rank !== 1) fail();
-    if (previous && (row.watchSeconds > previous.watchSeconds || (row.watchSeconds === previous.watchSeconds ? row.rank !== previous.rank : row.rank !== position))) fail();
+    if (!allowed.has(row?.soopUserId) || seen.has(row.soopUserId)) fail('row.identity',{type:typeof row?.soopUserId,duplicate:seen.has(row?.soopUserId)});
+    if (!Number.isSafeInteger(row.watchSeconds) || row.watchSeconds<0) fail('row.watchSeconds',{type:typeof row.watchSeconds});
+    if (row.position!==position || !Number.isSafeInteger(row.rank) || row.rank<1 || row.rank>position) fail('row.rank',{position:count(row.position),rank:count(row.rank)});
+    if (previous && (row.watchSeconds > previous.watchSeconds || (row.watchSeconds === previous.watchSeconds ? row.rank !== previous.rank : row.rank !== position))) fail('row.order');
     seen.add(row.soopUserId); previous = row;
     return {soopUserId:row.soopUserId,watchSeconds:row.watchSeconds,position,rank:row.rank};
   });
