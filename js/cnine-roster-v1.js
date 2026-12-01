@@ -1,4 +1,4 @@
-// Members and department order follow the user's roster through 2026-11-30.
+// Members and department order follow the user's roster through 2026-12-01.
 // This public directory does not infer broadcast status or change lounge CMS data.
 export const CNINE_GROUPS = Object.freeze([
   Object.freeze({ id: 'female', name: '여캠부', label: 'FEMALE CAM', members: Object.freeze([
@@ -14,7 +14,8 @@ export const CNINE_GROUPS = Object.freeze([
     Object.freeze({ id: '0929kelly', name: '이다니' }),
     Object.freeze({ id: 'surin1014', name: '수담' }),
     Object.freeze({ id: 'lightree', name: '천사랑♥' }),
-    Object.freeze({ id: 'jaeha010', name: '후잉' })
+    Object.freeze({ id: 'jaeha010', name: '후잉' }),
+    Object.freeze({ id: 'zzam2da', name: '남민아' })
   ]) }),
   Object.freeze({ id: 'star', name: '스타부', label: 'STARCRAFT', members: Object.freeze([
     Object.freeze({ id: 'mew030709', name: '남수댕' }),

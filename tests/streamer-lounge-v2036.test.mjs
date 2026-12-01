@@ -12,7 +12,7 @@ test('the CNINE board keeps the requested membership and order in both departmen
   const star = CNINE_GROUPS.find(group => group.id === 'star').members;
   const female = CNINE_GROUPS.find(group => group.id === 'female').members;
   assert.equal(star.length, 10);
-  assert.equal(female.length, 13);
+  assert.equal(female.length, 14);
   assert.deepEqual(star.slice(-3), [
     { id: 'ouo20411', name: '히댕' },
     { id: 'nerve89', name: '깨림이' },
@@ -23,11 +23,12 @@ test('the CNINE board keeps the requested membership and order in both departmen
   assert.ok(!ids.includes('dbstmf3497'));
   assert.ok(!ids.includes('wooooo123'));
   assert.ok(!ids.includes('wkao85guo'));
-  assert.deepEqual(female.slice(-4), [
+  assert.deepEqual(female.slice(-5), [
     { id: '0929kelly', name: '이다니' },
     { id: 'surin1014', name: '수담' },
     { id: 'lightree', name: '천사랑♥' },
-    { id: 'jaeha010', name: '후잉' }
+    { id: 'jaeha010', name: '후잉' },
+    { id: 'zzam2da', name: '남민아' }
   ]);
 });
 
@@ -114,7 +115,7 @@ test('isolated live and CMS wiring, safe new-tab links and permanent no-LIVE con
   const client=read('js/streamer-lounge-v2036.js'),shell=read('js/soopketmon-v21-exact-shell-adapter.js'),api=read('functions/api/[[path]].js');
   assert.equal((shell.match(/data-streamer-lounge-host/g)||[]).length,2);assert.match(shell,/global\.StreamerLounge\?\.mount/);
   assert.match(client,/dialog\.showModal\(\)/);assert.match(client,/target="_blank" rel="noopener noreferrer"/);assert.match(client,/delete host\.dataset\.profileKey/);
-  assert.match(read('index.html'),/type="module" src="js\/streamer-lounge-v2036\.js\?v=20261130-cnine-roster-v18"/);
+  assert.match(read('index.html'),/type="module" src="js\/streamer-lounge-v2036\.js\?v=20261201-cnine-roster-v19"/);
   assert.match(read('admin/index.html'),/streamer-lounge-admin-v2036\.js\?v=2036/);
   assert.match(api,/handleStreamerLounge\(\{path,request,env,deps:\{json,requirePermission,writeAdminLog\}\}\)/);
   assert.ok(api.indexOf('if(path.startsWith(\'admin/\'))') < api.indexOf('const streamerResponse='));
