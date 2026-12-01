@@ -13,6 +13,7 @@ export class PlaydkApiError extends Error {
     super(message);
     this.name = 'PlaydkApiError';
     this.status = Number(detail.status || 0);
+    if (detail.code) this.code = detail.code;
     this.path = String(detail.path || '');
     this.body = detail.body ?? null;
     this.retryAfter = String(detail.retryAfter || '');
@@ -57,11 +58,13 @@ export function createPlaydkIdentityClient(options = {}) {
   const accessKey = String(options.accessKey || '').trim();
   const secretKey = String(options.secretKey || '').trim();
   const game = String(options.game || 'skm').trim();
-  const timeoutMs = Math.max(1_000, Math.min(15_000, Number(options.timeoutMs || 8_000)));
+  const boundedTimeout = value => Math.max(1_000, Math.min(15_000, Number(value) || 8_000));
+  const timeoutMs = boundedTimeout(options.timeoutMs);
+  const rankingTimeoutMs = boundedTimeout(options.rankingTimeoutMs ?? timeoutMs);
   if (!baseUrl || !accessKey || !secretKey) throw new PlaydkApiError('PLAY DK 서버 인증 설정이 없습니다.');
   const breadBoard=breadBoardClient(baseUrl,options.fetch || fetch,timeoutMs);
 
-  async function request(method, path, { query, body, failureMessage, responseLimit = 32_768 } = {}) {
+  async function request(method, path, { query, body, failureMessage, responseLimit = 32_768, deadlineMs = timeoutMs } = {}) {
     const url = new URL(`${baseUrl}${path}`);
     for (const [key, value] of Object.entries(query || {})) {
       if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
@@ -72,8 +75,8 @@ export function createPlaydkIdentityClient(options = {}) {
     };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let response;
+    const timer = setTimeout(() => controller.abort(), deadlineMs);
+    let response, parsed;
     try {
       response = await (options.fetch || fetch)(url, {
         method,
@@ -82,15 +85,17 @@ export function createPlaydkIdentityClient(options = {}) {
         signal: controller.signal,
         cache: 'no-store',
       });
+      parsed = await readSmallResponse(response, responseLimit);
     } catch (error) {
+      if (error instanceof PlaydkApiError) throw error;
+      const timedOut = controller.signal.aborted || error?.name === 'AbortError';
       throw new PlaydkApiError(
-        error?.name === 'AbortError' ? 'PLAY DK 서버 응답 시간이 초과되었습니다.' : 'PLAY DK 서버에 연결할 수 없습니다.',
-        { path },
+        timedOut ? 'PLAY DK 서버 응답 시간이 초과되었습니다.' : 'PLAY DK 서버에 연결할 수 없습니다.',
+        { path, code: timedOut ? 'PLAYDK_TIMEOUT' : 'PLAYDK_CONNECTION' },
       );
     } finally {
       clearTimeout(timer);
     }
-    const parsed = await readSmallResponse(response, responseLimit);
     if (!response.ok) {
       throw new PlaydkApiError(failureMessage || 'PLAY DK 요청을 처리하지 못했습니다.', {
         status: response.status,
@@ -124,7 +129,7 @@ export function createPlaydkIdentityClient(options = {}) {
     async getWatchRanking(params = {}) {
       const requestBody = normalizeWatchRequest(params);
       const body = await request('POST', '/api/v2/ext/soop/watch/ranking', {
-        body: requestBody, responseLimit: 262_144,
+        body: requestBody, responseLimit: 262_144, deadlineMs: rankingTimeoutMs,
         failureMessage: 'PLAY DK 시청시간을 확인하지 못했습니다.',
       });
       return validateWatchResponse(body, requestBody);

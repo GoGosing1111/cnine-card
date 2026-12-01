@@ -128,6 +128,9 @@ async function savePool(env, actorId, body) {
 }
 const lastWatchError=new Map();
 let unavailableWatchGroups;
+function retryableWatchError(error) {
+  return error?.path==='/api/v2/ext/soop/watch/ranking' && (error.status===502 || error.code==='PLAYDK_TIMEOUT');
+}
 function reportWatchResult(result,streamers,day,stage) {
   const code=result?.status || result?.code || (result===200 ? 200 : 'CONNECTION');
   const source=result===200 ? 'verified' : result?.path && result.status ? 'provider' : result?.code || 'client';
@@ -150,23 +153,23 @@ async function watchSeconds(client, soopId, streamers, day) {
     return seconds;
   } catch (error) {
     reportWatchResult(error,streamers,day,'combined');
-    if (error.status!==502 || error.path!=='/api/v2/ext/soop/watch/ranking' || streamers.length<2) throw error;
+    if (!retryableWatchError(error) || streamers.length<2) throw error;
     if (unavailableWatchGroups?.day===day && Date.now()<unavailableWatchGroups.until) throw error;
   }
   // DK sums simultaneous streams. The same viewer and day must succeed for every streamer exactly once.
   const middle=Math.ceil(streamers.length/2);
-  try {
-    const first=await secondsFor(streamers.slice(0,middle));
-    const second=await secondsFor(streamers.slice(middle));
-    const total=first+second;
-    if (!Number.isSafeInteger(total) || total<0) throw Error('Invalid watch total');
-    reportWatchResult(200,streamers,day,'groups');
-    return total;
-  } catch (error) {
-    if (error.status===502) unavailableWatchGroups={day,until:Date.now()+60000};
-    reportWatchResult(error,streamers,day,'groups');
-    throw error;
+  let total=0;
+  for (const group of [streamers.slice(0,middle),streamers.slice(middle)]) {
+    try { total+=await secondsFor(group); }
+    catch (error) {
+      if (retryableWatchError(error)) unavailableWatchGroups={day,until:Date.now()+60000};
+      reportWatchResult(error,group,day,'groups');
+      throw error;
+    }
   }
+  if (!Number.isSafeInteger(total) || total<0) throw Error('Invalid watch total');
+  reportWatchResult(200,streamers,day,'groups');
+  return total;
 }
 async function observe(available, read) {
   if (!available) return { status: 'UNLINKED', value: null };

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {createHmac} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 import {__postgresCompatTest} from '../functions/_postgres_d1_compat.js';
 import {createPlaydkIdentityClient,PlaydkApiError} from '../functions/_playdk_client.js';
 import {normalizeWatchRequest,validateWatchResponse,watchMonthPeriod} from '../functions/_soop_watch_contract.js';
@@ -37,6 +38,13 @@ test('month boundaries use Korean local date and handle December correctly',()=>
   assert.equal(watchMonthPeriod('2026-12',Date.parse('2027-01-01Z')).dateLt,'2027-01-01');
   assert.throws(()=>watchMonthPeriod('2026-13',Date.parse(at)));
   assert.throws(()=>watchMonthPeriod('2026-11',Date.parse(at)));
+});
+test('a slow ranking can finish within its own deadline while identity requests keep their usual limit',async()=>{
+  const client=createPlaydkIdentityClient({baseUrl:'https://www.playdk.kr',accessKey:'qa',secretKey:'qa',timeoutMs:1000,rankingTimeoutMs:3000,
+    fetch:async(_url,{signal})=>{await delay(1300,undefined,{signal});return Response.json(validResponse);}
+  });
+  const [ranking]=await Promise.all([client.getWatchRanking(query),assert.rejects(client.getUserInfo('qa'),{code:'PLAYDK_TIMEOUT'})]);
+  assert.deepEqual(ranking.ranking.data,validResponse.ranking.data);
 });
 test('truncated, foreign, duplicate, malformed and nonnumeric results are not accepted as a ranking',()=>{
   const request=normalizeWatchRequest(query);

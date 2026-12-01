@@ -41,7 +41,7 @@ export function validateWatchResponse(body, request) {
     fail('period',{start:datePart(body?.dateGte),end:datePart(body?.dateLt),ranking:!!ranking,nestedRanking:!!body?.data?.ranking});
   }
   if (typeof body?.generatedAt !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/.test(body.generatedAt) || !Number.isFinite(Date.parse(body.generatedAt))) {
-    fail('generatedAt',{date:datePart(body?.generatedAt),parseable:Number.isFinite(Date.parse(body?.generatedAt))});
+    fail('generatedAt',{date:datePart(body?.generatedAt),parseable:typeof body?.generatedAt==='string' && Number.isFinite(Date.parse(body.generatedAt))});
   }
   if (!ranking || ranking.total!==total) fail('ranking.total',{total:count(ranking?.total)});
   if (ranking.page!==page || ranking.size!==size) fail('ranking.pagination',{page:count(ranking.page),size:count(ranking.size)});

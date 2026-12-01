@@ -3441,7 +3441,7 @@ const PLAYDK_DEFAULT_BASE_URL='https://www.playdk.kr';
 let secondaryVerificationReadyPromise=null;
 function playdkConfigured(env){return Boolean(String(env.PLAYDK_ACCESS_KEY||'').trim()&&String(env.PLAYDK_SECRET_KEY||'').trim())}
 function playdkBaseUrl(env){const url=new URL(String(env.PLAYDK_BASE_URL||PLAYDK_DEFAULT_BASE_URL));if(url.protocol!=='https:'||!['playdk.kr','www.playdk.kr'].includes(url.hostname.toLowerCase()))throw new PlaydkApiError('PLAY DK 서버 주소 설정이 올바르지 않습니다.',{status:500});return url.origin}
-function playdkIdentityClient(env){return createPlaydkIdentityClient({baseUrl:playdkBaseUrl(env),accessKey:env.PLAYDK_ACCESS_KEY,secretKey:env.PLAYDK_SECRET_KEY,game:String(env.PLAYDK_GAME_CODE||'skm'),timeoutMs:8000})}
+function playdkIdentityClient(env){return createPlaydkIdentityClient({baseUrl:playdkBaseUrl(env),accessKey:env.PLAYDK_ACCESS_KEY,secretKey:env.PLAYDK_SECRET_KEY,game:String(env.PLAYDK_GAME_CODE||'skm'),timeoutMs:8000,rankingTimeoutMs:15000})}
 function secondaryProviderConflict(provider){return json({error:`이미 PLAY DK 2차 인증이 연결된 계정입니다. 한 계정에는 한 인증 서비스만 연결할 수 있습니다.`,code:'SECONDARY_PROVIDER_ALREADY_VERIFIED',provider},409)}
 function isSecondaryProviderConflict(error){const message=String(error?.message||error||'');return message.includes('SECONDARY_VERIFICATION_PROVIDER_CONFLICT')||message.includes('UNIQUE constraint failed')}
 async function ensureSecondVerificationFoundation(env){

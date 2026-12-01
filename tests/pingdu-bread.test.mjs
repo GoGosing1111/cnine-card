@@ -437,12 +437,12 @@ test('failed profile lookups share a fresh day list and only credit the linked p
   failDay=true;
   await assert.rejects(collect('one'));
 });
-test('a supplier 502 can recover the exact KST day total from two disjoint complete streamer groups',async t=>{
+for (const cause of [{status:502},{code:'PLAYDK_TIMEOUT'}]) test('a '+(cause.status||cause.code)+' can recover the exact KST day total from two disjoint complete streamer groups',async t=>{
   const f=await setup(t), roster=CNINE_WATCH_STREAMERS.map(member=>member.id), calls=[];
   f.provider.getVisibleDailyPosts=async()=>[];
   f.provider.getWatchRanking=async request=>{
     calls.push(request);
-    if (request.streamerIds.length===roster.length) throw Object.assign(Error('supplier failed'),{status:502,path:'/api/v2/ext/soop/watch/ranking'});
+    if (request.streamerIds.length===roster.length) throw Object.assign(Error('supplier failed'),{...cause,path:'/api/v2/ext/soop/watch/ranking'});
     return {ranking:{data:[{watchSeconds:request.streamerIds.includes(roster[0])?14400:7200}]}};
   };
   const reviewed=await f.review();
