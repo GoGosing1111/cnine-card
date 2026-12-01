@@ -1,0 +1,28 @@
+{
+  "generator": "ImageGen",
+  "prompt": "One production-ready sprite atlas for Reverse Call, a premium Korean sci-fi RPG, wide 3:1 landscape layout. EXACTLY THREE isolated square item illustrations in a single horizontal row, perfectly spaced, on a fully transparent background. Each occupies the middle 68% of its own equal square cell, centered at 1/6, 1/2, 5/6 of the canvas width. All edges isolated with generous transparent gutter, no framing. LEFT: an inventory pickup of three irregular broken gunmetal armor plate shards in a tight diagonal fan, icy cyan superconductive fractures, bright polished silver bevels and tiny inset brass rivets; distinctive hard metal, not gemstones. MIDDLE: a compact orange-hot industrial salvage press tool with paired parted steel jaws breaking one cracked armor plate, small contained orange sparks, angled isometric silhouette. RIGHT: an antique-futurist fusion gyroscope made of two thick broken silver-titanium circular bands, fine brass edging, three small hovering plate segments converging around a brilliantly luminous violet power core. Slight three-quarter view, centered weight, beautifully rendered bold 3D hand-painted PBR game UI icon art, legible at 36 pixels, controlled specular highlights, navy shadows on the objects, high contrast silhouette. No text, no letters or numerals, no UI panels, no gradients or halos outside the objects, no labels, no ground plane. Clean unassociated transparent alpha outside each icon.",
+  "source": "recycling-atlas.png",
+  "sourceSha256": "1fb61ebc204c32d173beb3fe90ebdb24a7305b8865fc8a99061af7ac670db164",
+  "assets": {
+    "shard": {
+      "path": "assets/ui/mercenary-equipment/recycling/shard.webp",
+      "sha256": "e23f606a1ca2b8f32ab8162a7c2c9066c709ee7fbf9b750783ae6597118c7a30"
+    },
+    "dismantle": {
+      "path": "assets/ui/mercenary-equipment/recycling/dismantle.webp",
+      "sha256": "6d41eaaffdb7564bbbe66888e8caf9efe35c73a31d41557b1d1fd456744d009d"
+    },
+    "fusion": {
+      "path": "assets/ui/mercenary-equipment/recycling/fusion.webp",
+      "sha256": "85f00b583bb41319c436b4bbd2c2adcbc346f6d522a54cb05aa54612b6c6db4a"
+    }
+  },
+  "workbench": {
+    "generator": "ImageGen",
+    "prompt": "A wide low panoramic ORNAMENTAL HEADER TEXTURE for the equipment workshop of a high-end Korean sci-fi fantasy RPG. Ultra-wide horizontal 3:1 image. A close, tangible still life of a beautifully manufactured dark navy sci-fi jeweler's workbench: right of center (65 to 85 percent across), two miniature brass and silver mechanical precision arms surround a few broken steel armor plates and an icy cyan/violet energy filament, small warm amber instrument lights, silver beveled steel detailing, an angular industrial instrument silhouette. The action sits along a narrow horizontal band near the vertical center, clear even when cropped to a wide banner. The far left 40 percent is nearly black navy workbench surface with subdued tactile grain and grazing light, empty for UI title; the far right softly falls into shadow for a close button. Sophisticated photorealistic PBR game concept art, understated and richly textured, a functional working surface. Side lighting like a cinematic macro product photograph, controlled highlights, deep shadows. No words, no writing of any kind, no logo, no frame, no humans, no characters, no graphic interface, no labels, no signs.",
+    "source": "workbench-source.png",
+    "sourceSha256": "5b73fb5f35ff71c9e7f7c9db0e54e21d769b367bc9f0ac999aae5e421f908b84",
+    "path": "assets/ui/mercenary-equipment/recycling/workbench.webp",
+    "sha256": "175ef138e9b47ecebb3d63012ed539665dda7c1d28ad07e642fabb3f1bdaf7ca"
+  }
+}

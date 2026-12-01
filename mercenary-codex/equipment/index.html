@@ -5,8 +5,9 @@
   <meta name="theme-color" content="#0b1420"><meta name="color-scheme" content="dark">
   <title>용병 장비 · 리버스콜</title>
   <link rel="stylesheet" href="./style.css?v=20261109-imperial">
+  <link rel="stylesheet" href="./recycling.css?v=20261129-common">
   <link rel="stylesheet" href="/css/equipment-polish-display-v1.css?v=20261118">
-  <link rel="modulepreload" href="./app.mjs?v=20261122-rank">
+  <link rel="modulepreload" href="./app.mjs?v=20261129-common">
   <link rel="modulepreload" href="../../js/joint-account-transport.mjs">
   <link rel="modulepreload" href="./ui.mjs?v=20261122-rank">
 </head>
@@ -40,7 +41,7 @@
       <button class="ui-button inventory-jump" id="inventoryJump">장비 보관함 보기<span data-icon="down"></span></button>
     </section>
     <section id="storage" class="storage panel" aria-labelledby="storageTitle" tabindex="-1">
-      <div class="section-heading"><h2 id="storageTitle">장비 보관함</h2><button class="ui-button icon-button" id="refresh" aria-label="장비 새로고침" data-icon="refresh"></button></div>
+      <div class="section-heading"><h2 id="storageTitle">장비 보관함</h2><div class="storage-actions"><button class="ui-button workshop-entry" id="openRecycling" aria-haspopup="dialog"><img src="/assets/ui/mercenary-equipment/recycling/shard.webp" alt="" width="28" height="28">장비 공방</button><button class="ui-button icon-button" id="refresh" aria-label="장비 새로고침" data-icon="refresh"></button></div></div>
       <div class="storage-tabs" role="group" aria-label="보유 장비와 장비 도감"><button class="ui-button" data-view="owned" aria-pressed="true">보유 장비 <span id="ownedCount"></span></button><button class="ui-button" data-view="catalog" aria-pressed="false">장비 도감 <span id="catalogCount"></span></button><button class="ui-button" data-view="unique" aria-pressed="false">유니크 도감</button></div>
       <label class="search-box"><span data-icon="search"></span><input id="gearSearch" type="search" placeholder="장비 이름 검색" aria-label="장비 이름 검색" maxlength="80"></label>
       <div class="filters"><label><span class="sr-only">장비 부위</span><select id="slotFilter"><option value="">모든 부위</option><option value="WEAPON">무기</option><option value="TOP">상의</option><option value="BOTTOM">하의</option><option value="SHOES">신발</option><option value="ACCESSORY">장신구</option></select></label><label><span class="sr-only">착용 상태</span><select id="ownerFilter"><option value="">착용 전체</option><option value="free">미착용</option><option value="self">선택 용병</option><option value="other">다른 용병</option></select></label><label><span class="sr-only">장비 정렬</span><select id="sortFilter"><option value="default">기본순</option><option value="power">표시 전투력순</option><option value="name">표시 이름순</option></select></label></div>
@@ -51,11 +52,44 @@
   </div>
   <footer class="footer"><p>장비 한 개는 한 용병만 착용할 수 있습니다.</p><p id="saveStatus" role="status">장착 변경은 계정에 저장됩니다.</p></footer><button id="pendingRetry" class="ui-button primary" hidden>이전 저장 결과 확인</button>
 </main>
+<dialog id="recyclingDialog" class="recycling-dialog panel" aria-labelledby="recyclingTitle">
+  <header><h2 id="recyclingTitle">장비 공방</h2><button class="ui-button" id="recyclingClose" autofocus>닫기</button></header>
+  <div class="recycling-modes" role="group" aria-label="공방 작업">
+    <button type="button" data-recycling-mode="dismantle" aria-pressed="true"><img src="/assets/ui/mercenary-equipment/recycling/dismantle.webp" width="56" height="56" alt="">장비 분해</button>
+    <button type="button" data-recycling-mode="fuse" aria-pressed="false"><img src="/assets/ui/mercenary-equipment/recycling/fusion.webp" width="56" height="56" alt="">조각 재융합</button>
+  </div>
+  <div class="recycling-tierbar">
+    <label for="recyclingTier" id="recyclingTierFilter">분해할 장비 단계<select id="recyclingTier"><option value="">전체 단계</option></select></label>
+    <div id="recyclingCost" class="recycling-cost" hidden><small>재융합 1회 비용</small><strong id="recyclingCostAmount">—</strong></div>
+    <div class="recycling-balance"><img src="/assets/ui/mercenary-equipment/recycling/shard.webp" alt="" width="38" height="38"><div><small>보유 장비 조각</small><strong id="recyclingBalance">—</strong></div></div>
+  </div>
+  <div id="recyclingFeedback" class="recycling-feedback" role="status" aria-live="polite"></div>
+  <div class="recycling-bench">
+    <section class="recycling-picker" aria-labelledby="recyclingPickTitle">
+      <div class="recycling-pick-heading"><h3 id="recyclingPickTitle">분해할 장비</h3><select aria-label="분해할 장비 부위" id="recyclingSlot"><option value="">모든 부위</option></select></div>
+      <p id="recyclingPoolSummary" class="recycling-pool-summary" hidden></p>
+      <div id="recyclingChoices" class="recycling-choices" role="group" aria-labelledby="recyclingPickTitle"></div>
+      <button type="button" id="recyclingMore" class="text-button" hidden>장비 더 보기</button>
+    </section>
+    <section class="recycling-order" aria-labelledby="recyclingOrderTitle">
+      <h3 id="recyclingOrderTitle">분해 결과</h3>
+      <div class="recycling-reward"><img id="recyclingRewardArt" src="/assets/ui/mercenary-equipment/recycling/shard.webp" alt="" width="112" height="112"><div><strong id="recyclingReward"></strong><span id="recyclingYield"></span></div></div>
+      <div class="recycling-total"><span id="recyclingAfterLabel">작업 후 조각</span><strong id="recyclingAfter">—</strong></div>
+      <p class="recycling-condition" id="recyclingCondition"></p>
+      <button type="button" id="recyclingSubmit" class="ui-button primary" disabled>분해 확인</button>
+    </section>
+  </div>
+</dialog>
+<dialog id="recyclingConfirm" class="recycling-confirm panel" aria-labelledby="recyclingConfirmTitle">
+  <h2 id="recyclingConfirmTitle">장비를 분해할까요?</h2>
+  <p id="recyclingConfirmText"></p><ul id="recyclingConfirmItems"></ul>
+  <div class="confirm-actions"><button class="ui-button" id="recyclingCancel" autofocus>취소</button><button class="ui-button primary" id="recyclingAccept">분해하기</button></div>
+</dialog>
 <dialog id="gearDialog" class="sheet panel" aria-labelledby="gearDialogTitle"><header><h2 id="gearDialogTitle">장비 비교</h2><button class="ui-button icon-button" data-close="gearDialog" aria-label="장비 비교 닫기" data-icon="close"></button></header><div id="gearDialogBody"></div></dialog>
 <dialog id="mercDialog" class="sheet panel" aria-labelledby="mercDialogTitle"><header><h2 id="mercDialogTitle">용병 선택</h2><button class="ui-button icon-button" data-close="mercDialog" aria-label="용병 선택 닫기" data-icon="close"></button></header><div id="mobileMercList"></div></dialog>
 <dialog id="confirmDialog" class="confirm-dialog panel" aria-labelledby="confirmTitle"><header><h2 id="confirmTitle">장비 이동 확인</h2><button class="ui-button icon-button" data-close="confirmDialog" aria-label="장비 이동 취소" data-icon="close"></button></header><div id="confirmBody"></div><div class="confirm-actions"><button class="ui-button" data-close="confirmDialog">취소</button><button class="ui-button primary" id="confirmMove">장비 이동</button></div></dialog>
 <dialog id="artDialog" class="art-dialog panel" aria-labelledby="artTitle"><header><h2 id="artTitle">용병 원화</h2><button class="ui-button" data-close="artDialog">닫기</button></header><img id="fullArt" src="/assets/ui/mercenary-codex/command-20261021/panel-v3.webp" alt="은설 원화"></dialog>
 <div id="toast" class="toast panel" role="status" aria-live="polite" hidden></div>
 <noscript><p>장비를 확인하려면 JavaScript를 켜 주세요.</p></noscript>
-<script type="module" src="./app.mjs?v=20261122-rank"></script>
+<script type="module" src="./app.mjs?v=20261129-common"></script>
 </body></html>

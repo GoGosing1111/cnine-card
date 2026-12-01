@@ -3,6 +3,7 @@ import {handleMercenaryAdvancement} from './_mercenary_advancement.js';
 import {handleMercenaryFusion} from './_mercenary_fusion.js';
 import {handleMercenaryLevel} from './_mercenary_level.js';
 import {handleMercenaryEquipment} from './_mercenary_equipment.js';
+import {handleEquipmentRecycling,RECYCLING_PATH} from './_mercenary_equipment_recycling.js';
 import {MERCENARY_DEPLOYMENT_RELEASE_ENABLED} from '../shared/mercenary-public-release-v2097.mjs';
 import {readJointBody,jointError,jointResponseError} from './_joint_request.js';
 import {mercenaryAccountState,readMercenaryRuntime,saveMercenaryRuntime,openMercenaryCards,mercenaryOpeningReceipt,saveMercenaryLoadout,growMercenary} from './_mercenary_account.js';
@@ -10,6 +11,7 @@ import {handleHyperOpening,hyperOpeningFeature,hyperOpeningRuntime,hyperOpeningG
 export const isMercenaryAccountPath=path=>path.startsWith('mercenaries/v3/')||['mercenary-cards/open','mercenary-cards/open-batch','mercenary-cards/feature','hyper-pack/open'].includes(path);
 export const mercenaryUsesInnerLock=path=>isMercenaryAccountPath(path);
 export async function handleMercenaryAccount({path,request,env,deps}){
+  if(path===RECYCLING_PATH||path.startsWith(RECYCLING_PATH+'/'))return handleEquipmentRecycling({path,request,env,deps});
   if(path.startsWith('mercenaries/v3/advancement/'))return handleMercenaryAdvancement({path,request,env,deps});
   const equipment=await handleMercenaryEquipment({path,request,env,deps});if(equipment)return equipment;
   const leveling=await handleMercenaryLevel({path,request,env,deps});if(leveling)return leveling;

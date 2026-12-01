@@ -55,9 +55,11 @@ export function jointCoinDebit(DB,userId,amount,reason){
     p('UPDATE users SET coin=coin-CAST(? AS BIGINT) WHERE id=? AND coin>=?',amount,userId,amount),
     ...(amount?[p('INSERT INTO coin_logs(user_id,change_amount,balance_after,reason) SELECT id,?,coin,? FROM users WHERE id=?',-amount,reason,userId)]:[]),jointGuardEnd(DB,token)];
 }
-export function jointInventoryChange(DB,userId,itemCode,change,reason,referenceId){
+export function jointInventoryChange(DB,userId,itemCode,change,reason,referenceId,{allowRetiredDebit=false}={}){
   if(!/^[A-Z0-9_]{1,80}$/.test(itemCode)||!Number.isSafeInteger(change)||!change||Math.abs(change)>1e10)throw jointError('JOINT_ITEM','재료 설정을 확인하세요.');
-  const p=(sql,...v)=>DB.prepare(sql).bind(...v),token=crypto.randomUUID(),list=[jointGuard(DB,token,'EXISTS(SELECT 1 FROM inventory_items WHERE code=? AND is_active=1)',[itemCode])];
+  const p=(sql,...v)=>DB.prepare(sql).bind(...v),token=crypto.randomUUID();
+  const active=allowRetiredDebit&&change<0?'':' AND is_active=1';
+  const list=[jointGuard(DB,token,'EXISTS(SELECT 1 FROM inventory_items WHERE code=?'+active+')',[itemCode])];
   if(change<0){list.push(p('UPDATE joint_atomic_guards_v1 SET verified=CASE WHEN EXISTS(SELECT 1 FROM cnine_user_inventory WHERE user_id=? AND item_code=? AND quantity>=?) THEN 1 ELSE 0 END WHERE token=?',userId,itemCode,-change,token));
     list.push(p('UPDATE cnine_user_inventory SET quantity=quantity+?,unseen_quantity=MIN(unseen_quantity,quantity+?),updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND item_code=? AND quantity>=?',change,change,userId,itemCode,-change));
   }else{list.push(p('INSERT INTO cnine_user_inventory(user_id,item_code,quantity,unseen_quantity) VALUES(?,?,?,?) ON CONFLICT(user_id,item_code) DO UPDATE SET quantity=cnine_user_inventory.quantity+excluded.quantity,unseen_quantity=cnine_user_inventory.unseen_quantity+excluded.unseen_quantity,updated_at=CURRENT_TIMESTAMP',userId,itemCode,change,change));}

@@ -133,6 +133,10 @@ document.addEventListener('click',event=>{
  const b=event.target.closest('button');if(!b)return;
  if(b.dataset.close){$('#'+b.dataset.close).close();if(b.dataset.close==='confirmDialog')transferInput=null;return;}
  if(busy)return;
+ if(b.id==='openRecycling'&&state){
+  void import('./recycling.mjs?v=20261129-common').then(module=>module.openEquipmentRecycling(state.accountId,refresh)).catch(error=>notify(error.message,true));
+  return;
+ }
  if(b.dataset.merc)selectMerc(b.dataset.merc);
  if(b.dataset.mode){mode=b.dataset.mode;selected=null;transferInput=null;$('#confirmDialog').close();render();}
  if(b.dataset.view){view=b.dataset.view;selected=null;renderInventory();renderInspection();scheduleRefresh();}

@@ -1,0 +1,65 @@
+{
+  "scenarios": [
+    {
+      "width": 1440,
+      "height": 960,
+      "engine": "chromium",
+      "tiers": [
+        1,
+        9
+      ],
+      "lost": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "engine": "webkit",
+      "tiers": [
+        5,
+        5
+      ]
+    },
+    {
+      "width": 320,
+      "height": 680,
+      "engine": "chromium",
+      "tiers": [
+        4,
+        6
+      ]
+    }
+  ],
+  "displayedPercentages": [
+    "25.13%",
+    "20.1%",
+    "15.08%",
+    "12.06%",
+    "10.05%",
+    "7.04%",
+    "5.02%",
+    "3.01%",
+    "2.01%",
+    "0.5%"
+  ],
+  "checks": [
+    "normal armory entry and all-stage pagination",
+    "one common shard icon and wallet",
+    "mixed-tier selection and tier-based yield",
+    "cancel and confirm",
+    "insufficient funds",
+    "displayed odds for 50 outcomes",
+    "no tier or slot selection for fusion",
+    "server draw, result artwork and remaining shard balance",
+    "lost response, reload and identical inventory receipt",
+    "no horizontal overflow and confirmation contrast"
+  ],
+  "screenshots": [
+    "desktop-fusion.png",
+    "mobile-dismantle.png",
+    "mobile-fusion-result.png"
+  ],
+  "reads": 28,
+  "writes": 7,
+  "errors": [],
+  "missing": []
+}

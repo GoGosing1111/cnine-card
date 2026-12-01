@@ -1,0 +1,123 @@
+.storage-actions, .workshop-entry { display: flex; align-items: center; gap: 6px; }
+.workshop-entry { white-space: nowrap; }
+.workshop-entry img { object-fit: contain; }
+.recycling-dialog, .recycling-confirm {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: #536987 #152133;
+  overscroll-behavior: contain;
+}
+.recycling-dialog {
+  --bench-gutter: clamp(14px, 2.5vw, 26px);
+  width: min(810px, calc(100vw - 24px));
+  padding: var(--bench-gutter);
+}
+.recycling-dialog header {
+  min-height: 96px;
+  margin: calc(2px - var(--bench-gutter)) calc(2px - var(--bench-gutter)) 14px;
+  padding: 12px calc(var(--bench-gutter) - 2px);
+  border-bottom: 1px solid #3f5369;
+  background: #101922 url('/assets/ui/mercenary-equipment/recycling/workbench.webp') center 51% / cover no-repeat;
+}
+.recycling-dialog h2, .recycling-confirm h2 { font-size: clamp(22px, 3vw, 28px); }
+.recycling-dialog h3 { font-size: 16px; }
+.recycling-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.recycling-modes button {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 68px; padding: 2px 10px; border: 1px solid var(--line);
+  background: #101d2a; color: var(--muted); font-weight: 700;
+}
+.recycling-modes img { object-fit: contain; }
+.recycling-modes button[aria-pressed="true"] { border-color: #99b7cc; color: var(--text); background: #203448; }
+.recycling-modes button:hover:enabled, .recycling-choice:hover { background-color: #24374b; }
+.recycling-tierbar {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 18px 0; margin-bottom: 16px; border-bottom: 1px solid var(--line);
+}
+.recycling-tierbar label { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.recycling-tierbar select { width: auto; max-width: 100%; color: var(--text); font-weight: 650; }
+.recycling-balance { display: flex; align-items: center; gap: 7px; }
+.recycling-balance small, .recycling-reward span { display: block; color: var(--muted); font-size: 13px; }
+.recycling-balance strong { display: block; color: #b9e8f5; font-size: 21px; line-height: 1.2; }
+.recycling-tierbar [hidden] { display: none; }
+.recycling-cost small { display: block; font-size: 13px; color: var(--muted); }
+.recycling-cost strong { font-size: 17px; }
+.recycling-pool-summary { margin: 0 0 9px; font-size: 13px; color: var(--muted); }
+.recycling-choices.recycling-odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; }
+.recycling-odds-row { display: flex; align-items: center; gap: 6px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.recycling-odds-row img { width: 32px; height: 32px; object-fit: contain; }
+.recycling-odds-row span { flex: 1; min-width: 0; }
+.recycling-odds-row small, .recycling-odds-row b { display: block; }
+.recycling-odds-row small { color: var(--muted); font-size: 11px; }
+.recycling-odds-row b { font-size: 13px; line-height: 1.3; }
+.recycling-odds-row strong { color: #b9e8f5; font-size: 14px; }
+.recycling-odds .recycling-empty { grid-column: 1 / -1; }
+.recycling-bench { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.recycling-pick-heading, .recycling-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.recycling-pick-heading { min-height: 44px; padding-bottom: 7px; }
+.recycling-pick-heading select { width: auto; min-height: 38px; }
+.recycling-choices { max-height: 315px; overflow: auto; overscroll-behavior: contain; padding: 2px 4px 2px 2px; scrollbar-color: #536987 #152133; }
+.recycling-choice {
+  display: flex; align-items: center; gap: 10px; min-height: 59px; padding: 5px 9px;
+  border: 1px solid transparent; border-bottom-color: var(--line); cursor: pointer;
+}
+.recycling-choice:has(input:checked) { background: #213747; border-color: #9ab9cb; }
+.recycling-choice:focus-within { outline: 2px solid var(--lime); outline-offset: -2px; }
+.recycling-choice img { width: 46px; height: 46px; object-fit: contain; flex-shrink: 0; }
+.recycling-choice span { min-width: 0; flex: 1; }
+.recycling-choice b, .recycling-choice small { display: block; }
+.recycling-choice b { font-size: 14px; }
+.recycling-choice small { margin-top: 1px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.recycling-choice input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--lime); }
+.recycling-empty { padding: 20px 8px; font-size: 14px; color: var(--muted); }
+.recycling-order { padding: 16px; background: #162535; border: 1px solid #3f5369; }
+.recycling-order h3 { color: var(--muted); font-size: 14px; }
+.recycling-reward { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 16px; text-align: center; }
+.recycling-reward img { width: 112px; height: 112px; object-fit: contain; }
+.recycling-reward strong { display: block; font-size: 18px; line-height: 1.4; word-break: keep-all; }
+.recycling-reward span { margin-top: 4px; }
+.recycling-total { border-top: 1px solid var(--line); padding: 10px 0 4px; font-size: 14px; }
+.recycling-condition { margin: 4px 0 12px; min-height: 1.5em; color: var(--muted); font-size: 13px; }
+.recycling-condition.short { color: var(--danger); }
+#recyclingSubmit { width: 100%; }
+.recycling-dialog .ui-button.primary, .recycling-confirm .ui-button.primary {
+  background-color: var(--lime); background-clip: padding-box;
+}
+.recycling-dialog .ui-button.primary:disabled {
+  opacity: 1; filter: none; border-image: var(--panel) 48 fill / 16px stretch;
+  background-color: #172635;
+  color: var(--muted); -webkit-text-fill-color: var(--muted);
+}
+.recycling-feedback:empty { display: none; }
+.recycling-feedback { margin: 0 0 12px; color: var(--lime); font-size: 14px; font-weight: 650; }
+.recycling-feedback.error { color: var(--danger); }
+.recycling-confirm { width: min(460px, calc(100vw - 24px)); padding: 20px; }
+.recycling-confirm p { margin: 12px 0; color: var(--muted); font-size: 15px; }
+.recycling-confirm ul { list-style: none; margin: 0; padding: 0; max-height: 28dvh; overflow: auto; }
+.recycling-confirm li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+@media (max-width: 600px) {
+  .recycling-dialog { --bench-gutter: 12px; width: calc(100vw - 12px); max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); }
+  .recycling-dialog header { min-height: 60px; padding-block: 6px; margin-bottom: 8px; }
+  .recycling-bench { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .recycling-modes button { min-height: 52px; gap: 5px; font-size: 14px; }
+  .recycling-modes img { width: 41px; height: 41px; }
+  .recycling-tierbar { padding: 10px 0; margin-bottom: 6px; gap: 8px; }
+  .recycling-tierbar label { display: block; white-space: normal; min-width: 0; }
+  .recycling-tierbar select { display: block; }
+  .recycling-pick-heading select { min-height: 44px; }
+  .recycling-balance { gap: 4px; flex-shrink: 0; }
+  .recycling-balance img { width: 30px; height: 30px; }
+  .recycling-balance small { font-size: 12px; }
+  .recycling-balance strong { font-size: 18px; }
+  .recycling-choices { max-height: clamp(135px, 27dvh, 240px); }
+  .recycling-odds-row { min-height: 41px; }
+  .recycling-order { padding: 10px 12px; }
+  .recycling-reward { flex-direction: row; padding: 3px 0 7px; text-align: left; }
+  .recycling-reward img { width: 56px; height: 56px; }
+  .recycling-reward strong { font-size: 16px; }
+  .recycling-total { padding-top: 6px; }
+  .recycling-condition { margin: 1px 0 6px; }
+}
+@media (max-width: 365px) {
+  .recycling-choices.recycling-odds { grid-template-columns: 1fr; }
+}

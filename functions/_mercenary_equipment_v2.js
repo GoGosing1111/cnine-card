@@ -88,25 +88,48 @@ export async function attachMercenaryEquipment(env,snapshots,mode){
  if(!snapshots.size)return snapshots;const selections=new Map([...snapshots].map(([id,v])=>[id,(Array.isArray(v)?v:[v]).map(m=>m.code)])),equipment=await mercenaryEquipmentRuntimes(env,[...snapshots.keys()],mode,{selections}),attach=(id,m)=>{const gear=equipmentForMercenary(equipment,id,m.code);return gear?.items.length?{...m,equipment:gear}:m;};
  return new Map([...snapshots].map(([id,v])=>[id,Array.isArray(v)?v.map(m=>attach(id,m)):attach(id,v)]));
 }
-async function inventoryPage(env,id,catalog,record,options){
+export async function mercenaryEquipmentInventoryPage(env,id,catalog,record,options,{limit=120,recycling=false}={}){
  if(options.owner&&!['free','self','other'].includes(options.owner)||options.slot&&!SLOTS.includes(options.slot))throw jointError('MERCENARY_EQUIPMENT_FILTER','장비 필터를 확인하세요.');
  const cursor=options.cursor||'',match=cursor.match(/^([1-9][0-9]{0,8}):([1-9][0-9]{0,17})$/);if(cursor&&!match)throw jointError('MERCENARY_EQUIPMENT_CURSOR','장비 목록을 다시 불러오세요.');
- const boundary=match?Number(match[1]):Number.MAX_SAFE_INTEGER,limit=120,args=[];
+ const boundary=match?Number(match[1]):Number.MAX_SAFE_INTEGER,args=recycling?[id]:[];
  let defs=catalog.filter(i=>Number(i.is_active)===1&&Number(i.is_public)===1&&Number(i.id)<=boundary);if(options.slot)defs=defs.filter(i=>i.slot===options.slot);if(options.query){const query=String(options.query).slice(0,80).toLowerCase();defs=defs.filter(i=>{const gear=mercenaryEquipmentDefinition(i.code);return (gear?.individualEffects?[i.name,gear.family,gear.passiveName,gear.tierLabel].join(' '):i.name).toLowerCase().includes(query);});}
  const wearerIds=[];for(const [code,modes]of Object.entries(record.state.loadouts))for(const v of Object.values(modes))for(const instanceId of Object.values(v))if(instanceId)wearerIds.push([instanceId,code]);
+ if(recycling&&record.raw===null){
+  for(const mode of Object.values(record.legacy)){
+   for(const instanceId of Object.values(mode.slots))if(instanceId)wearerIds.push([instanceId,null]);
+  }
+ }
  const ids=[...new Set(wearerIds.filter(([,code])=>options.owner==='self'?code===options.mercenaryCode:options.owner==='other'?code!==options.mercenaryCode:true).map(([i])=>i))];
  if((options.owner==='self'||options.owner==='other')&&!ids.length)return {rows:[],nextCursor:null};
- if(options.owner)args.push(...ids);
- const parts=defs.map(i=>{args.push(id,i.id);let where='';if(match&&Number(i.id)===boundary){where+=' AND x.id<?';args.push(match[2]);}if(options.owner&&ids.length){where+=` AND CAST(x.id AS TEXT) ${options.owner==='free'?'NOT IN':'IN'} (SELECT id FROM worn)`;}return `SELECT * FROM (SELECT x.id,x.equipment_id FROM user_equipment_instances x WHERE x.user_id=? AND x.equipment_id=?${where} ORDER BY x.id DESC LIMIT ${limit+1}) part`;});
+ let wornSql='SELECT CAST(NULL AS TEXT) WHERE 1=0';
+ if(options.owner&&ids.length){
+  if(recycling){
+   wornSql=env.DB.dialect==='postgres'?'SELECT value FROM jsonb_array_elements_text(?::jsonb)':'SELECT value FROM json_each(?)';
+   args.push(JSON.stringify(ids));
+  }else{
+   wornSql='VALUES '+ids.map(()=>'(CAST(? AS TEXT))').join(',');args.push(...ids);
+  }
+ }
+ const parts=defs.map(item=>{
+  if(!recycling)args.push(id);
+  args.push(item.id);
+  let where=recycling?' AND NOT EXISTS(SELECT 1 FROM user_equipment_loadout l WHERE l.user_id=x.user_id AND l.instance_id=x.id)':'';
+  if(match&&Number(item.id)===boundary){
+   where+=' AND x.id<?';args.push(match[2]);
+  }
+  if(options.owner&&ids.length)where+=` AND CAST(x.id AS TEXT) ${options.owner==='free'?'NOT IN':'IN'} (SELECT id FROM worn)`;
+  return `SELECT * FROM (SELECT x.id,x.equipment_id FROM user_equipment_instances x WHERE x.user_id=${recycling?'(SELECT user_id FROM owner_filter)':'?'} AND x.equipment_id=?${where} ORDER BY x.id DESC LIMIT ${limit+1}) part`;
+ });
  if(!parts.length)return {rows:[],nextCursor:null};
  // Every branch is a bounded covering-index seek; never scan millions of account copies.
- const page=(await env.DB.prepare(`WITH worn(id) AS (${options.owner&&ids.length?'VALUES '+ids.map(()=>'(CAST(? AS TEXT))').join(','):'SELECT CAST(NULL AS TEXT) WHERE 1=0'}), candidates AS (${parts.join(' UNION ALL ')}), page AS (SELECT id,equipment_id FROM candidates ORDER BY equipment_id DESC,id DESC LIMIT ${limit+1}) SELECT ${gearColumns} FROM page l JOIN user_equipment_instances x ON x.id=l.id JOIN character_equipment_items i ON i.id=x.equipment_id ${gearJoins} ORDER BY x.equipment_id DESC,x.id DESC`).bind(...args).all()).results;
+ const ownerFilter=recycling?'owner_filter(user_id) AS (SELECT CAST(? AS BIGINT)), ':'';
+ const page=(await env.DB.prepare(`WITH ${ownerFilter}worn(id) AS (${wornSql}), candidates AS (${parts.join(' UNION ALL ')}), page AS (SELECT id,equipment_id FROM candidates ORDER BY equipment_id DESC,id DESC LIMIT ${limit+1}) SELECT ${gearColumns} FROM page l JOIN user_equipment_instances x ON x.id=l.id JOIN character_equipment_items i ON i.id=x.equipment_id ${gearJoins} ORDER BY x.equipment_id DESC,x.id DESC`).bind(...args).all()).results;
  const rows=page.slice(0,limit),last=rows.at(-1);return {rows,nextCursor:page.length>limit?`${last.equipment_id}:${last.instance_id}`:null};
 }
 export async function mercenaryEquipmentState(env,user,options={}){
  const records=await readMercenaryEquipmentRecords(env,[user.id]),record=records.get(Number(user.id));
  const [pve,pvp,catalog]=await Promise.all([mercenaryEquipmentRuntimes(env,[user.id],'PVE',{records}),mercenaryEquipmentRuntimes(env,[user.id],'PVP',{records}),env.DB.prepare(`SELECT id,code,name,slot,is_active,is_public FROM character_equipment_items WHERE code IN (${SQL_CODES})`).all()]);
- const page=await inventoryPage(env,user.id,catalog.results,record,options),advanced=await readForgeAdvancedForLevels(env.DB,page.rows),items=page.rows.map(row=>gearItem(row,user.id,advanced));
+ const page=await mercenaryEquipmentInventoryPage(env,user.id,catalog.results,record,options),advanced=await readForgeAdvancedForLevels(env.DB,page.rows),items=page.rows.map(row=>gearItem(row,user.id,advanced));
  const loadouts={PVE:pve.get(Number(user.id)),PVP:pvp.get(Number(user.id))},equippedItems=new Map();for(const mode of ['PVE','PVP'])for(const r of Object.values(loadouts[mode].byMercenary))for(const item of r.items)equippedItems.set(item.instanceId,item);
  const visible=new Map(catalog.results.filter(i=>user.role==='OWNER'||Number(i.is_public)===1&&Number(i.is_active)===1).map(i=>[i.code,i]));
  const regions=[...LEGION_REGIONS.map(({id,name,accent,setName,two,four})=>({id,name,accent,setName,two,four,modes:['PVE']})),...ASCENDANT_EQUIPMENT_SETS.filter(set=>MERCENARY_EQUIPMENT_CATALOG.some(i=>i.setId===set.setId&&visible.has(i.code)))];
