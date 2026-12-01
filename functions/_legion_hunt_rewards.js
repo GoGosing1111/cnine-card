@@ -29,7 +29,8 @@ export async function claimLegionHuntReward(env,user,{key,before,run,policyRaw,r
 export async function settleLegionHuntRewards(env,user,{key,before,run,policyRaw,regionPolicyRaw=null}){
   const result=run.state.receipt;
   if(run.liveRewards&&Number.isFinite(run.state.startedAt)&&['CLEAR','DEFEAT','TIME_LIMIT'].includes(result.reason)){
-    const ticket=await cowTicketOutcome(env,user.id,'LEGION_SOLO',run.state.id);
+    const finishedAt=run.state.startedAt+(result.combatMs||0);
+    const ticket=await cowTicketOutcome(env,user.id,'LEGION_SOLO',run.state.id,finishedAt);
     if(run.entry?.status==='CONSUMED'){
       const blueprint=await activeBlueprintDrop(env,drawBlueprintDrop('LEGION'),run.state.id);
       if(blueprint)result.inventory=[...result.inventory,{...blueprint,code:'INVENTORY_ITEM:'+blueprint.code}];

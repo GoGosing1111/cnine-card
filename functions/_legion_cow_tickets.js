@@ -1,4 +1,4 @@
-import {COW_TICKETS,COW_TICKET_ONE_IN_PER_KIND} from '../shared/legion-cow-room.mjs';
+import {COW_TICKETS,COW_TICKET_ONE_IN_PER_KIND,cowTicketDropMultiplier} from '../shared/legion-cow-room.mjs';
 import {readRuntimeData,cacheRuntimeData} from './_runtime_data_cache.js';
 import {jointError} from './_joint_request.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
@@ -7,6 +7,8 @@ export const COW_DRAW_KEY='legion_cow_draw_seed_v1';
 const sql=(db,query,...args)=>db.prepare(query).bind(...args);
 const utf8=new TextEncoder();
 const originalBuckets=400;
+// Pair each legacy bucket with an equally likely half for fractional multipliers.
+const wordLimit=2**32-(2**32%(2*originalBuckets));
 const keepOneIn=COW_TICKET_ONE_IN_PER_KIND/originalBuckets;
 const byteLimit=256-(256%keepOneIn);
 let lastSeed,signingKey;
@@ -16,9 +18,9 @@ async function drawKey(seed){
   lastSeed=seed;signingKey=key;return key;
 }
 
-// A keyed draw stays identical across retries. Misses need no per-battle row.
+// A battle keeps its draw rank across retries. The award receipt preserves a win after expiry.
 // Only the server's settled battle identity enters the draw.
-async function drawCowTicket(env,userId,source,eventId){
+async function drawCowTicket(env,userId,source,eventId,at){
   let seed=readRuntimeData(env,COW_DRAW_KEY);
   if(seed===undefined){
     seed=(await sql(env.DB,'SELECT value FROM app_meta WHERE key=?',COW_DRAW_KEY).first())?.value||null;
@@ -28,35 +30,39 @@ async function drawCowTicket(env,userId,source,eventId){
   const identity=JSON.stringify([Number(userId),source,String(eventId)]);
   const key=await drawKey(seed);
   let bytes=await crypto.subtle.sign('HMAC',key,utf8.encode(identity));
-  let ticket=null;
-  // Retain one fifth of each original ticket's wins, so an old miss stays a miss on retry.
+  let ticket=null,halfBucket=0;
   for(;;){
     const hash=new DataView(bytes);
     let offset=0;
     while(!ticket&&offset<hash.byteLength){
       const value=hash.getUint32(offset);
       offset+=4;
-      if(value>=4294967200)continue;
+      if(value>=wordLimit)continue;
       const bucket=value%originalBuckets;
       if(bucket>1)return null;
       ticket=bucket===0?COW_TICKETS.solo:COW_TICKETS.party;
+      halfBucket=Math.floor(value/originalBuckets)%2;
     }
     // Use independent bytes from the same digest. Reject the uneven tail before taking modulo.
     for(;offset<hash.byteLength;offset++){
       const gate=hash.getUint8(offset);
-      if(gate<byteLimit)return {ticket,awarded:gate%keepOneIn===0};
+      if(gate<byteLimit){
+        // Base wins occupy ranks 0 and 0.5. The event also admits 1, 1.5 and 2.
+        const rank=gate%keepOneIn+halfBucket/2;
+        return {ticket,awarded:rank<cowTicketDropMultiplier(at)};
+      }
     }
     bytes=await crypto.subtle.sign('HMAC',key,bytes);
   }
 }
 
-export async function cowTicketOutcome(env,userId,source,eventId){
-  const draw=await drawCowTicket(env,userId,source,eventId);
+export async function cowTicketOutcome(env,userId,source,eventId,at=Date.now()){
+  const draw=await drawCowTicket(env,userId,source,eventId,at);
   return draw?.awarded?draw.ticket:null;
 }
 
-export async function cowTicketAward(env,userId,source,eventId,{guard='1=1',values=[]}={}){
-  const draw=await drawCowTicket(env,userId,source,eventId);
+export async function cowTicketAward(env,userId,source,eventId,{guard='1=1',values=[],at=Date.now()}={}){
+  const draw=await drawCowTicket(env,userId,source,eventId,at);
   if(!draw)return {ticket:null,statements:[]};
   const {ticket}=draw,db=env.DB;
   const digest=await crypto.subtle.digest('SHA-256',utf8.encode(String(eventId)));

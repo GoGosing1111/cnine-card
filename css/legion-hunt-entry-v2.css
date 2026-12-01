@@ -66,3 +66,5 @@ html:has(.legion-hunt-portal[open]){overflow:hidden}
 }
 
 .legion-hunt-portal[data-phase=loading] .legion-intro{background-image:none}
+.legion-hunt-portal .legion-cow-event-banner{display:block;width:100%;margin-top:14px;padding:0;overflow:hidden;border:1px solid #9e8055;border-radius:5px;background:#12131b;cursor:zoom-in}
+.legion-cow-event-banner img{display:block;width:100%;height:auto}

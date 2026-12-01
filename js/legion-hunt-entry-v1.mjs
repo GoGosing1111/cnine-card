@@ -1,4 +1,4 @@
-import {COW_AREA,COW_TICKET_ONE_IN_PER_KIND} from '../shared/legion-cow-room.mjs?ticketRate=20261121';
+import {COW_AREA,COW_TICKET_ONE_IN_PER_KIND,cowTicketDropMultiplier} from '../shared/legion-cow-room.mjs?ticketRate=20261203';
 import {legionHuntEnergyText,legionHuntEnergyView,legionRechargeLabel,legionRechargeMs} from '../shared/legion-hunt-energy-v1.mjs?v=20261129-recovery';
 import {CONTENT_ENERGY_RECHARGE_MS as LEGION_BASE} from '../shared/content-energy-v1.mjs';
 import {jointAccountRequest} from './joint-account-transport.mjs';
@@ -24,6 +24,7 @@ export function createHuntEntry({request=jointAccountRequest,render,enter,dispos
   const update=next=>{state={...state,...next};render(state);};
   return {
     get state(){return state;},
+    serverNow(){return Date.now()+serverOffset;},
     energy(){const e=state.data?.entries;return e?.maximum?{...e,...legionHuntEnergyView(e,{at:Date.now()+serverOffset,maximum:e.maximum})}:e;},
     async refresh(priorRecovery=null){
       const token=++revision;update({phase:'loading',data:null,error:''});
@@ -76,6 +77,7 @@ export function openLegionHunt(button){
         <div class="legion-conditions"><span>토벌 진행 <strong class="legion-limit"></strong></span><span><b class="legion-entries"></b></span><span>판당 최대 코인 <strong data-hunt-coin-cap>—</strong></span></div>
         <p class="legion-coin-note" data-hunt-coin-note>몬스터를 잡을 때마다 코인을 자동 습득합니다. 보너스를 포함한 상한입니다.</p>
         <div class="legion-drop-guide"><div class="legion-pickup-symbol" aria-hidden="true"><i></i><svg viewBox="0 0 32 40"><path d="M6 2v28l7-7 7 12 5-3-7-12h11z"/></svg></div><div><b>전리품은 직접 눌러 획득</b><p>필드에 나타난 아이템을<br>사라지기 전에 챙기세요.</p></div></div>
+        <button class="legion-cow-event-banner" data-hunt-cow-poster type="button" hidden><img alt="군단토벌 카우방 솔로·파티 입장권 드랍률 2.5배(250%) · 12월 3일까지"></button>
         <button class="legion-poster-link" data-hunt-poster type="button"><img alt="군단토벌 공식 포스터"><span><small>군단토벌 · 잊혀진 섬</small><b>콘텐츠 소개 보기</b></span><span aria-hidden="true">↗</span></button>
         <footer class="legion-entry-footer"><p class="legion-entry-status" role="status" aria-live="polite">저장된 편성을 불러오는 중입니다.</p><button type="button" class="legion-enter" data-hunt-enter disabled>편성 불러오는 중</button><small data-hunt-reward-mode></small></footer>
       </aside>
@@ -89,7 +91,7 @@ export function openLegionHunt(button){
     if(rewardsChanged){rewardsChanged=false;window.dispatchEvent(new Event('cnine:account-mutation'));}
     find('.legion-play').hidden=true;find('.legion-lobby').hidden=false;dialog.dataset.phase='lobby';
   };
-  let drawnData,drawnRegion;
+  let drawnData,drawnRegion,drawnCowMultiplier;
   const render=state=>{
     dialog.dataset.phase=state.phase;
     if(state.phase==='battle')return;
@@ -97,9 +99,10 @@ export function openLegionHunt(button){
     const expansion=data?.regionExpansion,region=expansion?.regions.find(r=>r.id===state.regionId);
     const cow=region?.id===COW_AREA;
     const choices=cow?expansion.difficulties.filter(d=>d.id==='calamity'):region?expansion.difficulties:data?.difficulties||[];
-    const redraw=data!==drawnData||state.regionId!==drawnRegion||!dialog.hasAttribute('data-difficulty');
+    const cowMultiplier=data?cowTicketDropMultiplier(controller.serverNow()):1;
+    const redraw=data!==drawnData||state.regionId!==drawnRegion||cowMultiplier!==drawnCowMultiplier||!dialog.hasAttribute('data-difficulty');
     if(redraw){
-      drawnData=data;drawnRegion=state.regionId;
+      drawnData=data;drawnRegion=state.regionId;drawnCowMultiplier=cowMultiplier;
       dialog.classList.toggle('has-regions',!!expansion?.regions.length);
       find('.legion-regions').hidden=!expansion?.regions.length;
       find('.legion-regions').innerHTML=(expansion?.regions||[]).map((r,i)=>`<button type="button" data-hunt-region="${escape(r.id)}" aria-pressed="${r.id===state.regionId}" style="--region-art:url('${escape(imagePath(r.background))}');--region-accent:${escape(r.accent)}"><small>REGION 0${i+1}</small><strong>${escape(r.name)}</strong><span>${escape(r.setRole)}</span></button>`).join('')+(expansion?.regions.length?`<button type="button" data-hunt-region="legacy" aria-pressed="${!region}"><small>ORIGINAL</small><strong>잊혀진 섬</strong><span>기존 군단토벌</span></button>`:'');
@@ -114,11 +117,16 @@ export function openLegionHunt(button){
       const oldNames=['군단 조우','끊임없는 증원','끝까지 생존','태고의 수호자'],oldSprites=['ember-mantis-sd-v2.png','mossback-tortoise-sd-v2.png','cobalt-bat-sd-v2.png','ancient-forge-warden-boss-sd-v2.png'];
       [...dialog.querySelectorAll('.legion-route>div')].forEach((el,i)=>{const m=region?(i===3?region.boss:region.monsters[i]):null;el.querySelector('b').textContent=m?.name||oldNames[i];if(data)el.querySelector('img').src=imagePath(m?.sprite||art+'monsters/'+oldSprites[i]);});
       find('[data-hunt-poster]').hidden=!data||!!region;
+      const eventBanner=find('[data-hunt-cow-poster]'),eventImage=eventBanner.firstElementChild;
+      eventBanner.hidden=cowMultiplier===1;
+      if(cowMultiplier>1&&!eventImage.hasAttribute('src'))eventImage.src='/assets/ui/legion-cow-room/ticket-event-20261203.webp';
+      const posterView=find('.legion-poster-view');
+      if(eventBanner.hidden&&posterView.open&&find('.legion-poster-view img').src===eventImage.src)posterView.close();
       const posterThumbnail=find('[data-hunt-poster] img');
       if(data&&!region&&!posterThumbnail.hasAttribute('src'))posterThumbnail.src=art+'posters/legion-hunt-forgotten-island-v3.png';
       find('.legion-region-loot').hidden=!region;
       if(cow){
-        const perTicketPercent=100/COW_TICKET_ONE_IN_PER_KIND;
+        const perTicketPercent=100*cowMultiplier/COW_TICKET_ONE_IN_PER_KIND;
         find('.legion-region-loot').innerHTML=`<h2>카우방 전리품</h2><p>활성 군단토벌 지역 한 곳의 재앙 전리품이 등장합니다. 아이템·장비 드랍률 150%, 판당 최대 5조 코인.</p><p>군단토벌과 PVE 전투 정산 시 카우방 입장권 획득 확률은 총 ${2*perTicketPercent}%입니다(솔로·파티 각각 ${perTicketPercent}%).</p>`;
       }else if(region){
         const gear=expansion.equipment.filter(i=>i.regionId===region.id);
@@ -174,6 +182,7 @@ export function openLegionHunt(button){
   },dispose:()=>{clearInterval(energyTimer);clearFrame();window.removeEventListener('message',onMessage);dialog.close();dialog.remove();active=null;button?.focus({preventScroll:true});}});
   energyTimer=setInterval(()=>{
     const state=controller.state;if(state.phase!=='lobby'||!state.data)return;
+    if(cowTicketDropMultiplier(controller.serverNow())!==drawnCowMultiplier)render(state);
     if(state.regionId===COW_AREA)return;
     const energy=controller.energy();if(!energy?.maximum)return;
     if(energy.rechargeMs!==displayRechargeMs)render({...state,data:{...state.data,entries:energy}});
@@ -196,9 +205,10 @@ export function openLegionHunt(button){
     if(target.hasAttribute('data-hunt-close'))controller.close();
     else if(target.hasAttribute('data-hunt-refresh'))void controller.refresh();
     else if(target.hasAttribute('data-hunt-enter'))controller.enter();
-    else if(target.hasAttribute('data-hunt-poster')){
-      find('.legion-poster-view img').src=find('[data-hunt-poster] img').src;
-      find('.legion-poster-view').showModal();
+    else if(target.matches('[data-hunt-poster], [data-hunt-cow-poster]')){
+      const source=target.querySelector('img'),viewer=find('.legion-poster-view'),image=viewer.querySelector('img');
+      image.src=source.src;image.alt=source.alt;
+      viewer.setAttribute('aria-label',source.alt);viewer.showModal();
     }
     else if(target.hasAttribute('data-hunt-poster-close'))find('.legion-poster-view').close();
     else if(target.dataset.huntDifficulty){const id=target.dataset.huntDifficulty;controller.select(id);dialog.querySelector('[data-hunt-difficulty="'+id+'"]')?.focus({preventScroll:true});}

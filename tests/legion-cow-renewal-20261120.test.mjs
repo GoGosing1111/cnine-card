@@ -39,7 +39,7 @@ test('one solo and one party win in 2,000 equally likely outcomes, with unbiased
   await exec(f,'INSERT INTO app_meta(key,value) VALUES(?,?)',COW_DRAW_KEY,'odds-fixture');
   const bytes=new ArrayBuffer(32),words=new DataView(bytes);
   const sign=t.mock.method(crypto.subtle,'sign',async()=>bytes);
-  const roll=()=>cowTicketOutcome(f.env,2,'PVE_HUNT','test-battle');
+  const roll=()=>cowTicketOutcome(f.env,2,'PVE_HUNT','test-battle',Date.UTC(2026,10,29));
   const counts={solo:0,party:0,miss:0};
   for(let first=0;first<400;first++){
     for(let second=0;second<5;second++){
@@ -59,7 +59,49 @@ test('one solo and one party win in 2,000 equally likely outcomes, with unbiased
   sign.mock.mockImplementationOnce(async()=>tail.buffer);words.setUint8(0,0);
   assert.equal(await roll(),COW_TICKETS.solo);
 });
+test('2.5x ticket event has exact equal odds at both KST boundaries',async t=>{
+  const f=await legionFixture();t.after(f.close);
+  await exec(f,'INSERT INTO app_meta(key,value) VALUES(?,?)',COW_DRAW_KEY,'event-odds');
+  const bytes=new ArrayBuffer(32),words=new DataView(bytes);
+  t.mock.method(crypto.subtle,'sign',async()=>bytes);
+  const opens=Date.UTC(2026,10,30,15),closes=Date.UTC(2026,11,3,15);
+  for(const [at,wins] of [[opens-1,2],[opens,5],[closes-1,5],[closes,2]]){
+    const counts={solo:0,party:0,miss:0};
+    for(let word=0;word<800;word++){
+      words.setUint32(0,word);
+      for(let gate=0;gate<5;gate++){
+        words.setUint8(4,gate);
+        const ticket=await cowTicketOutcome(f.env,2,'LEGION_SOLO','settled-battle',at);
+        if(ticket===COW_TICKETS.solo)counts.solo++;
+        else if(ticket===COW_TICKETS.party)counts.party++;
+        else{assert.equal(ticket,null);counts.miss++;}
+      }
+    }
+    assert.deepEqual(counts,{solo:wins,party:wins,miss:4000-2*wins});
+  }
+});
+test('event-only solo and party awards replay after expiry without a second grant',async t=>{
+  const f=await jointFixture(t,{postgres:true});
+  await exec(f,'INSERT INTO app_meta(key,value) VALUES(?,?)',COW_DRAW_KEY,'event-replay');
+  const bytes=new ArrayBuffer(32),words=new DataView(bytes);
+  t.mock.method(crypto.subtle,'sign',async()=>bytes);
+  const closes=Date.parse('2026-12-04T00:00:00+09:00');
+  words.setUint8(4,2);
+  for(const [kind,bucket] of [['solo',0],['party',1]]){
+    words.setUint32(0,bucket);
+    const id='event-'+kind;
+    const award=at=>cowTicketAward(f.env,7,'PVE_SWEEP',id,{at});
+    const first=await award(closes-1);
+    assert.equal(first.ticket.code,COW_TICKETS[kind].code);
+    await f.DB.batch(first.statements);
+    await f.DB.batch((await award(closes-1)).statements);
+    assert.deepEqual(await award(closes),{ticket:first.ticket,statements:[]});
+    assert.equal(await cowTicketCount(f.DB,7,kind),1);
+    assert.equal((await cowTicketAward(f.env,7,'PVE_SWEEP','later-'+kind,{at:closes})).ticket,null);
+  }
+});
 test('a pre-change winning settlement replays its original receipt after its bucket becomes a miss',async t=>{
+  t.mock.method(Date,'now',()=>Date.UTC(2026,10,29));
   const f=await jointFixture(t,{postgres:true}),seed='historical-ticket-fixture';
   await exec(f,'INSERT INTO app_meta(key,value) VALUES(?,?)',COW_DRAW_KEY,seed);
   const source='PVE_SWEEP',id=winningId(7,source,401,seed);

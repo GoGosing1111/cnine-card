@@ -2,7 +2,7 @@
   "textNewlines": "LF",
   "sourceHashes": {
     "packaging/onestore/web/client-patch.json": "279c314277477da1afb831b8afd3efa9ae2b902eed9a8eeb42145c49b89ac903",
-    "index.html": "4752845c442a1e9ebda62ff0ba94295c4c960fe4e526dd9ca4092633e87d76e5",
+    "index.html": "6c7349b616d56fd6b84ab179820d246d3a9a3f1c55f29819ffedc925ccd8def3",
     "js/app.js": "735bb0c2014d017dcd0f2abf894a3a16b7b9e72d5b3b781abf2689ee10e366b4",
     "js/soopketmon-v21-exact-shell-adapter.js": "6a602b2d76da1bef0f7e97716523c6953453763948be235ed24992ff8b927fc3",
     "js/soopketmon-v21-runtime-router.js": "5612075cee6c1d486b86fe46df2121e5e5449cf3453237f56995560166425e9b",
@@ -33,7 +33,7 @@
     "onestore/h5-policy.js": "654048af9f8e418ae123001beed8ab724d4f23e46988708c1f586b96411e11d3",
     "onestore/h5-sdk.js": "c9e18131d55df5ad36ec1c8bd6bc78f9f1113be8e49cf946f2ed121d58b4ee19",
     "onestore/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27",
-    "onestore/index.html": "d70a4de398741f55115946612679709c68c736e8e284c842b8204a9f998c0498",
+    "onestore/index.html": "999734ec7ef80b3c509a18c998f4ae6efd824bcc5dd0867433d053f5e40dc802",
     "shared/onestore-web-assets-v1.mjs": "6754b8695bd2ef9a7f307e09f20dee321ad089bfd634418b5ccfb1a9c0d497e5"
   }
 }

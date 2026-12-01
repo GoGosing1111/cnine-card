@@ -264,7 +264,7 @@ async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
     if(status==='LOADING')return present(env,r,user,at);
     const us=await eligibleUsers(env,r,policy);
     const tier=r.tier??FIRST_TIER,drops=citadel.policy.tierDrops[tier]??inheritedCitadelDrops(citadel.policy,tier);
-    const [squads,loot,tickets]=await Promise.all([Promise.all(us.map((u,i)=>(deps.citadelSquad||loadSquad)(env,u,r.members[i].selection,deps))),(deps.citadelLoot||citadelLoot)(env,us,drops,tier,area),r.paying?Promise.all(us.map(u=>cowTicketOutcome(env,u.id,'LEGION_PARTY',id))):[]]);
+    const [squads,loot,tickets]=await Promise.all([Promise.all(us.map((u,i)=>(deps.citadelSquad||loadSquad)(env,u,r.members[i].selection,deps))),(deps.citadelLoot||citadelLoot)(env,us,drops,tier,area),r.paying?Promise.all(us.map(u=>cowTicketOutcome(env,u.id,'LEGION_PARTY',id,at))):[]]);
     const built=buildCitadelBattle(squads,crypto.getRandomValues(new Uint32Array(1))[0],tier,area);
     const replayParts=[['header',built.replay],...built.chunks.map((v,i)=>[i,v])];
     for(const [part,v] of replayParts)out.push(put(db,replayKey(r.hostId)+':'+part,await saveReplay(v,id)));
