@@ -27,7 +27,7 @@ export function normalizeWatchRequest(input = {}) {
   if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(size) || size < 1 || size > 200) invalid('랭킹 페이지를 확인하세요.');
   return {userSoopIds,streamerIds,dateGte:input.dateGte,dateLt:input.dateLt,pagination:{page,size},includeStreamerRankings:false};
 }
-export function validateWatchResponse(body, request) {
+export function validateWatchResponse(body, request, {singleViewerDay = false} = {}) {
   const fail = (field, detail) => {
     const error=new SoopWatchError('SOOP_WATCH_BAD_RESPONSE','DK 시청시간 응답을 검증하지 못했습니다.',502);
     error.field=field;
@@ -40,8 +40,16 @@ export function validateWatchResponse(body, request) {
   if (body?.dateGte !== request.dateGte || body?.dateLt !== request.dateLt) {
     fail('period',{start:datePart(body?.dateGte),end:datePart(body?.dateLt),ranking:!!ranking,nestedRanking:!!body?.data?.ranking});
   }
-  if (typeof body?.generatedAt !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/.test(body.generatedAt) || !Number.isFinite(Date.parse(body.generatedAt))) {
-    fail('generatedAt',{date:datePart(body?.generatedAt),parseable:typeof body?.generatedAt==='string' && Number.isFinite(Date.parse(body.generatedAt))});
+  const generatedAt=body?.generatedAt;
+  const parseable=typeof generatedAt==='string' && Number.isFinite(Date.parse(generatedAt));
+  const zoned=parseable && /(?:Z|[+-]\d{2}:\d{2})$/.test(generatedAt);
+  if (!zoned) {
+    // Only the echoed KST interval and the verified viewer row determine a daily reward.
+    // A provider timestamp without a usable offset cannot identify a ranking snapshot.
+    const oneDay=Date.parse(request.dateLt+'T00:00:00Z')-Date.parse(request.dateGte+'T00:00:00Z')===86400000;
+    if (!singleViewerDay || total!==1 || page!==1 || !oneDay || !parseable || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(generatedAt)) {
+      fail('generatedAt',{date:datePart(generatedAt),parseable});
+    }
   }
   if (!ranking || ranking.total!==total) fail('ranking.total',{total:count(ranking?.total)});
   if (ranking.page!==page || ranking.size!==size) fail('ranking.pagination',{page:count(ranking.page),size:count(ranking.size)});
@@ -59,7 +67,7 @@ export function validateWatchResponse(body, request) {
     seen.add(row.soopUserId); previous = row;
     return {soopUserId:row.soopUserId,watchSeconds:row.watchSeconds,position,rank:row.rank};
   });
-  return {dateGte:body.dateGte,dateLt:body.dateLt,generatedAt:body.generatedAt,ranking:{data,total,page,size,more:ranking.more}};
+  return {dateGte:body.dateGte,dateLt:body.dateLt,generatedAt:zoned ? generatedAt : null,ranking:{data,total,page,size,more:ranking.more}};
 }
 export function watchMonthPeriod(month, now = Date.now()) {
   const localDay = new Date(now+9*3600000).toISOString().slice(0,10), current = localDay.slice(0,7);

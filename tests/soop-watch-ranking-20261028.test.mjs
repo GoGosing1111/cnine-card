@@ -52,6 +52,23 @@ test('truncated, foreign, duplicate, malformed and nonnumeric results are not ac
     const body=structuredClone(validResponse);change(body);assert.throws(()=>validateWatchResponse(body,request));
   }
 });
+test('a single viewer day can use an unzoned generation date only with an exact complete viewer and period',()=>{
+  const request=normalizeWatchRequest({...query,userSoopIds:['viewer_a'],dateGte:'2026-12-01',dateLt:'2026-12-02'});
+  const daily={dateGte:request.dateGte,dateLt:request.dateLt,generatedAt:'2026-12-01',
+    ranking:{...validResponse.ranking,total:1,data:[{...validResponse.ranking.data[0]}]}};
+  const options={singleViewerDay:true};
+  assert.equal(validateWatchResponse(daily,request,options).generatedAt,null);
+  assert.throws(()=>validateWatchResponse(daily,request),{field:'generatedAt'});
+  assert.throws(()=>validateWatchResponse({...daily,generatedAt:'unknown'},request,options),{field:'generatedAt'});
+  const twoDays={...request,dateLt:'2026-12-03'};
+  assert.throws(()=>validateWatchResponse({...daily,dateLt:twoDays.dateLt},twoDays,options),{field:'generatedAt'});
+  assert.throws(()=>validateWatchResponse(daily,{...request,userSoopIds:['viewer_a','viewer_b']},options),{field:'generatedAt'});
+  for (const [field,change] of [['period',v=>v.dateGte='2026-11-30'],['row.identity',v=>v.ranking.data[0].soopUserId='different'],
+    ['row.watchSeconds',v=>v.ranking.data[0].watchSeconds=-1],['ranking.coverage',v=>v.ranking.data=[]]]) {
+    const changed=structuredClone(daily);change(changed);
+    assert.throws(()=>validateWatchResponse(changed,request,options),{field});
+  }
+});
 for(const status of [401,403,502])test(`provider ${status} is returned without retries or fabricated zero seconds`,async()=>{
   let calls=0;const client=createPlaydkIdentityClient({baseUrl:'https://www.playdk.kr',accessKey:'qa',secretKey:'qa',fetch:async()=>{calls++;return Response.json({error:'failed'},{status});}});
   await assert.rejects(client.getWatchRanking(query),error=>error instanceof PlaydkApiError&&error.status===status);assert.equal(calls,1);

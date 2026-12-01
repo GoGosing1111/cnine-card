@@ -144,7 +144,7 @@ function reportWatchResult(result,streamers,day,stage) {
 async function watchSeconds(client, soopId, streamers, day) {
   const next = new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
   async function secondsFor(streamerIds) {
-    const result=await client.getWatchRanking({userSoopIds:[soopId],streamerIds,dateGte:day,dateLt:next,pagination:{page:1,size:100}});
+    const result=await client.getWatchRanking({userSoopIds:[soopId],streamerIds,dateGte:day,dateLt:next,pagination:{page:1,size:100}},{singleViewerDay:true});
     return result.ranking.data[0].watchSeconds;
   }
   try {

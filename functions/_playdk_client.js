@@ -126,13 +126,13 @@ export function createPlaydkIdentityClient(options = {}) {
       const soopUserId = typeof body?.soopUserId === 'string' ? body.soopUserId.trim() : '';
       return { uuid, name: name.slice(0, 80), ...(soopUserId && soopUserId.length <= 128 && !/\s/.test(soopUserId) ? { soopUserId } : {}) };
     },
-    async getWatchRanking(params = {}) {
+    async getWatchRanking(params = {}, {singleViewerDay = false} = {}) {
       const requestBody = normalizeWatchRequest(params);
       const body = await request('POST', '/api/v2/ext/soop/watch/ranking', {
         body: requestBody, responseLimit: 262_144, deadlineMs: rankingTimeoutMs,
         failureMessage: 'PLAY DK 시청시간을 확인하지 못했습니다.',
       });
-      return validateWatchResponse(body, requestBody);
+      return validateWatchResponse(body, requestBody, {singleViewerDay});
     },
     async getDailyPostCount(params = {}) {
       const userUuid = String(params.userUuid || '').trim();

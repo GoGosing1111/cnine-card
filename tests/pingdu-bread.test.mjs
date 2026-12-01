@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {breadFixture} from './fixtures/pingdu-bread-v1.mjs';
 import {breadBoardClient} from '../functions/_pingdu_bread_board.js';
+import {createPlaydkIdentityClient} from '../functions/_playdk_client.js';
 import {bindBatch} from '../admin/pingdu-bread-batch.js';
 import {request as breadRequest} from '../events/pingdu-bread/client.js';
 import {signature as breadIdentityHash} from '../functions/_pingdu_bread_store.js';
@@ -449,6 +450,19 @@ test('failed profile lookups share a fresh day list and only credit the linked p
   assert.equal(dayReads,1);
   failDay=true;
   await assert.rejects(collect('one'));
+});
+test('daily review persists the supplied seconds when the provider sends an unzoned generation time',async t=>{
+  const f=await setup(t);
+  const client=createPlaydkIdentityClient({baseUrl:'https://www.playdk.kr',accessKey:'qa',secretKey:'qa',fetch:async(_url,options)=>{
+    const request=JSON.parse(options.body);
+    return Response.json({dateGte:request.dateGte,dateLt:request.dateLt,generatedAt:day+'T22:28:09.397',
+      ranking:{total:1,page:1,size:100,more:false,data:[{soopUserId:request.userSoopIds[0],watchSeconds:21600,position:1,rank:1}]}});
+  }});
+  f.provider.getWatchRanking=client.getWatchRanking;
+  const activity=await f.review();
+  assert.equal(activity.watchStatus,'OK');
+  assert.equal(activity.seconds,21600);
+  assert.equal((await f.state()).day.seconds,21600);
 });
 for (const cause of [{status:502},{code:'PLAYDK_TIMEOUT'}]) test('a '+(cause.status||cause.code)+' can recover the exact KST day total from two disjoint complete streamer groups',async t=>{
   const f=await setup(t), roster=CNINE_WATCH_STREAMERS.map(member=>member.id), calls=[];
