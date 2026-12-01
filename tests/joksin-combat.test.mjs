@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
 import {cards,fighter,snapshot,team,scenarios} from './helpers/helios-king-balance-20261106.mjs';
 import {buildFighter,createPveBattleV2,createPvpBattleV2,simulateBattleV2Preview} from '../functions/_battle_v2_preview.js';
 import {applyMercenaryCombatLink,mercenaryEffectiveAttack} from '../shared/mercenary-combat-link-v2103.mjs';
@@ -40,6 +42,20 @@ test('twelve server casts spend damage on authored frames and both texture sizes
   const atlas=JOKSIN_ART_ROOT+'v3/',read=p=>JSON.parse(readFileSync(p,'utf8'));
   const manifest=read(atlas+'manifest.json');
   assert.equal(manifest.frameCount,774);assert.deepEqual(JOKSIN_SKILLS.map(s=>s.key),manifest.clips.map(c=>c.id));
+  for(const clip of manifest.clips)for(const bank of Object.values(clip.delivery)){
+    const files=bank.files.map(f=>{
+      const bytes=readFileSync(resolve(atlas,f.url));
+      assert.equal(bytes.length,f.bytes);assert(bytes.length<=24*1024*1024);
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sha256);
+      return bytes;
+    });
+    const pages=Object.values(clip.descriptor.layers).flatMap(layer=>layer.pages);
+    assert.deepEqual(Object.keys(bank.pages).sort(),pages.sort());
+    for(const [part,offset,size] of Object.values(bank.pages)){
+      assert(offset>=0&&offset+size<=files[part].length);
+      assert.equal(files[part].toString('ascii',offset+8,offset+12),'WEBP');
+    }
+  }
   for(const mode of ['PVE','PVP']){
     const actor=fighter(J,'A',mode),targets=cards().slice(0,3).map((_,i)=>({id:'B:'+i,side:'B',slot:i,hp:1e12,maxHp:1e12,alive:true})),casts=[];
     const combat=mercenaryCombat({teams:{A:[actor],B:targets},clock:()=>actor.actions,hit:()=>({damage:50}),
@@ -47,7 +63,7 @@ test('twelve server casts spend damage on authored frames and both texture sizes
     for(actor.actions=1;actor.actions<=25;actor.actions++)if(!combat.beforeAction(actor))combat.afterBasic(actor,targets[0],true);
     assert.deepEqual(casts.map(e=>e.skillId),[...JOKSIN_SKILLS.map(s=>s.id),JOKSIN_SKILLS[0].id]);
     for(const [i,s] of JOKSIN_SKILLS.entries()){
-      const c=read(atlas+manifest.clips[i].url),e=casts[i];
+      const c=manifest.clips[i].descriptor,e=casts[i];
       const contactFrames=new Set(c.events.filter(event=>!['charge','dash','cut'].includes(event.kind)).map(event=>event.frame));
       assert.equal(s.name,c.label);assert.equal(s.durationMs,c.frameCount*1000/c.fps);
       assert.deepEqual(e.beats.map(b=>b.atMs),s.contactsMs);
@@ -55,9 +71,6 @@ test('twelve server casts spend damage on authored frames and both texture sizes
       const hits=s.targetRule==='all'?3:1;
       assert.equal(e.targetIds.length,hits);assert.equal(e.damage,30*s.contactsMs.length*hits);
       assert.equal(e.absorbed,20*s.contactsMs.length*hits);
-      for(const layer of Object.values(c.layers))for(const page of layer.pages){
-        assert(existsSync(atlas+c.id+'/'+page));assert(existsSync(JOKSIN_ART_ROOT+'mobile/'+c.id+'/'+page));
-      }
     }
   }
 });

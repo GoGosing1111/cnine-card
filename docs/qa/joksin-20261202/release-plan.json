@@ -76,6 +76,10 @@
     "fps": 30,
     "frames": 774,
     "desktopAtlasPages": 107,
-    "mobileAtlasPages": 107
+    "mobileAtlasPages": 107,
+    "deliveryFiles": 25,
+    "largestBankLimitMiB": 24,
+    "rawAtlasesVerifiedByteForByte": 214,
+    "existingNoteUrlsPreserved": 33
   }
 }

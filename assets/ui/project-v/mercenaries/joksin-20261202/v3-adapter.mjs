@@ -3,29 +3,31 @@ export async function loadJoksinV3(PIXI, manifestURL=new URL('./v3/manifest.json
  const absolute=new URL(manifestURL,document.baseURI);
  const read=async url=>{const r=await fetch(url);if(!r.ok)throw Error('족신 V3 '+r.status+' '+url);return r.json()};
  const manifest=await read(absolute);
- const clips=new Map(manifest.clips.map(c=>[c.id,c])),descriptors=new Map();
- // Textures from Assets are shared among instances. Release them only when the last clip releases a page.
- const loadPage=async url=>{
-  let lease=leases.get(url);
-  if(lease?.unloading){await lease.unloading;return loadPage(url);}
-  if(!lease){lease={refs:0,ready:PIXI.Assets.load(url)};leases.set(url,lease);}
-  lease.refs++;
-  try{return await lease.ready;}catch(e){if(--lease.refs===0)leases.delete(url);throw e;}
- };
- const release=async url=>{
-  const lease=leases.get(url);if(!lease||--lease.refs>0)return;
-  lease.unloading=Promise.resolve(PIXI.Assets.unload(url)).finally(()=>{if(leases.get(url)===lease)leases.delete(url);});
-  await lease.unloading;
- };
+ const clips=new Map(manifest.clips.map(c=>[c.id,c]));
+ async function bankFile(file){
+  const url=new URL(file.url,absolute);
+  const response=await fetch(url);
+  if(!response.ok)throw Error('족신 텍스처 '+response.status);
+  const blob=await response.blob();
+  if(blob.size!==file.bytes)throw Error('족신 텍스처 크기를 확인하세요.');
+  return blob;
+ }
  async function prepare(id){
   const row=clips.get(id);if(!row)throw Error('Unknown 족신 clip '+id);
-  const url=new URL(row.url,absolute);
-  let d=descriptors.get(id);if(!d){d=await read(url);descriptors.set(id,d);}
+  const d=row.descriptor,bank=row.delivery[mobile?'sd':'hd'];
+  const files=await Promise.all(bank.files.map(bankFile));
   const root=new PIXI.Container(),tracks={},owned=[],textures=[];root.eventMode='none';
-  const acquired=async pageURL=>{const u=pageURL.href,texture=await loadPage(u);owned.push(u);return texture;};
+  async function acquired(name){
+   const [part,start,size]=bank.pages[name],url=URL.createObjectURL(files[part].slice(start,start+size,'image/webp'));
+   try{
+    const img=new Image();img.decoding='async';img.src=url;await img.decode();
+    const texture=PIXI.Texture.from(img,true);owned.push(texture);return texture;
+   }finally{URL.revokeObjectURL(url);}
+  }
+  function release(){for(const texture of textures)texture.destroy(false);for(const page of owned)page.destroy(true);}
   try{
    for(const name of d.layerOrder){
-    const raw=d.layers[name],all=await Promise.allSettled(raw.pages.map(p=>acquired(mobile?new URL('../mobile/'+d.id+'/'+p,absolute):new URL(p,url))));
+    const raw=d.layers[name],all=await Promise.allSettled(raw.pages.map(acquired));
     const failure=all.find(p=>p.status==='rejected');if(failure)throw failure.reason;
     const pages=all.map(p=>p.value);
     const regions=raw.textures.map(([pg,x,y,w,h])=>{
@@ -34,7 +36,7 @@ export async function loadJoksinV3(PIXI, manifestURL=new URL('./v3/manifest.json
     const sprite=new PIXI.Sprite(PIXI.Texture.EMPTY);sprite.label='족신 '+name;sprite.eventMode='none';root.addChild(sprite);
     tracks[name]={sprite,regions,raw,enabled:true};
    }
-  }catch(e){root.destroy({children:true});for(const t of textures)t.destroy(false);await Promise.all(owned.map(release));throw e;}
+  }catch(e){root.destroy({children:true});release();throw e;}
   let index=0,disposed=false,fitX=1,fitY=1,flip=1;
   function seekFrame(f){
    if(disposed)return;index=Math.max(0,Math.min(d.frameCount-1,Math.floor(f)));
@@ -57,12 +59,11 @@ export async function loadJoksinV3(PIXI, manifestURL=new URL('./v3/manifest.json
    if(x===fitX&&y===fitY&&facing===flip)return;fitX=x;fitY=y;flip=facing;
    root.scale.set(facing,1);root.position.set(facing<0?width:0,0);seekFrame(index);}
   function setLayer(name,on){if(tracks[name]){tracks[name].enabled=Boolean(on);seekFrame(index);}}
-  async function destroy(){if(disposed)return;disposed=true;root.removeFromParent();root.destroy({children:true});for(const t of textures)t.destroy(false);await Promise.all(owned.map(release));}
+  async function destroy(){if(disposed)return;disposed=true;root.removeFromParent();root.destroy({children:true});release();}
   seekFrame(0);return {root,data:d,seekFrame,seek:seconds=>seekFrame(seconds*d.fps+1e-7),fit,setLayer,destroy};
  }
  return {manifest,prepare};
 }
-const leases=new Map();
 /** Attach to the actual BattleEngine viewport. Playback is driven by engine.app.ticker or the supplied ticker. */
 export async function attachJoksinV3(engine,{PIXI=globalThis.ProjectVPixiBattle?.fxRuntime,manifestURL=new URL('./v3/manifest.json',import.meta.url),layer=engine.effectLayer,ticker=engine.app?.ticker,viewport=()=>engine.app?.screen||engine.screen,unit=null,onVisualCue=()=>{},onComplete=()=>{}}={}){
  if(!PIXI||!layer||!ticker||typeof viewport!=='function')throw Error('A V3 viewport, Pixi runtime, effectLayer and ticker are required');
