@@ -97,7 +97,7 @@ async function collect(env,day,id,services,review) {
     const run = await current(q,day,true);
     match(run,id);
     if (run.paid_at) return {run,ids:[]};
-    const rows = await q(`UPDATE ${ENTRIES} e SET status='checking',lease=$2,lease_until=CURRENT_TIMESTAMP+INTERVAL '45 seconds'
+    const rows = await q(`UPDATE ${ENTRIES} e SET status='checking',lease=$2,lease_until=CURRENT_TIMESTAMP+INTERVAL '75 seconds'
       FROM (SELECT user_id FROM ${ENTRIES} WHERE run_id=$1 AND
       (status='pending' OR (status='checking' AND lease_until<=CURRENT_TIMESTAMP)) ORDER BY user_id LIMIT $3) candidates
       WHERE e.run_id=$1 AND e.user_id=candidates.user_id RETURNING e.user_id`,[id,lease,CHUNK]);

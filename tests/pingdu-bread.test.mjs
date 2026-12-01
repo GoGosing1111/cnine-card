@@ -3,11 +3,24 @@ import assert from 'node:assert/strict';
 import {breadFixture} from './fixtures/pingdu-bread-v1.mjs';
 import {breadBoardClient} from '../functions/_pingdu_bread_board.js';
 import {bindBatch} from '../admin/pingdu-bread-batch.js';
+import {request as breadRequest} from '../events/pingdu-bread/client.js';
 import {signature as breadIdentityHash} from '../functions/_pingdu_bread_store.js';
 import {CNINE_WATCH_STREAMERS,SOOP_WATCH_PREFIX} from '../functions/_soop_watch.js';
 import {breadOdds,percentUnits,RATE_TOTAL,scaleFixedRates,STARTER_REWARDS,BREAD_COIN_MAX,BREAD_STAR_MAX} from '../shared/pingdu-bread-odds.mjs';
 
 const day = '2026-01-31', item = (code,quantity=1,chance=10000) => ({code,quantity,chance});
+test('event and owner review requests allow the complete watch retry to finish',async t=>{
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'location');
+  Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:'https://game.example'}});
+  t.after(()=>{if (prior) Object.defineProperty(globalThis,'location',prior); else delete globalThis.location;});
+  const deadlines=[];
+  t.mock.method(AbortSignal,'timeout',ms=>{deadlines.push(ms);return new AbortController().signal;});
+  t.mock.method(globalThis,'fetch',async()=>Response.json({}));
+  for (const [action,admin] of [['review',false],['review',true],['batch-step',true],['batch-pay',true],['state',false]]) {
+    await breadRequest(action,{admin});
+  }
+  assert.deepEqual(deadlines,[60000,60000,60000,120000,30000]);
+});
 async function ok(responsePromise) {
   const response = await responsePromise, data = await response.json();
   assert.equal(response.status,200,JSON.stringify(data)); return data;

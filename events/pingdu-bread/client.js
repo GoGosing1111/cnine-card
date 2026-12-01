@@ -26,8 +26,12 @@ export async function request(action, { admin = false, body, query } = {}) {
   const url = new URL('/api/' + prefix + '/pingdu-bread/' + action, location.origin);
   for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, value);
   const token = sessionToken(admin);
+  // A full ranking and its two broadcaster groups can each take up to fifteen seconds.
+  let timeout = 30_000;
+  if (action === 'review' || (admin && action === 'batch-step')) timeout = 60_000;
+  if (admin && action === 'batch-pay') timeout = 120_000;
   const response = await fetch(url, {
-    method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(admin && action==='batch-pay' ? 120000 : 30000),
+    method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(timeout),
     headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
