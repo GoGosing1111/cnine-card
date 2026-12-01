@@ -47,6 +47,7 @@ test('the standing coat carries the indigo dye in the cloth itself across both c
  }
  for(const mode of ['hd','sd']){
   const bytes=await readFile(root+'battle-'+mode+'.bin'),start=4+bytes.readUInt32LE();
+  assert(bytes.length<=25*1024*1024,mode+' combat bank fits the Pages per-file limit');
   const bank=JSON.parse(bytes.subarray(4,start)),actor=bank.actor;
   const cel=actor.sprites[actor.frames[actor.banks.v2.start]],page=actor.pages[cel.page];
   const [offset,size]=bank.files['actor/'+(mode==='hd'?page.image:page.compact)];

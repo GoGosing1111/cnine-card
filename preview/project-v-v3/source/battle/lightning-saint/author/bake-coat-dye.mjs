@@ -9,7 +9,7 @@ import {originalArt} from './coat-originals.mjs';
 
 const directory='assets/ui/project-v/mercenaries/lightning-saint-20261125';
 const decode=input=>sharp(input).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-const encode=({data,info})=>sharp(data,{raw:info}).webp({lossless:true,effort:4}).toBuffer();
+const encode=({data,info},options={})=>sharp(data,{raw:info}).webp({lossless:true,effort:4,...options}).toBuffer();
 
 function readBank(bytes) {
   const start=4+bytes.readUInt32LE(0), manifest=JSON.parse(bytes.subarray(4,start));
@@ -50,7 +50,10 @@ for (const [page,ref] of actor.pages.entries()) {
   }
   const small=await sharp(layer,{raw:full.info}).resize(compact.info.width,compact.info.height,{fit:'fill',kernel:'linear'}).raw().toBuffer();
   transferDye(full.data,layer); transferDye(compact.data,small);
-  hd.files.set(hdFile,await encode(full));
+  // The reference bake also sets RGB beneath transparent pixels. Preserve those
+  // values when recompressing the reviewed RGBA atlas for Pages delivery.
+  const referencePage=await encode(full);
+  hd.files.set(hdFile,await encode(await decode(referencePage),{effort:6,quality:100,exact:true}));
   // The original compact bank uses lossy RGB with a lossless alpha channel.
   const mobile=await sharp(compact.data,{raw:compact.info})
     .webp({quality:94,alphaQuality:100,smartSubsample:true,effort:5}).toBuffer();
@@ -59,5 +62,8 @@ for (const [page,ref] of actor.pages.entries()) {
 const outputs=[
   ['battle-hd.bin',repack(hd)], ['battle-sd.bin',repack(sd)], ['guard.webp',await encode(guard)]
 ];
+for (const [name,bytes] of outputs) {
+  if (bytes.length>25*1024*1024) throw Error(name+' exceeds the Pages 25 MiB per-file limit');
+}
 for (const [name,bytes] of outputs) await writeFile(path.join(directory,name),bytes);
 console.log('Dyed '+actor.sprites.length+' native poses, both combat banks and the standing guard.');

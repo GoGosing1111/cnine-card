@@ -1,0 +1,28 @@
+{
+  "character": "하츠",
+  "scope": "전투 의상 염색과 견갑 전류",
+  "approvedSource": "d3608eba92b252dc478dcaf4657900e99565770d",
+  "previousProductionCommit": "ecf07b05bc75d84df7f379ebfdf9f74529c25066",
+  "previousPagesDeployment": "571e886f-d47b-4e5c-a1ba-abd33083564a",
+  "releaseMode": "scoped",
+  "reason": "하츠 전투 그래픽·전류와 버전이 포함된 로더의 배포이므로 해당 용병, 실제 전투 재생, 공용 진입 경로를 검증한다.",
+  "tests": [
+    "tests/lightning-saint-aura-20261126.test.mjs",
+    "tests/lightning-saint-combat.test.mjs",
+    "tests/hatsu-field-impact-20261126.test.mjs",
+    "tests/project-v-v3-live-payload-v1.mjs",
+    "tests/pve-battlefield-entry-v2117.test.mjs"
+  ],
+  "hdDelivery": {
+    "approvedBytes": 26321986,
+    "approvedSHA256": "7f5ca3c9255cb8daac438429157c02e48955fb1bf39acd06c5be4f019d2267ac",
+    "deliveryBytes": 25236641,
+    "deliverySHA256": "a205786f425b7a76fe3b30ca6995f6d39630740d40394b99fb14b9092ba9547c",
+    "limitBytes": 26214400,
+    "matchingRgbaPages": 9,
+    "matchingSprites": 296,
+    "unchangedEmbeddedEffects": 27
+  },
+  "guardAndCompactBankMatchApproval": true,
+  "featherMaterialMatchesApproval": true
+}
