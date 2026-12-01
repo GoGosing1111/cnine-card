@@ -1,3 +1,4 @@
+import {JOKSIN_CODE,JOKSIN_ART,JOKSIN_SKILLS} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_CODE,ODIN_ART,ODIN_SKILLS} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_CODE,SERKA_ART,SERKA_SKILLS} from '../shared/mercenary-serka-v1.mjs';
 import {SAINT_CODE,SAINT_ART,SAINT_SKILLS} from '../shared/mercenary-lightning-saint-v1.mjs?v=20261126-hatsu';
@@ -61,6 +62,11 @@ export function validateCatalog(data,{forDisplay=false}={}){
         c.packAcquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.artOnly===false&&c.releaseStatus===SERKA_ART.releaseStatus&&
         c.skills.length===SERKA_SKILLS.length&&c.skills.every((skill,i)=>skill.id===SERKA_SKILLS[i].id&&skill.ready===true);
       if(c.code===SERKA_CODE&&!serkaReady)throw Error(`${SERKA_ART.name}의 등급·전투력·스킬 정보를 확인하세요.`);
+      const joksinReady=c.code===JOKSIN_CODE&&c.name===JOKSIN_ART.name&&c.rank===JOKSIN_ART.rank&&c.edition===JOKSIN_ART.edition&&
+        c.basePower===JOKSIN_ART.basePower&&c.deploymentEnabled===true&&c.artOnly===false&&c.releaseStatus===JOKSIN_ART.releaseStatus&&
+        c.acquisition==='LOCKED'&&c.acquisitionEnabled===false&&c.packAcquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&
+        c.skills.length===JOKSIN_SKILLS.length&&c.skills.every((s,i)=>s.ready&&s.id===JOKSIN_SKILLS[i].id&&s.balance?.damageRatio===JOKSIN_SKILLS[i].balance.damageRatio);
+      if(c.code===JOKSIN_CODE&&!joksinReady)throw Error('족신의 전투력과 스킬 정보를 확인하세요.');
       const odinReady=c.code===ODIN_CODE&&c.name===ODIN_ART.name&&c.rank===ODIN_ART.rank&&c.edition===ODIN_ART.edition&&
         c.basePower===ODIN_ART.basePower&&c.deploymentEnabled===true&&c.acquisition==='LOCKED'&&c.acquisitionEnabled===false&&
         c.packAcquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.artOnly===false&&c.releaseStatus===ODIN_ART.releaseStatus&&
@@ -90,7 +96,7 @@ export function validateCatalog(data,{forDisplay=false}={}){
       const generalJokReady=c.code==='V-974'&&c.releaseStatus==='BATTLE_RELEASED_ACQUISITION_LOCKED'&&c.artOnly===false&&c.acquisition==='LOCKED'&&c.deploymentEnabled===true&&c.basePower===2700000&&c.packAcquisitionEnabled===false&&c.skills.length===8;
       const primeReady=c.code==='V-975'&&c.releaseStatus==='BATTLE_RELEASED_ACQUISITION_LOCKED'&&c.artOnly===false&&c.acquisition==='LOCKED'&&c.deploymentEnabled===true&&c.basePower===3000000&&c.packAcquisitionEnabled===false&&c.skills.length===7;
       const zeroReady=c.code==='V-976'&&(blueLegend||(c.releaseStatus==='BATTLE_RELEASED_ACQUISITION_LOCKED'&&c.acquisition==='LOCKED'&&c.packAcquisitionEnabled===false))&&c.artOnly===false&&c.deploymentEnabled===true&&c.basePower===3000000&&c.skills.length===ZERO_ART.skills.length&&c.skills.every((skill,i)=>skill.id===ZERO_ART.skills[i].id);
-      if(!odinReady&&!serkaReady&&!saintReady&&!ryujinReady&&!blueReady&&!jinJokroReady&&!heliosKingReady&&!hakuyaReady&&!heukmuReady&&!kamishiroReady&&!cardguReady&&!blackcrownReady&&!awakenedOmegaReady&&!namsudaengReady&&!revanReady&&!eunseolReady&&!generalJokReady&&!bloodmoonReady&&!jokroReady&&!primeReady&&!zeroReady&&!leonelReady&&!shiranuiReady&&(c.artOnly!==true||(!battleReady&&(c.basePower!==null||c.skills.length||c.releaseStatus!=='LIMITED_PREVIEW'))||c.acquisitionEnabled!==false||typeof c.deploymentEnabled!=='boolean'))throw Error('리미티드 획득 정보는 조회만 가능합니다.');
+      if(!joksinReady&&!odinReady&&!serkaReady&&!saintReady&&!ryujinReady&&!blueReady&&!jinJokroReady&&!heliosKingReady&&!hakuyaReady&&!heukmuReady&&!kamishiroReady&&!cardguReady&&!blackcrownReady&&!awakenedOmegaReady&&!namsudaengReady&&!revanReady&&!eunseolReady&&!generalJokReady&&!bloodmoonReady&&!jokroReady&&!primeReady&&!zeroReady&&!leonelReady&&!shiranuiReady&&(c.artOnly!==true||(!battleReady&&(c.basePower!==null||c.skills.length||c.releaseStatus!=='LIMITED_PREVIEW'))||c.acquisitionEnabled!==false||typeof c.deploymentEnabled!=='boolean'))throw Error('리미티드 획득 정보는 조회만 가능합니다.');
       if(c.acquisitionEnabled!==false&&!blueReady&&!blackcrownReady&&!shiranuiReady&&!awakenedOmegaReady&&!jinJokroReady&&!heliosKingReady&&!heukmuReady)throw Error('리미티드 획득은 잠금 상태입니다.');
       asset(c.frame);if(!c.artWindow||['left','top','width','height'].some(k=>!Number.isFinite(c.artWindow[k])||c.artWindow[k]<0||c.artWindow[k]>100))throw Error('리미티드 프레임 배치를 확인하세요.');
     }else if(c.artOnly===true&&(c.basePower!==null||c.battleSprite!==null||c.skills.length||c.releaseStatus!=='ART_RELEASED'))throw Error('원화 공개 용병의 전투 정보는 아직 제공되지 않습니다.');

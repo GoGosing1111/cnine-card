@@ -1,3 +1,4 @@
+import {isJoksin,JOKSIN_MECHANIC,JOKSIN_EVENT,JOKSIN_COMBAT,JOKSIN_PVP_RATIO,JOKSIN_SKILLS} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_EVENT,ODIN_MECHANIC,ODIN_SKILLS,ODIN_PVP_RATIO,isOdin} from '../shared/mercenary-odin-v1.mjs';
 import {isSerka,SERKA_EVENT,SERKA_MECHANIC,SERKA_SKILLS,SERKA_PVP_RATIO} from '../shared/mercenary-serka-v1.mjs';
 import {isLightningSaint,SAINT_EVENT,SAINT_MECHANIC,SAINT_SKILLS,SAINT_PVP_RATIO} from '../shared/mercenary-lightning-saint-v1.mjs';
@@ -7,6 +8,8 @@ const eligible=t=>t&&t.alive!==false&&t.hp>0&&!t.untargetable&&!t.isBattleSuit&&
 // Odin uses Hatsu's normal per-impact damage formula on high-HP enemies.
 const odinVolley={skills:ODIN_SKILLS,mechanic:ODIN_MECHANIC,event:ODIN_EVENT,pvpRatio:ODIN_PVP_RATIO,accepts:isOdin,ranged:false};
 export const resolveOdin=args=>resolveTimedVolley(args,odinVolley);
+const joksinVolley={skills:JOKSIN_SKILLS,mechanic:JOKSIN_MECHANIC,event:JOKSIN_EVENT,pvpRatio:JOKSIN_PVP_RATIO,pvpCap:JOKSIN_COMBAT.pvpSkillCap,accepts:isJoksin,ranged:false};
+export const resolveJoksin=args=>resolveTimedVolley(args,joksinVolley);
 const saintVolley={skills:SAINT_SKILLS,mechanic:SAINT_MECHANIC,event:SAINT_EVENT,pvpRatio:SAINT_PVP_RATIO,accepts:isLightningSaint,ranged:false};
 const serkaVolley={skills:SERKA_SKILLS,mechanic:SERKA_MECHANIC,event:SERKA_EVENT,pvpRatio:SERKA_PVP_RATIO,accepts:isSerka,ranged:true};
 export const resolveLightningSaint=args=>resolveTimedVolley(args,saintVolley);
@@ -29,7 +32,7 @@ function resolveTimedVolley({actor,skill,targets,hit,damage,intercept,knockout,e
     for(const target of selected){
       if(!eligible(target))continue;
       const roll=ratio>0?hit(actor,target,ratio,{rangedSkill:profile.ranged,castShare:share,
-        pveCapScale:share*(def.balance.damageRatio/18),capScale:share*2*damageScale}):{damage:0,dodge:false};
+        pveCapScale:share*(def.balance.damageRatio/18),capScale:share*(profile.pvpCap??2)*damageScale}):{damage:0,dodge:false};
       let amount=roll.dodge?0:Math.max(0,roll.damage);
       if(amount&&def.targetRule==='single'&&intercept)amount=intercept(actor,target,amount);
       const receipt=amount?damage(target,amount):{hpDamage:0,absorbed:0};

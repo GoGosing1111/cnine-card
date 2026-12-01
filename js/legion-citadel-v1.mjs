@@ -1,3 +1,4 @@
+import {JOKSIN_CODE,JOKSIN_EVENT,JOKSIN_IMPACT_EVENT} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_CODE,ODIN_EVENT,ODIN_IMPACT_EVENT} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_CODE,SERKA_EVENT,SERKA_IMPACT_EVENT} from '../shared/mercenary-serka-v1.mjs';
 import {mountLightVehicleSupport} from './legion-citadel-vehicle-fx.mjs';
@@ -180,7 +181,7 @@ export function citadelPlaybackFrames(chunk,replay,seed){
  return out;
 }
 export function citadelVisualReceipts(event,saints,light){
- if((event.type===SERKA_EVENT||event.type===ODIN_EVENT)&&event.beats?.length)
+ if((event.type===JOKSIN_EVENT||event.type===SERKA_EVENT||event.type===ODIN_EVENT)&&event.beats?.length)
   return light?event.beats.map(b=>({combatAtMs:event.combatAtMs+b.atMs,hits:b.hits})):[];
  if(event.type===SAINT_EVENT&&event.beats?.length){
   // The detailed field paints its receipt from the same frame as the sword and impact.
@@ -192,7 +193,7 @@ export function citadelVisualReceipts(event,saints,light){
 function mountHitReceipts(layer, projection, replay, light, supportImpact) {
  layer.style.setProperty('--ct-damage-font',DAMAGE_FONT_FAMILY);
  const allies=new Map(replay.units.filter(u=>u.side==='A').map(u=>[u.id,fieldSlot(u,replay.payload)]));
- const saints=new Set((replay.payload.battleV2.teams.A.mercenaries??[]).filter(m=>[SAINT_CODE,SERKA_CODE,ODIN_CODE].includes(m.cardId||m.code)).map(m=>m.id));
+ const saints=new Set((replay.payload.battleV2.teams.A.mercenaries??[]).filter(m=>[JOKSIN_CODE,SAINT_CODE,SERKA_CODE,ODIN_CODE].includes(m.cardId||m.code)).map(m=>m.id));
  const active=new Map(),free=[],capacity=replay.payload.cooperativeEncounter.initialIds.length;
  const canvas=light?document.createElement('canvas'):null,ctx=canvas?.getContext('2d');
  if(ctx)layer.append(canvas);
@@ -655,7 +656,7 @@ export function openCitadel(trigger,firstRead=null){
     const host=box.querySelector('.coop-battle-mount');let mounted;if(renderer){try{mounted=await renderer.mountCoopBattle(host,replay.payload,{title:cowSelected()?'군단토벌 · 카우방':'군단토벌 · 불타는 성채',playerName:cowSelected()?'카우방 토벌대':'성채 토벌대',clock});}catch{if(!valid())return;liteOnly=true;preparation?.close?.();preparation=null;void window.ProjectVPixiBattle?.releaseBattle?.({onlyIfIdle:true})?.catch?.(()=>{});}}if(!mounted){d.classList.add('ct-light-field');const sprites=icons||await loadIconSprites();if(!valid())return;mounted=mountLite(host,replay.payload,replay.units,sprites);}
     if(!valid()){mounted.destroy();return;}battle=mounted;
     hitReceipts=mountHitReceipts(box.querySelector('.ct-hit-layer'),mounted.projection||(()=>window.ProjectVPixiBattle.citadelProjection()),replay,!!mounted.projection,mounted.supportImpact);
-    if(!mounted.projection)for(const type of [SAINT_IMPACT_EVENT,SERKA_IMPACT_EVENT,ODIN_IMPACT_EVENT])host.addEventListener(type,e=>{
+    if(!mounted.projection)for(const type of [JOKSIN_IMPACT_EVENT,SAINT_IMPACT_EVENT,SERKA_IMPACT_EVENT,ODIN_IMPACT_EVENT])host.addEventListener(type,e=>{
      if(battle!==mounted||state?.status!=='ACTIVE'||!state.startsAt)return;
      hitReceipts.tick(clock.now()-state.startsAt,e.detail);
      impactTick();

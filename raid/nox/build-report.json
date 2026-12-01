@@ -146,6 +146,8 @@
     "preview/project-v-v3/source/battle/TacticalHudLayout.js",
     "preview/project-v-v3/source/battle/IconTechniquePlayback.js",
     "preview/project-v-v3/source/battle/OccupiedGridLayout.js",
+    "shared/mercenary-joksin-v1.mjs",
+    "preview/project-v-v3/source/battle/JoksinCombatPlayback.js",
     "shared/mercenary-ryujin-v1.mjs",
     "shared/mercenary-lightning-saint-v1.mjs",
     "shared/mercenary-odin-v1.mjs",

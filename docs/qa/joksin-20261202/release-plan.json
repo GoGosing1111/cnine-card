@@ -1,0 +1,81 @@
+{
+  "character": "족신",
+  "code": "V-948",
+  "basePower": 5000000,
+  "previousProductionCommit": "053d29f506919a6d4dff530833095a359bceec64",
+  "previousPagesDeployment": "5ba4a6ba-b1a1-45ad-bcad-89c063403cc9",
+  "releaseMode": "scoped",
+  "reason": "족신 한 종의 도감·보유 편성·서버 피해 계산·V3 재생을 연결한다. 공유하는 시전 계산과 캐시 경로는 하츠·오딘·도감·실전 진입 회귀로 확인한다.",
+  "tests": [
+    "tests/joksin-combat.test.mjs",
+    "tests/lightning-saint-combat.test.mjs",
+    "tests/odin-combat.test.mjs",
+    "tests/hatsu-field-impact-20261126.test.mjs",
+    "tests/mercenary-limited-catalog-20261002.test.mjs",
+    "tests/project-v-v3-live-payload-v1.mjs",
+    "tests/pve-battlefield-entry-v2117.test.mjs"
+  ],
+  "checks": [
+    "check:worker"
+  ],
+  "comparison": {
+    "opponents": {
+      "V-957": "하츠",
+      "V-958": "류진"
+    },
+    "sameDeckAndGearPvp": {
+      "scenarios": [
+        "약한 덱 Lv.1",
+        "표준 덱 Lv.1",
+        "성장 Lv.11",
+        "고전투력 Lv.21"
+      ],
+      "seeds": 32,
+      "sides": [
+        "A",
+        "B"
+      ],
+      "wins": 512,
+      "battles": 512
+    },
+    "topRosterPvp": {
+      "minimumBasePower": 2200000,
+      "opponents": 18,
+      "scenarios": 4,
+      "seeds": 8,
+      "sides": 2,
+      "wins": 1152,
+      "battles": 1152
+    },
+    "incomingPacket": {
+      "mode": "PVE",
+      "damage": 1000000,
+      "received": {
+        "V-948": 50000,
+        "V-957": 1000000,
+        "V-958": 150000
+      }
+    },
+    "openingCast": {
+      "mode": "PVE",
+      "monsterPower": 160000000000,
+      "cardPower": 20000000,
+      "cards": 5,
+      "mercenaryLevel": 1,
+      "equipmentPower": 0,
+      "seeds": 64,
+      "averageDamage": {
+        "V-948": 64198947926.171875,
+        "V-957": 14590965967.609375,
+        "V-958": 16212184408.421875
+      }
+    }
+  },
+  "art": {
+    "skills": 12,
+    "fps": 30,
+    "frames": 774,
+    "desktopAtlasPages": 107,
+    "mobileAtlasPages": 107
+  }
+}

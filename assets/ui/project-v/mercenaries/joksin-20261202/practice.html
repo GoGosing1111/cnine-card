@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>족신 스킬 미리보기 · 리버스콜</title>
+  <style>
+    :root{color-scheme:dark;font:16px system-ui,sans-serif;color:#f6eedf;background:#0b0d10}
+    *{box-sizing:border-box}body{margin:0}main{width:min(100%,1040px);margin:auto;padding:clamp(14px,3vw,32px)}
+    h1{font-size:clamp(1.45rem,4vw,2.3rem);margin:0 0 14px}#field{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid #4b4132;background:#101419;border-radius:8px}
+    canvas{display:block;width:100%;height:100%}.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}label{display:flex;align-items:center;gap:7px}
+    button,select{font:inherit;padding:.55em .8em;border:1px solid #74664d;background:#211e1b;color:inherit;border-radius:5px}button{cursor:pointer}button:disabled{opacity:.58}output{font-size:.88rem;color:#d5c5a9}input[type=range]{width:100%;accent-color:#ffcc57}
+  </style>
+  <script defer src="/preview/project-v-v3/project-v-pixi-battle.bundle.js?joksin=20261202"></script>
+  <script type="module" src="./practice.mjs"></script>
+</head>
+<body><main>
+  <h1>족신 스킬 미리보기</h1>
+  <div id="field" role="img" aria-label="족신의 전투 모션과 이펙트"></div>
+  <div class="controls">
+    <label>기술 <select id="skill" disabled></select></label>
+    <label>속도 <select id="rate"><option value="1">1배속</option><option value=".25">0.25배속</option></select></label>
+    <button id="play" type="button" disabled>재생</button><output id="status" aria-live="polite">준비 중</output>
+  </div>
+  <input type="range" id="frame" min="0" max="0" value="0" step="1" disabled aria-label="현재 프레임">
+</main></body></html>

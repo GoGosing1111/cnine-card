@@ -1,3 +1,4 @@
+import {JOKSIN_CODE,joksinDeploymentSnapshot} from './mercenary-joksin-v1.mjs';
 import {ODIN_CODE,odinDeploymentSnapshot} from './mercenary-odin-v1.mjs';
 import {SERKA_CODE,serkaDeploymentSnapshot} from './mercenary-serka-v1.mjs';
 import {SAINT_CODE,saintDeploymentSnapshot} from './mercenary-lightning-saint-v1.mjs';
@@ -57,6 +58,7 @@ export function limitedDeploymentSnapshot(code){
  if(code===RAZAK_CODE)return razakDeploymentSnapshot();
  if(code===NAMSUDAENG_CODE)return namsudaengDeploymentSnapshot();
  if(code===JIN_JOKRO_CODE)return jinJokroDeploymentSnapshot();
+ if(code===JOKSIN_CODE)return joksinDeploymentSnapshot();
  if(code===ODIN_CODE)return odinDeploymentSnapshot();
  if(code===SERKA_CODE)return serkaDeploymentSnapshot();
  if(code===SAINT_CODE)return saintDeploymentSnapshot();
