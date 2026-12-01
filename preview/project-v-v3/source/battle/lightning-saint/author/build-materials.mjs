@@ -4,8 +4,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import sharp from 'sharp';
-import {registerCoat,lightCoatThread} from './coat-embroidery.mjs';
-import {trimInlay,packInlays} from './pack-coat.mjs';
+import {registerCoat,lightCoatThread,locateCoatPins} from './coat-embroidery.mjs';
+import {trimInlay,packInlays,packCoatTrains} from './pack-coat.mjs';
+import {coatOptics,coatTrainFrames} from '../coat-currents.mjs';
 
 const folder='assets/ui/project-v/mercenaries/lightning-saint-20261125';
 const packed=await fs.readFile(path.join(folder,'battle-hd.bin'));
@@ -89,7 +90,8 @@ async function bakeCel(src,pw,ref,metal,cloth,key){
   }
   if(coat)lightCoatThread(cloth,off,src,coat[y],x,steel,coatPattern,detail,(y*w+x)*4);
  }
- inlays.push(await trimInlay(detail,w,h,Number(key),guardKey));
+ const pins=locateCoatPins(detail,w,coat);
+ inlays.push(await trimInlay(detail,w,h,Number(key),guardKey,pins));
 }
 for(let page=0;page<pages.length;page++){
  const item=pages[page],where=bank.files['actor/'+item.image],bytes=packed.subarray(4+head+where[0],4+head+where[0]+where[1]);
@@ -108,9 +110,12 @@ const corona=await sharp(fileURLToPath(new URL('corona-source.webp',import.meta.
 for(let i=3;i<corona.length;i+=4)corona[i]=Math.round(255*(corona[i]/255)**1.8);
 const plate=await sharp(corona,{raw:{width:352,height:352,channels:4}}).png().toBuffer();
 tiles.push({input:plate,left:1084,top:1178});
+const optics=await sharp(fileURLToPath(new URL('coat-optics.svg',import.meta.url))).resize(2*coatOptics.size,coatOptics.size).png().toBuffer();
+tiles.push({input:optics,left:coatOptics.x,top:coatOptics.y});
+tiles.push(...await packCoatTrains(fileURLToPath(new URL('coat-train.svg',import.meta.url)),coatTrainFrames));
 const atlas=packInlays(inlays,bank.actor.sprites.length,columns*tileSize,rows*2*tileSize);
-const target=path.join(folder,'storm-material-v2.webp');
+const target=path.join(folder,'storm-material-v3.webp');
 await sharp({create:{width:columns*tileSize,height:atlas.height,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite([...tiles,...atlas.tiles]).webp({quality:94,alphaQuality:100,effort:6}).toFile(target);
-await fs.writeFile(new URL('../coat-inlays.mjs',import.meta.url),'// Atlas rectangle and corresponding local cel rectangle, indexed by sprite.\nexport const coatInlays=[\n'+atlas.rects.map(row=>' '+JSON.stringify(row)).join(',\n')+'\n];\n');
+await fs.writeFile(new URL('../coat-inlays.mjs',import.meta.url),'// Atlas rectangle, corresponding cel rectangle and visible ornament sockets, indexed by sprite.\nexport const coatInlays=[\n'+atlas.rects.map(row=>' '+JSON.stringify(row)).join(',\n')+'\n];\n');
 await fs.writeFile(new URL('../blade-tracks.mjs',import.meta.url),'// Guard, point and half-width measured on each approved cropped cel.\nexport const bladeTracks=[\n'+tracks.map(row=>' '+JSON.stringify(row)).join(',\n')+'\n];\n');
 console.log(JSON.stringify({poses:total,measurableBlade:found,bytes:(await fs.stat(target)).size}));

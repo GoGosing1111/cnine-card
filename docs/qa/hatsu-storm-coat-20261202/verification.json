@@ -1,0 +1,86 @@
+{
+  "character": "하츠",
+  "code": "V-957",
+  "scope": "리버스콜 로컬 전투 의상",
+  "baseline": "b2ea321de",
+  "originalSHA256": {
+    "illustration.png": "5a74e96cc13d130ddd865294fc381feee710e47b575c447e1980b99c320d498b",
+    "guard.webp": "a5d84eb364a74f37dcc99b85df9e81fe45b77888183cbf50007f6124d30b4560",
+    "battle-hd.bin": "c88c0f61fbcc39813f0493f57302fcf0d98b1af6980a066d69f10d0dc7264fcf",
+    "battle-sd.bin": "70dce588241d21ce91a2e29232f7eea991844037c2e7cf90fb40c48443a27d20"
+  },
+  "material": {
+    "file": "storm-material-v3.webp",
+    "width": 1536,
+    "height": 4012,
+    "compactWidth": 768,
+    "compactHeight": 2006,
+    "poses": 296,
+    "trackedOrnamentsPerPose": 8,
+    "trainAnimationFrames": 12,
+    "bytes": 2404916,
+    "sha256": "2b74378de378f21c31a828aa8e63426d3f98c2c73ebdbbec42f09c6f3aede115"
+  },
+  "verification": {
+    "scene": "로컬 Chromium 군단토벌 전장",
+    "viewport": [
+      {
+        "width": 1152,
+        "height": 680,
+        "bodyHeightPx": 96.1,
+        "materialWidth": 1536,
+        "trainFramesObserved": 12,
+        "baseAttack": true,
+        "skills": [
+          "cleave",
+          "cyclone",
+          "rush",
+          "cross",
+          "orbit",
+          "wave",
+          "wings",
+          "rain",
+          "prison",
+          "pursuit",
+          "horizon"
+        ],
+        "skillContacts": 83,
+        "matchedTargetUpdates": 267
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "bodyHeightPx": 57.4,
+        "materialWidth": 768,
+        "trainFramesObserved": 12,
+        "baseAttack": true,
+        "skills": [
+          "cleave",
+          "cyclone",
+          "rush",
+          "cross",
+          "orbit",
+          "wave",
+          "wings",
+          "rain",
+          "prison",
+          "pursuit",
+          "horizon"
+        ],
+        "skillContacts": 83,
+        "matchedTargetUpdates": 267
+      }
+    ],
+    "comparisonVideo": {
+      "width": 960,
+      "height": 524,
+      "fps": 24,
+      "frames": 144,
+      "durationSeconds": 6,
+      "left": "직전 의상",
+      "right": "새 의상",
+      "action": "대기와 내려베기"
+    }
+  },
+  "deployment": "LOCAL"
+}

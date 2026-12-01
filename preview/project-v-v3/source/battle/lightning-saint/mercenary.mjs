@@ -1,5 +1,5 @@
 import {drawEffect} from './effects/effects.mjs';
-import {drawSaintAtmosphere,drawSaintMaterials,saintActionCharge} from './aura.mjs';
+import {drawSaintAtmosphere,drawSaintMaterials,drawSaintCoatTrain,saintActionCharge} from './aura.mjs';
 import {skillList,skillPose} from './choreography.mjs';
 import {bladeTracks} from './blade-tracks.mjs';
 import {link,stamp,clamp,smooth} from './effects/paint.mjs';
@@ -38,6 +38,7 @@ function sprite(ctx,atlas,index,x,y,scale,facing,pivot,time,charge){
  const ref=atlas.sprites[atlas.frames[index]],p=atlas.compact?.5:1,[sx,sy,w,h]=ref.rect;
  ctx.save();ctx.translate(x,y);ctx.scale(facing*scale,scale);
  const dx=ref.offset[0]-pivot[0],dy=ref.offset[1]-pivot[1];
+ drawSaintCoatTrain(ctx,atlas,atlas.frames[index],ref,dx,dy,w,h,time,charge);
  ctx.drawImage(atlas.pages[ref.page],sx*p,sy*p,w*p,h*p,dx,dy,w,h);
  drawSaintMaterials(ctx,atlas,atlas.frames[index],ref,dx,dy,w,h,time,charge);ctx.restore();
 }

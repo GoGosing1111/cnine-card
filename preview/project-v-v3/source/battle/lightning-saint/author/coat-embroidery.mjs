@@ -73,8 +73,9 @@ export function lightCoatThread(cloth, off, src, row, x, steel, pattern, detail,
   if (!ink) return;
   // Shade the opaque braid with the folds of the original fabric. The wider,
   // dimmer emissive pass underneath it carries the travelling light.
-  const shade = .66 + .32 * unit((g - 14) / 98);
-  const emission = ink * .49;
+  const shade = .53 + .46 * unit((g - 10) / 96);
+  const luster = unit((Math.max(pattern.data[p], pattern.data[p + 1], pattern.data[p + 2]) - 64) / 165);
+  const emission = ink * (.12 + .58 * luster);
   const under = cloth[off + 3] / 255 * (1 - emission);
   const alpha = emission + under;
   for (let c = 0; c < 3; c++) {
@@ -83,4 +84,33 @@ export function lightCoatThread(cloth, off, src, row, x, steel, pattern, detail,
   }
   detail[dst + 3] = Math.round(255 * ink);
   cloth[off + 3] = Math.round(255 * alpha);
+}
+
+// UV locations of the pauldron, belt clasp and the three branches on each skirt panel.
+// Search the baked pigment so a weapon or painted slash can occlude a socket on any cel.
+const coatJoints = [[68,20],[95,92],[76,117],[62,159],[19,213],[127,115],[141,156],[176,207]];
+
+export function locateCoatPins(detail, width, spans) {
+  if (!spans) return coatJoints.map(() => null);
+  const top = spans.findIndex(Boolean), bottom = spans.findLastIndex(Boolean);
+  return coatJoints.map(([artX, artY]) => {
+    const u = artX / 192, v = artY / 256;
+    const y0 = Math.max(top, Math.floor(top + (v - .055) * (bottom - top)));
+    const y1 = Math.min(bottom, Math.ceil(top + (v + .055) * (bottom - top)));
+    let best = 1, pin = null;
+    for (let y = y0; y <= y1; y++) {
+      const row = spans[y];
+      if (!row) continue;
+      const x0 = Math.max(0, Math.floor(row.left + (u - .10) / row.invWidth));
+      const x1 = Math.min(width - 1, Math.ceil(row.left + (u + .10) / row.invWidth));
+      for (let x = x0; x <= x1; x++) {
+        const k = 4 * (y * width + x);
+        if (detail[k + 3] < 140 || Math.max(detail[k], detail[k + 2]) < 83) continue;
+        const du = ((x - row.left) * row.invWidth - u) / .10;
+        const dv = (row.v - v) / .055, distance = du * du + dv * dv;
+        if (distance < best) { best = distance; pin = [x, y]; }
+      }
+    }
+    return pin;
+  });
 }

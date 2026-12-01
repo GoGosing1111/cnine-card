@@ -1,6 +1,7 @@
 import {clamp,smooth,stamp} from './effects/paint.mjs';
 import {bladeTracks} from './blade-tracks.mjs';
 import {coatInlays} from './coat-inlays.mjs';
+import {drawCoatJewels,paintCoatTrain} from './coat-currents.mjs';
 
 const tau=Math.PI*2,fract=x=>x-Math.floor(x);
 const idleWidth=384,idleHeight=506,footX=192,footY=476;
@@ -169,6 +170,16 @@ export function drawSaintAtmosphere(ctx,art,x,y,scale,facing,time,strength=1,mat
  }
  ctx.restore();
 }
+export function drawSaintCoatTrain(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleCharge(time)){
+ const inlay=coatInlays[key],pins=inlay?.[8];
+ if(!pins||!atlas.material)return;
+ const p=(atlas.material.naturalWidth||atlas.material.width)/1536;
+ ctx.save();ctx.translate(dx,dy);ctx.scale(w/ref.rect[2],h/ref.rect[3]);
+ ctx.globalCompositeOperation='lighter';
+ paintCoatTrain(ctx,atlas.material,p,pins[3],pins[4],-1,inlay[7],time,charge);
+ paintCoatTrain(ctx,atlas.material,p,pins[6],pins[7],1,inlay[7],time,charge);
+ ctx.restore();
+}
 // The emissive planes and the trimmed inlay use the same cel pivot, also on mirrored recovery frames.
 export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleCharge(time)){
  if(!atlas.material){bladeCurrent(ctx,bladeTracks[key],dx,dy,time,atlas.auraArt,charge);return;}
@@ -195,7 +206,7 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
  }
  const inlay=coatInlays[key];
  if(inlay&&(atlas.material.naturalHeight||atlas.material.height)>3072*p){
-  const [u,v,tw,th,cx,cy,cw,ch]=inlay,dstX=dx+cx*w/sw,dstY=dy+cy*h/sh;
+  const [u,v,tw,th,cx,cy,cw,ch,pins]=inlay,dstX=dx+cx*w/sw,dstY=dy+cy*h/sh;
   const width=cw*w/sw,height=ch*h/sh;
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=alpha*.78;
   ctx.drawImage(atlas.material,u*p,v*p,tw*p,th*p,dstX,dstY,width,height);
@@ -209,6 +220,8 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
    ctx.globalAlpha=alpha*clamp((.58+.52*charge)*Math.sin(Math.PI*travel)**2);
    ctx.drawImage(atlas.material,u*p,(v+lo*th)*p,tw*p,(hi-lo)*th*p,dstX,dstY+lo*height,width,(hi-lo)*height);
   }
+  ctx.globalAlpha=alpha;ctx.translate(dx,dy);ctx.scale(w/sw,h/sh);
+  drawCoatJewels(ctx,atlas.material,p,pins,ch,time,charge);
  }
  ctx.restore();bladeCurrent(ctx,bladeTracks[key],dx,dy,time,atlas.auraArt,charge);
 }
@@ -227,6 +240,7 @@ export function drawIdleAura(canvas,assets,time){
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(footX,footY);
  const charge=idleCharge(time);
  drawSaintAtmosphere(ctx,assets.art,0,0,1,1,time,1,a.material,charge);
+ drawSaintCoatTrain(ctx,a,a.frames[index],ref,dx,dy,w,h,time,charge);
  ctx.globalCompositeOperation='destination-out';ctx.drawImage(a.pages[ref.page],sx*p,sy*p,w*p,h*p,dx,dy,w,h);
  ctx.globalCompositeOperation='source-over';drawSaintMaterials(ctx,a,a.frames[index],ref,dx,dy,w,h,time,charge);coronaRibbon(ctx,time,true,charge);guardSpark(ctx,time);
  ctx.restore();

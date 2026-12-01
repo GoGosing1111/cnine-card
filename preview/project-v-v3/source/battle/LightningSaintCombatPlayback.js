@@ -26,7 +26,7 @@ async function loadBank(compact,signal){
  return {art,actor:{...def.actor,compact,auraArt:art,pages:def.actor.pages.map(p=>images.get('actor/'+(compact?p.compact:p.image)))}};
 }
 async function loadMaterial(signal,compact){
- const res=await fetch(root+'storm-material-v2.webp',{signal});
+ const res=await fetch(root+'storm-material-v3.webp',{signal});
  if(!res.ok)throw Error(`${SAINT_ART.name} 발광 재질 ${res.status}`);
  const blob=await res.blob();
  if(compact&&typeof createImageBitmap==='function'){

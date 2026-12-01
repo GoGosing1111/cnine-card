@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" width="160" height="80">
+  <defs>
+    <radialGradient id="bloom">
+      <stop stop-color="#c4fcff" stop-opacity=".96"/><stop offset=".20" stop-color="#66dfff" stop-opacity=".8"/>
+      <stop offset=".46" stop-color="#5786ff" stop-opacity=".43"/><stop offset="1" stop-color="#7b49e7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ion" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#7165dc" stop-opacity=".24"/><stop offset=".37" stop-color="#566def" stop-opacity=".83"/>
+      <stop offset=".71" stop-color="#67e9ff"/><stop offset="1" stop-color="#fff4bc"/>
+    </linearGradient>
+  </defs>
+  <circle cx="40" cy="40" r="39" fill="url(#bloom)"/>
+  <path d="M3 40 35 37 27 24 38 35 40 6 42 35 54 26 45 38 78 40 45 42 51 53 42 45 40 73 38 45 29 53 35 42Z" fill="#7edaff"/>
+  <path d="M8 40 38 39 40 15 41 38 70 40 42 42 40 63 39 42Z" fill="#fff3c6"/>
+  <path d="M40 35 45 40 40 45 35 40Z" fill="white"/>
+  <!-- A tapered vane of ionised silk, oriented from its root towards +X. -->
+  <g transform="translate(80)">
+    <path d="M3 48 Q24 28 47 31 L36 34 Q55 28 76 34 L59 37 65 38 50 40 53 42 36 43 40 45 19 44Z" fill="url(#ion)"/>
+    <path d="M6 47 Q30 35 49 35 L47 37 69 35 47 39 44 39 47 37 28 39Z" fill="#c2f5ff"/>
+    <path d="M25 45 32 43 30 46 45 42 37 47Z M45 33 57 29 53 32 69 30 55 34Z" fill="#a998ff" opacity=".85"/>
+    <path d="M50 37 63 35 59 36 73 35" fill="none" stroke="#fff2af" stroke-width="1.2"/>
+  </g>
+</svg>
