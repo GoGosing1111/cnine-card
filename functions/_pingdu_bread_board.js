@@ -35,13 +35,36 @@ async function pages(read,slug,period,author,visit) {
   }
 }
 export function breadBoardClient(baseUrl,fetcher,timeoutMs) {
+  const inFlightDays=new Map();
   async function read(path,params,allowMissing=false) {
     const url=new URL(path,baseUrl);
     for (const [name,value] of Object.entries(params)) url.searchParams.set(name,String(value));
-    const response=await fetcher(url,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(timeoutMs)});
+    let response;
+    try {
+      response=await fetcher(url,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(timeoutMs)});
+    } catch {
+      throw Object.assign(Error('PLAY DK 공개 목록 연결 실패'),{temporaryPublicRead:true});
+    }
     if (allowMissing && [404,410].includes(response.status)) return null;
+    if ([500,502,503,504].includes(response.status)) throw Object.assign(Error('PLAY DK 공개 목록 응답 실패'),{temporaryPublicRead:true});
     if (!response.ok) invalid();
     return response.json();
+  }
+  async function listedPosts(slug,period,author) {
+    const rows=new Map();
+    await pages(read,slug,period,author,(post,key)=>rows.set(key,post));
+    return rows;
+  }
+  async function authorPosts(slug,period,author) {
+    try { return await listedPosts(slug,period,author); }
+    catch (error) {
+      if (!error.temporaryPublicRead) throw error;
+      const key=slug+'/'+period.from;
+      if (!inFlightDays.has(key)) {
+        inFlightDays.set(key,listedPosts(slug,period,null).finally(()=>inFlightDays.delete(key)));
+      }
+      return inFlightDays.get(key);
+    }
   }
   async function details(slug,nums,period,visit) {
     for (let i=0;i<nums.length;i+=groupSize) await Promise.all(nums.slice(i,i+groupSize).map(async num=>{
@@ -54,23 +77,24 @@ export function breadBoardClient(baseUrl,fetcher,timeoutMs) {
   }
   return {
     async getVisibleDailyPosts({userUuid,boardSlugs,questDate},daily) {
-      const signed=await daily({userUuid,boardSlugs,questDate});
-      if (signed.userUuid!==userUuid || signed.questDate!==questDate || signed.timezone!=='Asia/Seoul' ||
-        JSON.stringify([...signed.boardSlugs].sort())!==JSON.stringify([...boardSlugs].sort())) invalid();
-      if (!signed.count) return [];
-      const bound=new Set(signed.posts.map(post=>post.boardSlug+'/'+post.postId));
+      // Public profile rows carry their author UUID even when the signed count is unavailable.
+      const signed=await daily({userUuid,boardSlugs,questDate}).catch(()=>null);
+      if (signed && (signed.userUuid!==userUuid || signed.questDate!==questDate || signed.timezone!=='Asia/Seoul' ||
+        JSON.stringify([...signed.boardSlugs].sort())!==JSON.stringify([...boardSlugs].sort()))) invalid();
+      const signedPosts=signed?.posts??[];
+      const bound=new Set(signedPosts.map(post=>post.boardSlug+'/'+post.postId));
       const period=bounds(questDate), visible=new Map(), seen=new Set();
       const accept=post=>{
         if (post && (post.author===userUuid || (!post.author && bound.has(post.id)))) visible.set(post.id.split('/')[1],post);
       };
       for (const slug of boardSlugs) {
-        await pages(read,slug,period,userUuid,(post,key)=>{
+        for (const [key,post] of await authorPosts(slug,period,userUuid)) {
           seen.add(key);
           // Unknown account filters can return the whole board. Authorless posts require signed ownership.
-          if (post && !post.author && !bound.has(key) && signed.postsTruncated) invalid();
+          if (post && !post.author && !bound.has(key) && (!signed || signed.postsTruncated)) invalid();
           accept(post);
-        });
-        const missing=signed.posts.filter(row=>row.boardSlug===slug && !seen.has(slug+'/'+row.postId)).map(row=>row.postId);
+        }
+        const missing=signedPosts.filter(row=>row.boardSlug===slug && !seen.has(slug+'/'+row.postId)).map(row=>row.postId);
         await details(slug,[...new Set(missing)],period,accept);
       }
       return [...visible.values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));

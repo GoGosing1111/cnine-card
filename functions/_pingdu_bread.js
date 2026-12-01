@@ -1,5 +1,5 @@
 import { CNINE_WATCH_STREAMERS } from './_soop_watch.js';
-import { DAYS, POLICY, SNAPSHOT, fail, whole, transaction, identity, signature, pool, availableItems, snapshotPool } from './_pingdu_bread_store.js';
+import { DAYS, POLICY, SNAPSHOT, fail, whole, transaction, identity, signature, nextActivityRevision, pool, availableItems, snapshotPool } from './_pingdu_bread_store.js';
 import { ensureRuntimeFoundation } from './_runtime_foundation.js';
 import { mercenaryRandomInt } from './_mercenary_draw_accounting.js';
 import { CNINE_WINTER_BOX, WINTER_BOX_CONTENTS } from '../shared/cnine-winter-box-v1.mjs';
@@ -126,10 +126,20 @@ async function savePool(env, actorId, body) {
     return next;
   });
 }
+const lastWatchError=new Map();
 async function watchSeconds(client, soopId, streamers, day) {
   const next = new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
-  const result = await client.getWatchRanking({ userSoopIds: [soopId], streamerIds: streamers, dateGte: day, dateLt: next, pagination: { page: 1, size: 1 } });
-  return result.ranking.data[0].watchSeconds;
+  try {
+    const result = await client.getWatchRanking({ userSoopIds: [soopId], streamerIds: streamers, dateGte: day, dateLt: next, pagination: { page: 1, size: 1 } });
+    return result.ranking.data[0].watchSeconds;
+  } catch (error) {
+    const code=error.status || error.code || 'CONNECTION';
+    if (Date.now()-(lastWatchError.get(code)??0)>60000) {
+      lastWatchError.set(code,Date.now());
+      console.warn('PINGDU_BREAD_WATCH_LOOKUP',{code,streamers:streamers.length,day});
+    }
+    throw error;
+  }
 }
 async function observe(available, read) {
   if (!available) return { status: 'UNLINKED', value: null };
@@ -161,6 +171,8 @@ async function reviewDay(env, userId, day, services, boardSlugs, review=null) {
     const open=board.status==='OK' ? await outstandingPosts(q,userId,day,board.value,review,latest?.legacy_post_cutoff,legacy) : null;
     const frozenWatch = watchSettled(latest);
     const pendingStatus = latest?.settled_at && watch.status === 'OK' ? 'OK_PENDING' : watch.status;
+    const postIds=open?.ids??null, seconds=frozenWatch ? latest.seconds : watch.value;
+    const revision=nextActivityRevision(latest,fingerprint,postIds,seconds);
     await q(`INSERT INTO ${DAYS}(user_id,day,identity_hash,revision,checked_at,posts,seconds,board_status,watch_status,post_ids,new_posts)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(user_id,day) DO UPDATE SET
       identity_hash=excluded.identity_hash,revision=CASE WHEN
@@ -169,9 +181,8 @@ async function reviewDay(env, userId, day, services, boardSlugs, review=null) {
       THEN excluded.revision ELSE ${DAYS}.revision END,checked_at=excluded.checked_at,posts=excluded.posts,
       post_ids=excluded.post_ids,new_posts=excluded.new_posts,seconds=excluded.seconds,
       board_status=excluded.board_status,watch_status=excluded.watch_status`,
-      [userId,day,fingerprint,crypto.randomUUID(),new Date(start).toISOString(),open?.ids.length??null,
-        frozenWatch ? latest.seconds : watch.value,board.status,frozenWatch ? latest.watch_status : pendingStatus,
-        open?.ids??null,open?.fresh??null]);
+      [userId,day,fingerprint,revision,new Date(start).toISOString(),postIds?.length??null,
+        seconds,board.status,frozenWatch ? latest.watch_status : pendingStatus,postIds,open?.fresh??null]);
     return visibleDay(await dayRow(q, userId, day));
   });
 }

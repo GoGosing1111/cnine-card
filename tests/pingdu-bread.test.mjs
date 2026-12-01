@@ -388,6 +388,66 @@ function boardFixture(f,all) {
   f.provider.getWatchRanking=async()=>({ranking:{data:[{watchSeconds:0}]}});
 }
 const article=(n,extra={})=>({id:'skm/'+n,createdAt:day+'T14:00:00+09:00',visible:true,...extra});
+test('a player refreshing 112 to 113 posts keeps the 11 approved buns and leaves the remaining three posts unpaid',async t=>{
+  const f=await setup(t), all=Array.from({length:112},(_,i)=>article(i+1));
+  boardFixture(f,all);
+  f.provider.getWatchRanking=async()=>{throw Error('temporarily unavailable');};
+  const run=await preview(f,null,{rules:{postsPerBread:10,minutesPerBread:360,dailyCap:10000}});
+  assert.equal(run.amount,11);
+  const before=await f.state();
+  all.push(article(113));
+  await f.pg.query("UPDATE pingdu_bread_days_v1 SET checked_at=checked_at-interval '30 seconds' WHERE user_id=1");
+  const current=await ok(f.call('review',{day}));
+  assert.equal(current.posts,113);
+  assert.notEqual(current.revision,before.day.revision);
+  const body=confirmation(run);
+  const paid=await ok(f.call('admin:batch-pay',body,f.owner));
+  assert.equal(paid.paidAmount,11);
+  assert.deepEqual(await ok(f.call('admin:batch-pay',body,f.owner)),paid);
+  const state=await f.state();
+  assert.equal(state.balance,11);
+  assert.equal(state.day.posts,3);
+  assert.equal((await f.row("SELECT count(*)::int AS n FROM pingdu_bread_posts_v1 WHERE paid_at IS NOT NULL")).n,110);
+});
+test('linked public authors can be verified independently when the signed daily count is down',async()=>{
+  const input={userUuid:'writer',boardSlugs:['skm'],questDate:day};
+  const post=(id,author,extra={})=>({id,author:author?{uuid:author}:null,board:{slug:'skm'},createdAt:day+'T15:00:00',blind:false,...extra});
+  const data=[post(1,'writer'),post(2,'other'),post(3,'writer',{blind:true}),post(4,'writer',{deletedAt:day})];
+  const api=breadBoardClient('https://board.example',async()=>Response.json({data,page:1,size:100,total:data.length,more:false}),5000);
+  const offline=async()=>{throw Error('signed daily count unavailable');};
+  assert.deepEqual((await api.getVisibleDailyPosts(input,offline)).map(p=>p.id),['skm/1']);
+  assert.deepEqual((await api.getVisibleDailyPosts(input,async()=>({...input,timezone:'Asia/Seoul',count:0,posts:[]}))).map(p=>p.id),['skm/1']);
+  data.push(post(5,null));
+  await assert.rejects(api.getVisibleDailyPosts(input,offline));
+});
+test('failed profile lookups share a fresh day list and only credit the linked public author',async()=>{
+  const users=['one','two'], input={boardSlugs:['skm'],questDate:day};
+  let dayReads=0, failDay=false;
+  const api=breadBoardClient('https://board.example',async url=>{
+    if (url.searchParams.has('authorUuid')) return new Response(null,{status:503});
+    dayReads++;
+    if (failDay) return new Response(null,{status:502});
+    const data=users.map((uuid,i)=>({id:i+1,author:{uuid},board:{slug:'skm'},createdAt:day+'T12:00:00',blind:false}));
+    return Response.json({data,total:data.length,more:false,page:1,size:100});
+  },5000);
+  const collect=userUuid=>api.getVisibleDailyPosts({...input,userUuid},async()=>{throw Error('unavailable');});
+  const both=await Promise.all(users.map(collect));
+  assert.deepEqual(both.map(posts=>posts.map(p=>p.id)),[['skm/1'],['skm/2']]);
+  assert.equal(dayReads,1);
+  failDay=true;
+  await assert.rejects(collect('one'));
+});
+test('replacing a reviewed post with a new public post keeps the changed approval on hold',async t=>{
+  const f=await setup(t), all=[article(1),article(2)];
+  boardFixture(f,all);
+  const run=await preview(f);
+  all[0].visible=false;
+  all.push(article(3));
+  await f.review();
+  const paid=await ok(f.call('admin:batch-pay',confirmation(run),f.owner));
+  assert.equal(paid.counts.held,1);
+  assert.equal((await f.state()).balance,0);
+});
 test('reruns distinguish new and pending IDs, carry threshold remainders, and grant just new posts after a confirmed day',async t=>{
   const f=await setup(t), all=[article(1),article(2),article(3),article(9,{visible:false})];
   boardFixture(f,all);

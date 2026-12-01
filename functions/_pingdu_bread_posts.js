@@ -71,7 +71,7 @@ export async function applyBreadGrants(q,day,actorId,pool,plans,batchId=null) {
         WHEN d.watch_status='OK_PENDING' AND c."settleWatch" THEN 'OK'
         WHEN d.watch_status='OK' AND d.settled_at IS NULL AND NOT c."settleWatch" THEN 'OK_PENDING'
         ELSE d.watch_status END,
-      revision=c.revision||'/paid',settled_by=$3,settled_at=CURRENT_TIMESTAMP,pool=$4
+      revision=split_part(c.revision,'~',1)||'/paid',settled_by=$3,settled_at=CURRENT_TIMESTAMP,pool=$4
     FROM checked c WHERE d.user_id=c.id AND d.day=$2 AND c.take=(SELECT COUNT(*) FROM spent s WHERE s.user_id=c.id)
     RETURNING c.id,c.revision,c.quantity,c.take,d.settled_at
   ), lots AS (

@@ -1,5 +1,5 @@
 import {SOOP_WATCH_PREFIX} from './_soop_watch.js';
-import {DAYS, fail, whole, transaction, pool, snapshotPool, linkedIdentity, signature} from './_pingdu_bread_store.js';
+import {DAYS, fail, whole, transaction, pool, snapshotPool, linkedIdentity, signature, activityVersions} from './_pingdu_bread_store.js';
 import {GRANTS, applyBreadGrants, verifyPendingPosts} from './_pingdu_bread_posts.js';
 
 const RUNS = 'pingdu_bread_batches_v1';
@@ -106,8 +106,10 @@ async function collect(env,day,id,services,review) {
   if (ids.length) {
     const {boardSlugs} = await services.playdkDailyQuestSettings(env);
     const rules = JSON.parse(run.rules);
+    let client;
+    const batchServices={...services,playdkIdentityClient:()=>client??=services.playdkIdentityClient(env)};
     const entries = await Promise.all(ids.map(async userId => {
-      try { return {userId,...classify(await review(env,userId,day,services,boardSlugs,run.id),rules)}; }
+      try { return {userId,...classify(await review(env,userId,day,batchServices,boardSlugs,run.id),rules)}; }
       catch (error) {
         return {userId,status:'held',reason:error.breadError ? error.message : '활동 조회 실패'};
       }
@@ -125,6 +127,17 @@ async function collect(env,day,id,services,review) {
   });
 }
 
+function stillCoversEntry(row,rules) {
+  if (!row.revision || !row.day_revision) return false;
+  if (row.revision===row.day_revision) return true;
+  const approved=activityVersions(row.revision), current=activityVersions(row.day_revision);
+  const postBuns=row.take_posts/rules.postsPerBread, watchBuns=Number(row.quantity)-postBuns;
+  if (postBuns && approved.posts!==current.posts) return false;
+  if (!watchBuns) return true;
+  const currentWatch=Math.floor(Number(row.seconds)/(rules.minutesPerBread*60));
+  return approved.watch===current.watch && Math.min(currentWatch,rules.dailyCap-Number(row.granted)-postBuns)===watchBuns;
+}
+
 async function pay(env,actorId,day,body,services) {
   const {boardSlugs} = await services.playdkDailyQuestSettings(env);
   const inspected=await transaction(env,async q=>{
@@ -134,11 +147,12 @@ async function pay(env,actorId,day,body,services) {
     if (run.paid_at) return {receipt:preview};
     if (preview.counts.pending || preview.counts.checking) fail('전체 활동 집계가 끝난 다음 지급하세요.');
     if (!preview.counts.ready || preview.counts.ready!==body.accounts || preview.amount!==body.amount) fail('최신 지급 인원과 합계를 확인하세요.');
-    const rows=await q(`SELECT d.post_ids[1:e.take_posts] AS ids,v.provider_user_id FROM ${ENTRIES} e
-      JOIN ${DAYS} d ON d.user_id=e.user_id AND d.day=$2 AND d.revision=e.revision
+    const rows=await q(`SELECT e.revision,e.quantity,e.take_posts,d.revision AS day_revision,d.seconds,d.granted,
+      d.post_ids[1:e.take_posts] AS ids,v.provider_user_id FROM ${ENTRIES} e
+      JOIN ${DAYS} d ON d.user_id=e.user_id AND d.day=$2
       LEFT JOIN user_second_verifications v ON v.user_id=e.user_id AND v.provider='PLAYDK'
       WHERE e.run_id=$1 AND e.status='ready' AND e.take_posts>0`,[run.id,day]);
-    return {rows};
+    return {rows:rows.filter(row=>stillCoversEntry(row,preview.rules))};
   });
   if (inspected.receipt) return inspected.receipt;
   const live=await verifyPendingPosts(services,env,day,inspected.rows);
@@ -155,7 +169,7 @@ async function pay(env,actorId,day,body,services) {
     await q(`SELECT u.id FROM users u JOIN ${ENTRIES} e ON e.user_id=u.id AND e.run_id=$1
       WHERE e.status='ready' ORDER BY u.id FOR UPDATE OF u`,[run.id]);
     const entries = await q(`SELECT e.user_id AS id,e.revision,e.quantity,e.take_posts,d.post_ids[1:e.take_posts] AS ids,
-      d.revision AS day_revision,d.identity_hash,g.evidence,u.status,v.provider_user_id,m.value FROM ${ENTRIES} e LEFT JOIN users u ON u.id=e.user_id
+      d.revision AS day_revision,d.identity_hash,d.seconds,d.granted,g.evidence,u.status,v.provider_user_id,m.value FROM ${ENTRIES} e LEFT JOIN users u ON u.id=e.user_id
       LEFT JOIN ${DAYS} d ON d.user_id=e.user_id AND d.day=$2
       LEFT JOIN ${GRANTS} g ON g.user_id=e.user_id AND g.day=$2 AND e.revision=g.evidence
       LEFT JOIN user_second_verifications v ON v.user_id=u.id AND v.provider='PLAYDK'
@@ -163,10 +177,10 @@ async function pay(env,actorId,day,body,services) {
     const previous=[], changed=[], hidden=[], plans=[];
     await Promise.all(entries.map(async row => {
       if (row.evidence) previous.push(row.id);
-      else if (row.status !== 'ACTIVE' || row.revision !== row.day_revision ||
+      else if (row.status !== 'ACTIVE' || !stillCoversEntry(row,preview.rules) ||
         await signature(linkedIdentity(row),boardSlugs) !== row.identity_hash) changed.push(row.id);
       else if (row.ids?.some(id=>!live.has(id))) hidden.push(row.id);
-      else plans.push({id:row.id,revision:row.revision,quantity:row.quantity,take:row.take_posts,
+      else plans.push({id:row.id,revision:row.day_revision,quantity:row.quantity,take:row.take_posts,
         settleWatch:Number(row.quantity)>row.take_posts/preview.rules.postsPerBread});
     }));
     if (previous.length) await q(`UPDATE ${ENTRIES} SET status='previous' WHERE run_id=$1 AND user_id=ANY($2::bigint[])`,[run.id,previous]);

@@ -47,6 +47,22 @@ export function linkedIdentity(row) {
   return { uuid: row.provider_user_id || null, soopId: linked ? consent.soopUserId : null, nickname: row.nickname };
 }
 export const signature = (who, boards) => jointHash([who.uuid, who.soopId, [...boards].sort(), CNINE_WATCH_STREAMERS.map(member => member.id)]);
+
+// A batch approves particular posts and/or watch time. An individual payment still uses the entire revision.
+export function activityVersions(revision) {
+  const [current, posts=current, watch=current] = revision.split('~');
+  return {posts,watch};
+}
+
+export function nextActivityRevision(previous, identityHash, postIds, seconds) {
+  const current=crypto.randomUUID();
+  if (!previous || previous.identity_hash!==identityHash) return current;
+  const versions=activityVersions(previous.revision);
+  const keepsPosts=(previous.post_ids??[]).every((id,index)=>postIds?.[index]===id);
+  const keepsWatch=previous.seconds==null || (seconds!=null && Number(seconds)>=Number(previous.seconds));
+  return [current,keepsPosts?versions.posts:current,keepsWatch?versions.watch:current].join('~');
+}
+
 export async function pool(q, lock = false) {
   const [row] = await q('SELECT value FROM app_meta WHERE key=$1' + (lock ? ' FOR UPDATE' : ''), [POLICY]);
   return JSON.parse(row.value);
