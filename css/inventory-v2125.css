@@ -48,3 +48,27 @@
 .iv25-gift-recovery b{font-size:12px;color:var(--iv-text)}.iv25-gift-recovery p{margin:4px 0 0;font-size:11px;line-height:1.6;color:var(--iv-muted)}
 .iv25-gift-recovery-actions{display:flex;flex-wrap:wrap;gap:8px}.iv25-gift-recovery button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:9px 12px;border:1px solid #465736;border-radius:4px;background:#c8ff6b08;color:var(--iv-lime);font-size:11px}.iv25-gift-recovery button:hover{background:#c8ff6b14}.iv25-gift-recovery button svg{width:16px;height:16px}.iv25-vault[aria-busy=true] .iv25-gift-recovery button{opacity:.5;cursor:wait}
 @media(max-width:700px){.iv25-gift-recovery-actions{width:100%}.iv25-gift-recovery button{flex:1 1 145px;min-height:44px}}
+
+.iv25-rarity-unique { --iv-grade: #f2b6e3; }
+.unique-gear-box { text-align: center; border: 0; border-radius: 0; }
+.unique-gear-box h2 { margin: 0; font-size: clamp(16px, 4vw, 20px); color: #fff0d6; }
+.gear-box-body { padding: 16px; }
+.gear-box-body h3 { margin: 6px 0; color: #ffe0aa; font-size: 22px; }
+.gear-box-body p { margin: 8px 0 14px; line-height: 1.5; font-size: 14px; }
+.gear-box-body small { color: #bcc7d6; }
+.gear-box-art { display: block; margin: auto; width: 100%; height: clamp(100px, 22dvh, 180px); object-fit: contain; }
+.gear-box-pool { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0; margin: 14px 0; list-style: none; }
+.gear-box-pool li { padding: 6px 2px; border: 1px solid #494359; border-radius: 5px; background: #211f2f; font-size: 12px; word-break: keep-all; }
+.gear-box-pool img { display: block; margin: 0 auto 4px; width: 100%; height: 42px; object-fit: contain; }
+.gear-box-body .gear-box-status { color: #e6cda8; }
+.gear-box-status:empty { display: none; }
+.gear-box-body [data-box-open] { width: 100%; margin-top: 14px; }
+.gear-box-reveal { position: relative; height: clamp(155px, 28dvh, 220px); }
+.gear-box-reveal img { position: absolute; inset: auto 0 0; margin: auto; width: 100%; height: 61%; object-fit: contain; }
+.gear-box-reveal .gear-box-prize { inset: 0 0 auto; height: 64%; filter: drop-shadow(0 2px 6px #0b0d17); }
+@media (prefers-reduced-motion: no-preference) {
+  .unique-gear-box.is-opening .gear-box-art { animation: gear-box-unlock .32s ease-in-out; }
+  .gear-box-prize { animation: gear-box-rise .45s ease-out both; }
+  @keyframes gear-box-unlock { 35% { transform: rotate(-3deg); } 70% { transform: rotate(2deg); } }
+  @keyframes gear-box-rise { from { transform: translateY(44%) scale(.62); opacity: 0; } }
+}

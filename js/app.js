@@ -4776,6 +4776,7 @@ function inventoryPendingGifts(){
     {code:'SIG_HUNTER_BOX',key:'sig-hunter-box',name:'시그헌터 박스'},
     {code:'REVERSECALL_STREAMER_GIFT_BOX',key:'reversecall-streamer-gift',name:'리버스콜 스트리머 선물'},
     {code:'CNINE_STREAMER_BOX',key:'cnine-streamer-box',name:'씨나인 스트리머 박스'},
+    {code:'MERCENARY_UNIQUE_TIER1_BOX',key:'mercenary-unique-tier1-box',name:'용병 유니크 1단계 장비 상자',image:'/assets/items/mercenary-unique-tier1-box-v1.webp'},
     {code:'CNINE_WINTER_BOX',key:'cnine-winter-box',name:'씨나인 겨울박스',image:'assets/items/cnine-winter-box-v1.webp'},
     {code:'WORM_CONTEST_GIFT_BOX',key:'worm-contest-gift',name:'지렁이대회 사은품'},
     {code:'FUNDING_GIFT_BOX',key:'funding-gift',name:'펀딩 사은품'},
@@ -4796,7 +4797,7 @@ function inventoryRenderGiftRecovery(){
   target.innerHTML=pending.length?`<div><b>이전 아이템 사용 결과</b><p>이전에 확인하지 못한 결과가 있습니다.</p></div><div class="iv25-gift-recovery-actions">${pending.map(gift=>`<button type="button" data-inventory-recover="${gift.code}">${gift.image?`<img src="${gift.image}" alt="" width="32" height="32">`:''}${gift.name} 확인${inventoryIcon('arrow')}</button>`).join('')}</div>`:'';
 }
 const INVENTORY_GROUPS=[['ALL','전체'],['PACK','팩·상자'],['MATERIAL','재료'],['ENTRY_TICKET','입장권'],['SKILL_CHIP','스킬칩'],['REROLL','재뽑기권'],['OTHER','기타']];
-const INVENTORY_RARITIES={MAGIC:['마법',.5],HIGH:['고급',1],SPECIAL:['특수',1],PREMIUM:['프리미엄',4],PRIME:['프라임',4],NORMAL:['일반',0],COMMON:['일반',0],RARE:['희귀',1],EPIC:['영웅',2],LEGENDARY:['전설',3],MYTHIC:['신화',4],EMPEROR:['엠퍼러',4.5],MA:['MA',5],LIMITED:['LIMITED',6],PRESTIGE:['PRESTIGE',7],SUPERSTAR:['SUPERSTAR',8],FUR:['FUR',9]};
+const INVENTORY_RARITIES={MAGIC:['마법',.5],HIGH:['고급',1],SPECIAL:['특수',1],PREMIUM:['프리미엄',4],PRIME:['프라임',4],NORMAL:['일반',0],COMMON:['일반',0],RARE:['희귀',1],EPIC:['영웅',2],LEGENDARY:['전설',3],MYTHIC:['신화',4],UNIQUE:['유니크',4],EMPEROR:['엠퍼러',4.5],MA:['MA',5],LIMITED:['LIMITED',6],PRESTIGE:['PRESTIGE',7],SUPERSTAR:['SUPERSTAR',8],FUR:['FUR',9]};
 function inventoryIcon(name){const paths={box:'<path d="m3 7 9-4 9 4v11l-9 4-9-4Z M3 7l9 4 9-4M12 11v11M7 5l9 4"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',refresh:'<path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>'};return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${paths[name]||paths.box}</svg>`;}
 function inventoryItemGroup(item){
   const category=String(item.category||'').toUpperCase(),code=String(item.code||'').toUpperCase();
@@ -4925,6 +4926,17 @@ async function openInventoryPack(itemCode,ownedQuantity=0){
     const dialog=document.getElementById('inventoryDetailDialog'),body=document.getElementById('inventoryDialogContent');
     if(!dialog||!body)return renderShell('inventory');
     try{const {openRankExpPotion}=await import('/js/rank-exp-potion-v1.mjs?v=20261020-v1');await openRankExpPotion({itemCode,userId:loadUser()?.serverUserId,dialog,body,token:()=>API_TOKEN,onClose:inventoryRenderGiftRecovery,onApplied:buff=>{setRankExpPotionState(buff);renderLiveOperations();},refresh:async()=>{clearApiCache('inventory');clearApiCache('account-rank/status');clearApiCache('rank-exp-potion/status');await loadInventory();}});}catch(error){alert(error.message)}
+    return;
+  }
+  if (itemCode === 'MERCENARY_UNIQUE_TIER1_BOX') {
+    try {
+      const {openMercenaryUniqueBox} = await import('/js/mercenary-unique-box-v1.mjs');
+      openMercenaryUniqueBox({
+        host:document.getElementById('inventoryVault'), userId:loadUser()?.serverUserId, token:() => API_TOKEN,
+        ownedQuantity, apiRequest, onClose:inventoryRenderGiftRecovery,
+        refresh:() => { clearApiCache('inventory'); API_INFLIGHT.delete('inventory'); return loadInventory(); }
+      });
+    } catch (error) { alert(error.message); }
     return;
   }
   if(['EMPEROR_EQUIPMENT_CHOICE_15','MERCENARY_BREAKTHROUGH_21','AWAKENING_MATERIAL_PACK'].includes(itemCode)){

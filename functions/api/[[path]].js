@@ -17,6 +17,8 @@ import {ensureSigHunterBoxCatalog,openSigHunterBox,grantSigHunterBox} from '../_
 import {ensureReversecallStreamerGiftCatalog,openReversecallStreamerGift,grantReversecallStreamerGift} from '../_reversecall_streamer_gift.js';
 import {ensureCnineStreamerBoxCatalog,openCnineStreamerBox,grantCnineStreamerBox} from '../_cnine_streamer_box.js';
 import {ensureCnineWinterBoxCatalog,openCnineWinterBox,grantCnineWinterBox} from '../_cnine_winter_box.js';
+import {MERCENARY_UNIQUE_TIER1_BOX} from '../../shared/mercenary-unique-box-v1.mjs';
+import {ensureMercenaryUniqueBoxCatalog, grantMercenaryUniqueBox, openMercenaryUniqueBox} from '../_mercenary_unique_box.js';
 import {visibleAdminLogs} from '../_admin_log_visibility.js';
 import {deleteReadPackageNotice,presentPackageNotice} from '../_support_package_notice.js';
 import {messageCleanupEligibleSql,messageCleanupAfterReadSql,countCompletedMessages,hideCompletedMessages} from '../_message_cleanup.js';
@@ -184,7 +186,7 @@ import {cowTicketAward} from '../_legion_cow_tickets.js';
 import {V3_JOINT_RELEASE_ENABLED} from '../../shared/v3-joint-release-v1.mjs';
 import {FORGE_RUNTIME_RELEASE_ENABLED} from '../../shared/equipment-forge-release-v1.mjs';
 import {prepareTowerForgeProtectionClear} from '../_forge_tower_protection.js';
-import {jointError} from '../_joint_request.js';
+import {jointError, jointResponseError} from '../_joint_request.js';
 import {createCouponWithinIssueLimit,readCouponIssueLimit} from '../_coupon_issue_limits.js';
 import { breakthroughPityRule } from '../_breakthrough_pity.js';
 import { normalizeUltimateRequiredGrade,selectActivatedUltimate } from '../_ultimate.js';
@@ -5487,6 +5489,7 @@ async function handleRequest(context){
       await ensureReversecallStreamerGiftCatalog(env);
       await ensureCnineStreamerBoxCatalog(env);
       await ensureCnineWinterBoxCatalog(env);
+      await ensureMercenaryUniqueBoxCatalog(env);
       await ensureAwakeningMaterialPackCatalog(env);
       await ensureRecruitmentGiftCatalog(env);
       await ensurePingduThanksGiftCatalog(env);
@@ -5524,6 +5527,10 @@ async function handleRequest(context){
       if(itemCode===RETIRED_HYPER_TICKET)return json({code:'HYPER_TICKET_RETIRED',error:HYPER_TICKET_RETIRED_MESSAGE},410);
       if(itemCode==='AUCTION_HOST_TICKET')return json({code:'AUCTION_TICKET_HOST_ONLY',error:'경매장 → 경매 개최에서 판매할 물품을 등록하면 자동 사용됩니다.'},409);
       // inventory/use already holds the request-level user lock. A second lock rejects the same request.
+      if (itemCode === MERCENARY_UNIQUE_TIER1_BOX.code) {
+        try { return json(await openMercenaryUniqueBox(env, user, body)); }
+        catch (error) { return jointResponseError(error, json); }
+      }
       if(itemCode===EMPEROR_BOX.code||itemCode===LEVEL_TICKET.code||itemCode==='AWAKENING_MATERIAL_PACK')return json({code:'ITEM_CHOICE_REQUIRED',error:'인벤토리에서 대상을 선택한 뒤 사용하세요.'},400);
       if(itemCode==='MERCENARY_XP_TRANSFER_POTION')return json({code:'MERCENARY_TRANSFER_SELECTION_REQUIRED',error:'경험치 이전 화면에서 보낼 용병과 받을 용병을 선택하세요. 별도로 획득한 물약 1개가 필요합니다.',url:'/mercenary-codex/leveling/transfer.html'},400);
       if(itemCode==='PET_SEAL_ORB'){
@@ -8515,6 +8522,14 @@ async function handleRequest(context){
       else if(action==='SHARDS'){const amount=Number(p.amount);if(!Number.isInteger(amount)||amount===0)return json({error:'변경할 카드 조각 수량을 입력하세요.'},400);const current=Number(before.card_shards||0);if(current+amount<0)return json({error:'보유 카드 조각보다 많이 회수할 수 없습니다.'},400);await env.DB.prepare('UPDATE users SET card_shards=card_shards+? WHERE id=?').bind(amount,userId).run();const balance=current+amount;await env.DB.prepare('INSERT INTO shard_logs(user_id,change_amount,balance_after,reason) VALUES(?,?,?,?)').bind(userId,amount,balance,String(p.reason||'관리자 조정').slice(0,100)).run();}
       else if(action==='INVENTORY'){
         const itemCode=String(p.itemCode||'').trim().toUpperCase(),amount=Number(p.amount);
+        if (itemCode === MERCENARY_UNIQUE_TIER1_BOX.code) {
+          try {
+            return json(await withJointUserMutationLock(env, userId, 'admin/mercenary-unique-box/grant',
+              () => grantMercenaryUniqueBox(env, admin, {userId, amount, reason:p.reason, requestId:p.requestId})));
+          } catch (error) {
+            return json({error:error.status ? error.message : '지급 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인하세요.'}, error.status || 503);
+          }
+        }
         if(['PINGDU_WISH_TICKET','CHUSEOK_COIN'].includes(itemCode))return json({error:'종료된 이벤트 아이템은 지급할 수 없습니다.'},410);
         if(['SUPERSTAR_UPGRADE_13_TICKET','VEHICLE_PARTS_150_CHOICE'].includes(itemCode))await ensureGoldenAxe(env);
         if(itemCode==='PINGDU_OLD_AXE')await ensureGoldenAxe(env);

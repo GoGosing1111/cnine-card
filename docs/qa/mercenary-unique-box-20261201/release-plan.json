@@ -1,0 +1,28 @@
+{
+  "name": "용병 유니크 1단계 장비 상자",
+  "base": "3d70aa23aacbbc0f2d8f722c2e172fe9893f37d1",
+  "scope": "관리자 지급, 인벤토리 상자 개봉, 용병 장비함 지급, 웹·원스토어 리소스",
+  "regressions": [
+    "tests/mercenary-unique-box.test.mjs",
+    "tests/inventory-ui-v2125.test.mjs",
+    "tests/cnine-winter-box.test.mjs",
+    "tests/mercenary-low-rank-equipment-20261122.test.mjs",
+    "tests/pve-battlefield-entry-v2117.test.mjs"
+  ],
+  "browser": {
+    "engine": "Windows Chrome",
+    "screens": [
+      "웹 1280×860",
+      "웹 390×844",
+      "원스토어 H5 390×844"
+    ],
+    "verified": [
+      "관리자 지급 후 인벤토리에 1개 표시",
+      "새벽별 장비 5종과 각각 20% 확률 표시",
+      "개봉 뒤 상자 1개 소모와 장비 1개 지급",
+      "마지막 상자의 응답 유실 후 인벤토리에 다시 들어가 동일한 결과 복구",
+      "상자와 장비 이미지 로딩 확인"
+    ]
+  },
+  "baseline": "tests/mercenary-unique-equipment-20261109.test.mjs에서 C등급 용병의 장비 전투력 배율을 비교하는 기존 SQLite·PostgreSQL 검사 2건은 직전 운영 커밋에서도 기대값 86, 실제값 0.86이었다."
+}

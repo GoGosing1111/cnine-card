@@ -1,0 +1,22 @@
+{
+  "generator": "ImageGen",
+  "itemCode": "MERCENARY_UNIQUE_TIER1_BOX",
+  "outputs": [
+    {
+      "state": "closed",
+      "prompt": "리버스콜 RPG 인벤토리용 정사각 투명 아이콘. 새벽별 용병 장비의 흰 오팔 판금과 섬세한 금세공으로 만든 닫힌 보물상자 하나를 살짝 위에서 본 3/4 시점으로 그려 주세요. 중앙 잠금쇠에는 선명한 분홍빛 네 갈래 별 보석 하나, 짙은 남색 칠 위에는 가느다란 별자리 선. 48픽셀에서도 읽히는 힘 있는 실루엣과 정교한 반실사 판타지 게임 원화. 상자 전체를 중앙에 크게, 사방에 좁고 균일한 투명 여백. 글자, 로고, 테두리, 배경, 그림자 바닥 없이.",
+      "source": "closed-source.png",
+      "sourceSha256": "2b2f47818e1470f3c1c63266bbbf4cb5d5ae45e6ab310b714fe94e0f0441e9dc",
+      "runtime": "assets/items/mercenary-unique-tier1-box-v1.webp",
+      "runtimeSha256": "411ed56b095b3117dbe3f5d7f2b784e9584b3c7dbc9f76f9610ee5c9a9cd0536"
+    },
+    {
+      "state": "open",
+      "prompt": "게임의 상자 개봉 애니메이션에 쓸 두 번째 프레임. 참조 원본의 동일한 새벽별 장비 상자를 같은 카메라와 크기, 오팔·금·남색 재질, 분홍색 사각별 걸쇠 및 발 위치 그대로 유지하면서 경첩이 뒤로 돌아가 뚜껑이 열려 있는 모습으로만 바꿔 주세요. 안쪽은 남색 벨벳에 담백한 금빛 반사, 안에 물건은 보이지 않음. 뚜껑이 잘리지 않게 정사각 캔버스에 전체를 담고 투명한 배경, 글자와 로고 없음.",
+      "source": "open-source.png",
+      "sourceSha256": "da4c0b89aaaf92182a337607e5242510ad8b635427a718e0f428e7e3432952a2",
+      "runtime": "assets/items/mercenary-unique-tier1-box-open-v1.webp",
+      "runtimeSha256": "34f4ec92d7d12bfef573042e82a2fdaa626f6c5468c654967f81b448f65174e0"
+    }
+  ]
+}
