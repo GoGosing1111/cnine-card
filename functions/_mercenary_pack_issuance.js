@@ -12,11 +12,11 @@ export async function readIssuedMercenaryOwners(env,code,ids){
   SELECT DISTINCT i.user_id,i.code,
    s.stock_limit-COALESCE(r.issued,0) AS original_limit
   FROM mercenary_limited_issues_v1 i
-  JOIN mercenary_limited_stock_v1 s ON s.code=i.code AND i.serial BETWEEN 1 AND s.issued AND i.serial<=s.stock_limit
+  JOIN mercenary_limited_stock_v1 s ON s.code=i.code AND i.serial BETWEEN 1 AND s.issued
   JOIN mercenary_card_acquisitions_v1 a ON a.acquisition_id=i.acquisition_id AND a.user_id=i.user_id AND a.mercenary_code=?
   JOIN joint_operations_v1 o ON o.request_id=i.request_id AND o.user_id=i.user_id AND o.status='COMPLETED'
   LEFT JOIN mercenary_limited_stock_v1 r ON r.code=?
-  WHERE ((i.code=? AND o.kind IN ('MERCENARY_HALLOWEEN_OPEN','SSS_MIRACLE_CUBE_OPEN')
+  WHERE ((i.code=? AND i.serial<=s.stock_limit AND o.kind IN ('MERCENARY_HALLOWEEN_OPEN','SSS_MIRACLE_CUBE_OPEN')
           AND (r.code IS NULL OR (r.stock_limit=? AND r.issued BETWEEN 0 AND r.stock_limit)))
       OR (i.code=? AND o.kind='SSS_MIRACLE_CUBE_OPEN'))
     AND i.user_id IN (SELECT user_id FROM recipients)

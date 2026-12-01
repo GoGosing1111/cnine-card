@@ -14,9 +14,9 @@ test('shipped state route exposes current odds and preserves CMS policy without 
  const request=new Request('https://game.test/api/sss-miracle-cube/state');
  const response=await handleSssCube({path:'sss-miracle-cube/state',request,env:f.env,deps:{authenticate:async()=>({id:7,role:'USER'}),json:(body,status,headers)=>Response.json(body,{status,headers})}});
  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');const state=await response.json();
- assert.equal(state.mode,'ON');assert.equal(state.openingEnabled,true);assert.deepEqual(state.excludedCodes,['V-996']);assert.equal(state.policy.notes,'');
- assert.equal(state.catalog.find(c=>c.code==='V-021').percent,'100');assert.equal(state.catalog.find(c=>c.code==='V-021').configuredPercent,'95');assert.equal(state.catalog.find(c=>c.code==='V-996').percent,'0');
+ assert.equal(state.mode,'ON');assert.equal(state.openingEnabled,true);assert.deepEqual(state.excludedCodes,[]);assert.equal(state.policy.notes,'');
+ assert.equal(state.catalog.find(c=>c.code==='V-021').percent,'95');assert.equal(state.catalog.find(c=>c.code==='V-021').configuredPercent,'95');assert.equal(state.catalog.find(c=>c.code==='V-996').percent,'5');
  assert.deepEqual(state.policy.cards,setting.policy.cards);assert.equal(state.revision,4);
- const index=fs.readFileSync(new URL('../sss-miracle-cube/index.html',import.meta.url),'utf8');assert.match(index,/app\.mjs\?v=20261030-soldout1/);assert.match(index,/남은 용병의 설정 비율을 합계 100%로 환산/);
- const admin=fs.readFileSync(new URL('../admin/sss-miracle-cube.html',import.meta.url),'utf8');assert.match(admin,/sss-miracle-cube\.mjs\?v=20261030-soldout1/);
+ const index=fs.readFileSync(new URL('../sss-miracle-cube/index.html',import.meta.url),'utf8');assert.match(index,/app\.mjs\?v=20261202-unlimited/);assert.match(index,/발행 수량 제한이 없습니다/);
+ const admin=fs.readFileSync(new URL('../admin/sss-miracle-cube.html',import.meta.url),'utf8');assert.match(admin,/sss-miracle-cube\.mjs\?v=20261202-unlimited/);
 });

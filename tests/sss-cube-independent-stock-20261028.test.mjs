@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mercenaryFixture} from './helpers/mercenary-db.mjs';
 import {ensureLimitedPackSchema} from '../functions/_mercenary_limited_pack.js';
-import {SSS_CUBE_LIMITED_CODES,sssCubeStockCode} from '../shared/sss-miracle-cube-stock-v1.mjs';
-import {SSS_CUBE_TOTAL,validateSssCubePolicy} from '../shared/sss-miracle-cube-v1.mjs';
+import {SSS_CUBE_LIMITED_CODES,sssCubeStockCode,sssCubeCatalogWithLimits} from '../shared/sss-miracle-cube-stock-v1.mjs';
+import {SSS_CUBE_TOTAL} from '../shared/sss-miracle-cube-v1.mjs';
 import {SSS_CUBE_KEY,ensureSssCubeCatalog,sssCubeState,saveSssCubePolicy,openSssCube,sssCubeReceipt} from '../functions/_sss_miracle_cube.js';
 import {readJinmuPackOwners} from '../functions/_mercenary_jinmu_access.js';
 import {readJokroPackOwners} from '../functions/_mercenary_jokro_access.js';
@@ -25,7 +25,7 @@ for(const postgres of [false,true])test('configured cube stocks ignore sold-out 
  assert.equal(await f.p("SELECT quantity FROM cnine_user_inventory WHERE user_id=7 AND item_code='PRIME_REQUIEM_DRAINED_CARD'").first(),null);
  assert.equal((await readJinmuPackOwners(f.env,[7])).has(7),true);assert.equal((await readJokroPackOwners(f.env,[7])).has(7),true);
 });
-test('the cube lists every limited SSS in the codex and adds no odds or stock to an existing policy',async t=>{
+test('each eligible limited SSS matches its codex entry and needs no initial stock or odds',async t=>{
  const f=await setup(t,false,['V-996']);
  await f.save('V-996');
  const saved=await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first();
@@ -33,46 +33,52 @@ test('the cube lists every limited SSS in the codex and adds no odds or stock to
  const codex=mercenaryCodexDocument({payload_json:JSON.stringify(f.document),revision:1});
  const limited=codex.cards.filter(card=>card.rank==='SSS'&&card.edition==='LIMITED');
  const rows=state.catalog.filter(card=>card.limited);
- assert.deepEqual(rows.map(c=>c.code).sort(),limited.map(c=>c.code).sort());
- for(const card of limited){
-  const row=rows.find(c=>c.code===card.code);
+ assert.deepEqual(rows.map(c=>c.code).sort(),[...SSS_CUBE_LIMITED_CODES].sort());
+ for(const row of rows){
+  const card=limited.find(c=>c.code===row.code);
+  assert.ok(card,row.code);
   assert.equal(row.name,card.name);
   assert.equal(row.sourceArt,'/'+card.sourceArt);
   assert.equal(row.cubeEligible,true,card.name);
   if(card.code==='V-996')continue;
   assert.equal(row.stockLimit,null);
   assert.equal(row.units,null);
-  assert.equal(row.available,false);
-  assert.equal(row.lockReason,'큐브 전용 한도를 등록하세요.');
+  assert.equal(row.available,true);
+  assert.equal(row.lockReason,'');
  }
  assert.equal(state.openingEnabled,true);
  assert.deepEqual(state.policy.cards,{'V-996':SSS_CUBE_TOTAL});
- assert.deepEqual(state.policy.stockLimits,{'V-996':5});
+ assert.deepEqual(state.policy.stockLimits,{});
  assert.deepEqual(await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first(),saved);
- await assert.rejects(f.save('V-957'),{code:'SSS_CUBE_NOT_READY'});
- await f.save('V-957',{stockLimits:{'V-957':1}});
+ await assert.rejects(f.save('V-948'),{code:'SSS_CUBE_POLICY'}); // Joksin has no cube acquisition route.
+ await f.save('V-957');
  const opened=await f.open();
  assert.equal(opened.draws[0].name,'하츠');
  assert.equal(opened.draws[0].serial,1);
  const after=await sssCubeState(f.env,f.user);
- assert.equal(after.catalog.find(c=>c.code==='V-957').soldOut,true);
- assert.deepEqual(after.policy.stockLimits,{'V-957':1,'V-996':5});
+ assert.equal(after.catalog.find(c=>c.code==='V-957').soldOut,false);
+ assert.equal(after.catalog.find(c=>c.code==='V-957').issued,1);
  assert.equal((await f.p("SELECT count(*) AS n FROM mercenary_limited_stock_v1 WHERE code LIKE 'SSS_MIRACLE_CUBE:%'").first()).n,2);
 });
-test('CMS limits and odds save together, cannot lower below issued, and stock edits roll back on audit failure',async t=>{
- const f=await setup(t,true);await f.save('V-973');await f.open();let state=await sssCubeState(f.env,f.user);
- await assert.rejects(f.save('V-973',{stockLimits:{...state.policy.stockLimits,'V-973':0}}),{code:'SSS_CUBE_POLICY'});
- assert.throws(()=>validateSssCubePolicy({...state.policy,stockLimits:{'V-021':5}},state.catalog));
- const before=(await f.p('SELECT * FROM mercenary_limited_stock_v1 ORDER BY code').all()).results,raw=(await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value;
- f.fail('INSERT INTO admin_logs');await assert.rejects(f.save('V-973',{stockLimits:{...state.policy.stockLimits,'V-973':8}}));f.fail('');
- assert.deepEqual((await f.p('SELECT * FROM mercenary_limited_stock_v1 ORDER BY code').all()).results,before);assert.equal((await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value,raw);
- await f.save('V-973',{stockLimits:{...state.policy.stockLimits,'V-973':8}});state=await sssCubeState(f.env,f.user);assert.equal(state.catalog.find(c=>c.code==='V-973').remaining,7);assert.equal(state.policy.cards['V-973'],SSS_CUBE_TOTAL);
+test('an older CMS can save odds and notes without restoring a ceiling, including after an audit failure',async t=>{
+ const f=await setup(t,true);await f.save('V-973');await f.open();
+ const before=(await f.p('SELECT * FROM mercenary_limited_stock_v1 ORDER BY code').all()).results;
+ const raw=(await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value;
+ const legacy={stockLimits:{'V-973':0},notes:'updated by owner'};
+ f.fail('INSERT INTO admin_logs');await assert.rejects(f.save('V-973',legacy));f.fail('');
+ assert.equal((await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value,raw);
+ const saved=await f.save('V-973',legacy);
+ assert.deepEqual(saved.policy.stockLimits,{});assert.equal(saved.policy.notes,legacy.notes);
+ assert.equal(sssCubeCatalogWithLimits(saved.catalog,legacy.stockLimits).find(c=>c.code==='V-973').available,true);
+ assert.deepEqual((await f.p('SELECT * FROM mercenary_limited_stock_v1 ORDER BY code').all()).results,before);
+ assert.equal((await f.open()).draws[0].serial,2);
 });
-test('pack consumption cannot consume cube capacity; ten-draw shortage leaves all balances intact',async t=>{
- const f=await setup(t);await f.save('V-996');const before=(await f.p("SELECT quantity FROM cnine_user_inventory WHERE user_id=7 AND item_code='SSS_MIRACLE_CUBE'").first()).quantity;
- await assert.rejects(f.open({count:10}),{code:'SSS_CUBE_STOCK'});assert.equal((await f.p("SELECT quantity FROM cnine_user_inventory WHERE user_id=7 AND item_code='SSS_MIRACLE_CUBE'").first()).quantity,before);
- const db=f.env.DB,batch=db.batch.bind(db);let raced=false;db.batch=async statements=>{if(!raced&&statements.some(s=>s.source.startsWith('UPDATE mercenary_limited_stock_v1'))){raced=true;await f.p("UPDATE mercenary_limited_stock_v1 SET issued=2 WHERE code='V-996'").run();}return batch(statements);};
- assert.equal((await f.open()).draws[0].serial,1);assert.equal((await f.p("SELECT issued FROM mercenary_limited_stock_v1 WHERE code='V-996'").first()).issued,2);
+test('ten cube rewards leave the separate pack counter at its original ceiling',async t=>{
+ const f=await setup(t);await f.save('V-996');
+ const result=await f.open({count:10});assert.equal(result.balance,30);
+ assert.deepEqual(result.draws.map(d=>d.serial),Array.from({length:10},(_,i)=>i+1));
+ const pack=await f.p("SELECT stock_limit,issued FROM mercenary_limited_stock_v1 WHERE code='V-996'").first();
+ assert.equal(pack.stock_limit,3);assert.equal(pack.issued,3);
 });
 test('legacy completed receipts stay readable; legacy pending plans cannot charge shared stock',async t=>{
  const f=await setup(t);await f.save('V-996');const paid=await f.open();
@@ -81,11 +87,18 @@ test('legacy completed receipts stay readable; legacy pending plans cannot charg
  assert.equal((await sssCubeReceipt(f.env,f.user,paid.requestId)).draws[0].serial,1);
  await f.p("UPDATE joint_operations_v1 SET status='PENDING' WHERE request_id=?",paid.requestId).run();await assert.rejects(f.open({requestId:paid.requestId}),{code:'SSS_CUBE_STOCK'});assert.equal((await f.p("SELECT quantity FROM cnine_user_inventory WHERE user_id=7 AND item_code='SSS_MIRACLE_CUBE'").first()).quantity,39);
 });
-test('concurrent cube issuance prevents a stale CMS limit decrease without saving any policy',async t=>{
- const f=await setup(t);await f.save('V-973');const state=await sssCubeState(f.env,f.user),raw=(await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value;
- const batch=f.env.DB.batch.bind(f.env.DB);let raced=false;f.env.DB.batch=async list=>{if(!raced&&list.some(s=>s.source.startsWith('INSERT INTO mercenary_limited_stock_v1'))){raced=true;await f.p("UPDATE mercenary_limited_stock_v1 SET issued=3 WHERE code='SSS_MIRACLE_CUBE:V-973'").run();}return batch(list);};
- const requestId=crypto.randomUUID();await assert.rejects(saveSssCubePolicy(f.env,f.user,{requestId,revision:state.revision,policy:{...state.policy,mode:'OFF',stockLimits:{...state.policy.stockLimits,'V-973':2}}}),{code:'SSS_CUBE_STOCK'});
- assert.equal((await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value,raw);assert.equal((await f.p('SELECT status FROM joint_operations_v1 WHERE request_id=?',requestId).first()).status,'CANCELLED');assert.equal((await f.p("SELECT stock_limit FROM mercenary_limited_stock_v1 WHERE code='SSS_MIRACLE_CUBE:V-973'").first()).stock_limit,5);
+test('a pending scoped draw fixed under the former ceiling completes without rerolling',async t=>{
+ const f=await setup(t);await f.save('V-973');
+ const requestId=crypto.randomUUID();
+ f.fail('INSERT INTO mercenary_card_acquisitions_v1');await assert.rejects(f.open({requestId}));f.fail('');
+ const {plan_json}=await f.p('SELECT plan_json FROM joint_operations_v1 WHERE request_id=?',requestId).first();
+ const plan=JSON.parse(plan_json);plan.draws[0].stockLimit=5;
+ await f.p('UPDATE joint_operations_v1 SET plan_json=? WHERE request_id=?',JSON.stringify(plan),requestId).run();
+ await f.p('UPDATE mercenary_limited_stock_v1 SET issued=5 WHERE code=?',sssCubeStockCode('V-973')).run();
+ const request={requestId,count:1,expectedRevision:1},options={randomInt:()=>{throw Error('unexpected reroll');}};
+ const opened=await openSssCube(f.env,f.user,request,options);
+ assert.equal(opened.draws[0].serial,6);assert.equal(opened.balance,39);
+ assert.deepEqual((await openSssCube(f.env,f.user,request,options)).draws,opened.draws);
 });
 test('cube serial alone never grants Jinmu/Jokro entitlement',async t=>{
  const f=await setup(t,true);

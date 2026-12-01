@@ -3,7 +3,7 @@ import {sssCubeStockCode} from '../shared/sss-miracle-cube-stock-v1.mjs';
 import assert from 'node:assert/strict';
 import {mercenaryFixture} from './helpers/mercenary-db.mjs';
 import {ensureLimitedPackSchema} from '../functions/_mercenary_limited_pack.js';
-import {SSS_CUBE_TOTAL,emptySssCubePolicy,parseSssCubePercent,sssCubePercent,validateSssCubePolicy,pickSssCubeBatch,sssCubeReadiness,sssCubeEffectivePercent} from '../shared/sss-miracle-cube-v1.mjs';
+import {SSS_CUBE_TOTAL,emptySssCubePolicy,parseSssCubePercent,sssCubePercent,validateSssCubePolicy,pickSssCubeBatch,sssCubeReadiness} from '../shared/sss-miracle-cube-v1.mjs';
 import {SSS_CUBE_KEY,ensureSssCubeCatalog,sssCubeState,saveSssCubePolicy,openSssCube,sssCubeReceipt,handleSssCube} from '../functions/_sss_miracle_cube.js';
 import {readJokroPackOwners} from '../functions/_mercenary_jokro_access.js';
 import {readJinmuPackOwners} from '../functions/_mercenary_jinmu_access.js';
@@ -28,7 +28,7 @@ test('SSS-only direct percentages preserve exact eight-decimal boundaries and ex
  assert.equal(pickSssCubeBatch(p,catalog,1,()=>SSS_CUBE_TOTAL-2)[0].mercenaryCode,'V-001');
  assert.equal(pickSssCubeBatch(p,catalog,1,()=>SSS_CUBE_TOTAL-1)[0].mercenaryCode,'V-996');
  assert.throws(()=>validateSssCubePolicy({...p,cards:{'V-990':SSS_CUBE_TOTAL}},catalog),/SSS/);
- const batch=pickSssCubeBatch(p,catalog,10,max=>max-1);assert.equal(batch.filter(c=>c.limited).length,1);assert.equal(batch.filter(c=>!c.limited).length,9);
+ const batch=pickSssCubeBatch(p,catalog,10,max=>max-1);assert.equal(batch.filter(c=>c.limited).length,10);
 });
 test('older CMS documents include released Azant/Kangyun without overriding acquisition OFF or writing defaults',async t=>{
  const f=await setup(t),codes=['V-056','V-057'],removed=new Set(f.document.assignments.filter(a=>codes.includes(a.code)).flatMap(a=>a.skillIds));
@@ -42,20 +42,20 @@ test('older CMS documents include released Azant/Kangyun without overriding acqu
  await f.save({...f.policy,cards:{'V-056':SSS_CUBE_TOTAL}});assert.equal((await f.open()).draws[0].mercenaryCode,'V-056');
 });
 
-test('OFF/null defaults, SS exclusion, unreleased and sold-out locks, OWNER authorization and version checks',async t=>{
+test('OFF/null defaults, SS exclusion, formerly exhausted and uninitialized cube counters, OWNER authorization and version checks',async t=>{
  const f=await setup(t);assert.equal(f.state.mode,'OFF');assert.equal(f.state.ready,false);assert.deepEqual(f.state.policy.cards,{});
  assert.ok(f.state.catalog.every(c=>c.rank==='SSS'&&c.units===null));
- assert.equal(f.state.catalog.find(c=>c.code==='V-999').available,false);
- assert.ok(f.state.catalog.filter(c=>c.limited&&!['V-996','V-999','V-989','V-979'].includes(c.code)).every(c=>!c.available));
+ assert.equal(f.state.catalog.find(c=>c.code==='V-999').available,true);
+ assert.ok(f.state.catalog.filter(c=>c.limited&&!['V-996','V-999','V-989','V-979'].includes(c.code)).every(c=>c.available&&c.units===null));
  await assert.rejects(f.open(),{code:'SSS_CUBE_CLOSED'});assert.equal(await f.quantity(),13);
  await assert.rejects(saveSssCubePolicy(f.env,{id:8,role:'MEMBER'},{revision:0,policy:f.policy}),{code:'SSS_CUBE_PERMISSION'});
- await assert.rejects(f.save({...f.policy,cards:{'V-999':SSS_CUBE_TOTAL}}),{code:'SSS_CUBE_NOT_READY'});
+ await assert.rejects(f.save({...f.policy,cards:{'V-999':1}}),{code:'SSS_CUBE_NOT_READY'});
  await f.save({...emptySssCubePolicy(),notes:'private note'});assert.equal((await sssCubeState(f.env,{id:8,role:'MEMBER'})).policy.notes,'');
  await assert.rejects(f.save(f.policy),{code:'SSS_CUBE_REVISION_CONFLICT'});
  const request=new Request('https://game.test/api/admin/sss-miracle-cube',{method:'PATCH',headers:{'content-type':'application/json',authorization:'Bearer local-account-7',origin:'https://evil.test'},body:JSON.stringify({requestId:crypto.randomUUID(),revision:1,policy:f.policy})});
  assert.equal((await handleSssCube({path:'admin/sss-miracle-cube',request,env:f.env,deps:f.deps})).status,403);
 });
-for(const postgres of [false,true])test(`normal/limited debit, independent last serial, duplicate and replay accounting (${postgres?'Postgres':'SQLite'})`,async t=>{
+for(const postgres of [false,true])test(`normal/limited debit, independent serial progression, duplicate and replay accounting (${postgres?'Postgres':'SQLite'})`,async t=>{
  const f=await setup(t,postgres);await f.save(f.policy);
  const input={requestId:crypto.randomUUID(),count:10,expectedRevision:1};
  const normal=await openSssCube(f.env,f.user,input,{randomInt:()=>0});assert.equal(normal.draws.length,10);assert.equal(normal.balance,3);assert.equal(normal.draws[9].duplicateCount,9);
@@ -65,8 +65,11 @@ for(const postgres of [false,true])test(`normal/limited debit, independent last 
  await f.save({...f.policy,cards:{'V-996':SSS_CUBE_TOTAL}},1);
  const limited=await f.open({expectedRevision:2});assert.equal(limited.balance,2);assert.equal(limited.draws[0].serial,15);assert.equal(limited.draws[0].limited,true);
  assert.equal(Number((await f.p("SELECT issued FROM mercenary_limited_stock_v1 WHERE code='SSS_MIRACLE_CUBE:V-996'").first()).issued),15);
- assert.equal((await sssCubeState(f.env,f.user)).openingEnabled,false);
- await assert.rejects(f.open({expectedRevision:2}),{code:'SSS_CUBE_NOT_READY'});assert.equal(await f.quantity(),2);
+ assert.equal((await sssCubeState(f.env,f.user)).openingEnabled,true);
+ assert.equal((await f.open({expectedRevision:2})).draws[0].serial,16);
+ assert.equal(await f.quantity(),1);
+ await assert.rejects(f.open({expectedRevision:2,count:10}),{code:'SSS_CUBE_BALANCE'});
+ assert.equal(await f.quantity(),1);
 });
 test('failed payment/grant rolls back, retry reuses draw; changed settings cancel without debit',async t=>{
  const f=await setup(t,true);await f.save({...f.policy,cards:{'V-996':SSS_CUBE_TOTAL}});const input={requestId:crypto.randomUUID(),count:1,expectedRevision:1};let rolls=0;
@@ -77,20 +80,21 @@ test('failed payment/grant rolls back, retry reuses draw; changed settings cance
  f.fail('INSERT INTO mercenary_card_acquisitions_v1');await assert.rejects(openSssCube(f.env,f.user,pending,{randomInt:()=>0}));f.fail('');
  await f.save({...f.policy,mode:'OFF'},2);await assert.rejects(openSssCube(f.env,f.user,pending),{code:'SSS_CUBE_POLICY_CHANGED'});assert.equal(await f.quantity(),12);
 });
-test('another cube consuming the last stock during commit cannot over-issue or debit a cube',async t=>{
+test('an issuance between planning and commit advances the next serial exactly once',async t=>{
  const f=await setup(t);await f.save({...f.policy,cards:{'V-996':SSS_CUBE_TOTAL}});
  const db=f.env.DB,batch=db.batch.bind(db);let raced=false;
  db.batch=async statements=>{
-  if(!raced&&statements.some(s=>s.source.includes('UPDATE mercenary_limited_stock_v1'))){raced=true;await f.p("UPDATE mercenary_limited_stock_v1 SET issued=15,revision=revision+1 WHERE code='SSS_MIRACLE_CUBE:V-996'").run();}
+  if(!raced&&statements.some(s=>s.source.startsWith('INSERT INTO mercenary_limited_stock_v1'))){raced=true;await f.p("UPDATE mercenary_limited_stock_v1 SET issued=15,revision=revision+1 WHERE code='SSS_MIRACLE_CUBE:V-996'").run();}
   return batch(statements);
  };
- await assert.rejects(f.open(),{code:'SSS_CUBE_STOCK'});assert.equal(await f.quantity(),13);
- assert.equal(Number((await f.p('SELECT COUNT(*) n FROM mercenary_limited_issues_v1').first()).n),0);
+ const result=await f.open();
+ assert.equal(raced,true);assert.equal(result.draws[0].serial,16);assert.equal(await f.quantity(),12);
+ assert.equal(Number((await f.p('SELECT COUNT(*) n FROM mercenary_limited_issues_v1').first()).n),1);
 });
-test('Jinmu/Jokro entitlement requires a completed cube receipt, acquisition and a valid serial within each approved limit',async t=>{
+test('Jinmu/Jokro entitlement requires a completed cube receipt, acquisition and a valid serial from the cube counter',async t=>{
  const f=await setup(t,true);
- await f.p("UPDATE mercenary_limited_stock_v1 SET issued=3 WHERE code='SSS_MIRACLE_CUBE:V-989'").run();
- await f.save({...f.policy,cards:{'V-989':SSS_CUBE_TOTAL}});const jinmu=await f.open();assert.equal(jinmu.draws[0].serial,4);assert.equal((await readJinmuPackOwners(f.env,[7])).has(7),true);
+ await f.p("UPDATE mercenary_limited_stock_v1 SET issued=4 WHERE code='SSS_MIRACLE_CUBE:V-989'").run();
+ await f.save({...f.policy,cards:{'V-989':SSS_CUBE_TOTAL}});const jinmu=await f.open();assert.equal(jinmu.draws[0].serial,5);assert.equal((await readJinmuPackOwners(f.env,[7])).has(7),true);
  await f.save({...f.policy,cards:{'V-979':SSS_CUBE_TOTAL}},1);await f.open({expectedRevision:2});assert.equal((await readJokroPackOwners(f.env,[7])).has(7),true);
  await f.p("UPDATE joint_operations_v1 SET status='PENDING' WHERE kind='SSS_MIRACLE_CUBE_OPEN'").run();
  assert.equal((await readJinmuPackOwners(f.env,[7])).size,0);assert.equal((await readJokroPackOwners(f.env,[7])).size,0);
@@ -106,62 +110,53 @@ test('preparation is OFF, no grants or stock changes, dry-run-safe and preserves
  assert.equal((await f.pg.query("SELECT user_id FROM cnine_user_inventory WHERE item_code='SSS_MIRACLE_CUBE'")).rows.length,0);
 });
 
-test('sold-out weights are excluded with exact proportional intervals and rounded display percentages',()=>{
+test('former stock levels leave all configured probability intervals intact',()=>{
  const catalog=[{code:'A',rank:'SSS',available:true},{code:'B',rank:'SSS',available:true},
-  {code:'C',rank:'SSS',limited:true,cubeEligible:true,available:false,stockLimit:5,issued:5,remaining:0}];
+  {code:'C',rank:'SSS',limited:true,cubeEligible:true,available:true,stockLimit:5,issued:5,remaining:0}];
  const policy={mode:'ON',cards:{A:3800000000,B:5700000000,C:500000000},notes:''};
- const ready=sssCubeReadiness(policy,catalog);assert.equal(ready.ready,true);assert.equal(ready.availableTotal,9500000000);assert.deepEqual(ready.excludedCodes,['C']);
- for(const [ticket,expected] of [[0,'A'],[3799999999,'A'],[3800000000,'B'],[9499999999,'B']]){
-  assert.equal(pickSssCubeBatch(policy,catalog,1,max=>{assert.equal(max,9500000000);return ticket;})[0].mercenaryCode,expected);
+ const ready=sssCubeReadiness(policy,catalog);assert.equal(ready.ready,true);assert.equal(ready.availableTotal,SSS_CUBE_TOTAL);
+ for(const [ticket,expected] of [[0,'A'],[3799999999,'A'],[3800000000,'B'],[9499999999,'B'],[9500000000,'C'],[9999999999,'C']]){
+  assert.equal(pickSssCubeBatch(policy,catalog,1,max=>{assert.equal(max,SSS_CUBE_TOTAL);return ticket;})[0].mercenaryCode,expected);
  }
- assert.equal(sssCubeEffectivePercent(3800000000,9500000000),'40');assert.equal(sssCubeEffectivePercent(1000000000,9500000000),'10.52631579');
- assert.equal(sssCubeEffectivePercent(1,3),'33.33333333');assert.equal(sssCubeEffectivePercent(2,3),'66.66666667');
- assert.equal(sssCubeEffectivePercent(0,0),'0');assert.equal(sssCubeEffectivePercent(null,9500000000),'');
  assert.throws(()=>pickSssCubeBatch(policy,catalog,1,max=>max),/Invalid/);
- assert.equal(policy.cards.C,500000000,'configured odds stay unchanged');
+ assert.equal(sssCubeReadiness({...policy,cards:{A:1}},catalog).ready,false);
+ assert.equal(sssCubeReadiness(policy,[...catalog.slice(0,2),{...catalog[2],available:false}]).ready,false);
 });
 
-test('only exhausted approved stock is excluded; acquisition locks, missing limits and invalid totals still block',()=>{
- const normal={code:'A',rank:'SSS',available:true},sold={code:'B',rank:'SSS',limited:true,cubeEligible:true,available:false,stockLimit:5,issued:5,remaining:0};
- const policy={mode:'ON',cards:{A:9000000000,B:1000000000},notes:''};
- for(const changed of [{cubeEligible:false},{stockLimit:null,remaining:null},{stockLimit:0,issued:0},{issued:6},{rank:'SS'},{limited:false}]){
-  assert.equal(sssCubeReadiness(policy,[normal,{...sold,...changed}]).ready,false);
- }
- assert.equal(sssCubeReadiness({...policy,cards:{A:1,B:1}},[normal,sold]).ready,false);
- const empty=sssCubeReadiness({...policy,cards:{B:SSS_CUBE_TOTAL}},[normal,sold]);assert.equal(empty.ready,false);assert.match(empty.blockers.join(' '),/모두 소진/);
-});
-
-for(const postgres of [false,true])test(`mixed ten-open excludes stock exhausted inside the batch and replays once (${postgres?'Postgres':'SQLite'})`,async t=>{
+for(const postgres of [false,true])test(`mixed ten-open samples unchanged odds on all ten draws and replays once (${postgres?'Postgres':'SQLite'})`,async t=>{
  const f=await setup(t,postgres),policy={...f.policy,cards:{[f.normal.code]:9500000000,'V-996':500000000}};
  await f.save(policy);const raw=(await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value;
  const request={requestId:crypto.randomUUID(),count:10,expectedRevision:1},bounds=[];
  const result=await openSssCube(f.env,f.user,request,{randomInt:max=>{bounds.push(max);return max-1;}});
- assert.deepEqual(bounds,[SSS_CUBE_TOTAL,...Array(9).fill(9500000000)]);
- assert.equal(result.draws.filter(d=>d.mercenaryCode==='V-996').length,1);assert.equal(result.draws[0].serial,15);
- assert.equal(result.draws.filter(d=>d.mercenaryCode===f.normal.code).length,9);assert.equal(result.balance,3);
+ assert.deepEqual(bounds,Array(10).fill(SSS_CUBE_TOTAL));
+ assert.ok(result.draws.every(d=>d.mercenaryCode==='V-996'));assert.deepEqual(result.draws.map(d=>d.serial),Array.from({length:10},(_,i)=>15+i));
+ assert.equal(result.balance,3);
  const replay=await openSssCube(f.env,f.user,request,{randomInt:()=>{throw Error('reroll');}});assert.deepEqual(replay.draws,result.draws);assert.equal(await f.quantity(),3);
- const state=await sssCubeState(f.env,f.user);assert.equal(state.mode,'ON');assert.equal(state.openingEnabled,true);assert.equal(state.soldOutPolicy,'EXCLUDE_AND_REWEIGHT');
- assert.equal(state.catalog.find(c=>c.code===f.normal.code).percent,'100');assert.equal(state.catalog.find(c=>c.code==='V-996').percent,'0');assert.equal(state.catalog.find(c=>c.code==='V-996').soldOut,true);
+ const state=await sssCubeState(f.env,f.user);assert.equal(state.mode,'ON');assert.equal(state.openingEnabled,true);assert.equal(state.soldOutPolicy,'UNLIMITED');
+ assert.equal(state.catalog.find(c=>c.code===f.normal.code).percent,'95');assert.equal(state.catalog.find(c=>c.code==='V-996').percent,'5');assert.equal(state.catalog.find(c=>c.code==='V-996').soldOut,false);
  assert.equal((await f.p('SELECT value FROM app_meta WHERE key=?',SSS_CUBE_KEY).first()).value,raw);
  assert.equal((await f.open()).draws[0].mercenaryCode,f.normal.code);assert.equal(await f.quantity(),2);
 });
 
-test('sold-out mixed-pool grant failure rolls back all ten and retry uses the original plan',async t=>{
+test('mixed-pool grant failure rolls back all ten and retry uses the original plan',async t=>{
  const f=await setup(t,true);await f.save({...f.policy,cards:{[f.normal.code]:9500000000,'V-996':500000000}});
  const request={requestId:crypto.randomUUID(),count:10,expectedRevision:1};let rolls=0;
  f.fail('INSERT INTO mercenary_card_acquisitions_v1');await assert.rejects(openSssCube(f.env,f.user,request,{randomInt:max=>{rolls++;return max-1;}}));f.fail('');
  assert.equal(await f.quantity(),13);assert.equal((await f.p('SELECT COUNT(*) n FROM mercenary_limited_issues_v1').first()).n,0);
  assert.equal(Number((await f.p('SELECT issued FROM mercenary_limited_stock_v1 WHERE code=?',sssCubeStockCode('V-996')).first()).issued),14);
- const result=await openSssCube(f.env,f.user,request,{randomInt:()=>{throw Error('reroll');}});assert.equal(rolls,10);assert.equal(result.balance,3);assert.equal(result.draws.filter(d=>d.limited).length,1);
+ const result=await openSssCube(f.env,f.user,request,{randomInt:()=>{throw Error('reroll');}});assert.equal(rolls,10);assert.equal(result.balance,3);assert.equal(result.draws.filter(d=>d.limited).length,10);
 });
 
-test('last-stock contention cancels without debit, then a new request continues with remaining mercenaries',async t=>{
- const f=await setup(t);await f.save({...f.policy,cards:{[f.normal.code]:9500000000,'V-996':500000000}});
- const batch=f.env.DB.batch.bind(f.env.DB);let raced=false;f.env.DB.batch=async list=>{
-  if(!raced&&list.some(s=>s.source.startsWith('UPDATE mercenary_limited_stock_v1'))){raced=true;await f.p('UPDATE mercenary_limited_stock_v1 SET issued=15 WHERE code=?',sssCubeStockCode('V-996')).run();}return batch(list);
- };
- const request={requestId:crypto.randomUUID(),count:1,expectedRevision:1};
- await assert.rejects(openSssCube(f.env,f.user,request,{randomInt:max=>max-1}),{code:'SSS_CUBE_STOCK'});assert.equal(await f.quantity(),13);
- assert.equal((await f.p('SELECT status FROM joint_operations_v1 WHERE request_id=?',request.requestId).first()).status,'CANCELLED');
- assert.equal((await f.open()).draws[0].mercenaryCode,f.normal.code);assert.equal(await f.quantity(),12);
+for(const postgres of [false,true])test('two accounts opening beyond one million receive disjoint serials '+postgres,async t=>{
+ const f=await setup(t,postgres);
+ await f.p('UPDATE mercenary_limited_stock_v1 SET stock_limit=1000000,issued=1000000 WHERE code=?',sssCubeStockCode('V-996')).run();
+ await f.p("INSERT INTO cnine_user_inventory(user_id,item_code,quantity,unseen_quantity) VALUES(8,'SSS_MIRACLE_CUBE',10,10)").run();
+ await f.save({...f.policy,cards:{'V-996':SSS_CUBE_TOTAL}});
+ const open=user=>openSssCube(f.env,user,{requestId:crypto.randomUUID(),count:10,expectedRevision:1},{randomInt:()=>0});
+ const [first,second]=await Promise.all([open(f.user),open({id:8})]);
+ assert.deepEqual([first.balance,second.balance],[3,0]);
+ const serials=[...first.draws,...second.draws].map(d=>d.serial).sort((a,b)=>a-b);
+ assert.deepEqual(serials,Array.from({length:20},(_,i)=>1000001+i));
+ const counter=await f.p('SELECT stock_limit,issued FROM mercenary_limited_stock_v1 WHERE code=?',sssCubeStockCode('V-996')).first();
+ assert.equal(counter.stock_limit,null);assert.equal(Number(counter.issued),1000020);
 });

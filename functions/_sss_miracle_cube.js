@@ -1,7 +1,7 @@
-import {SSS_CUBE,emptySssCubePolicy,validateSssCubePolicy,sssCubeReadiness,pickSssCubeBatch,sssCubePercent,sssCubeSoldOut,sssCubeEffectivePercent} from '../shared/sss-miracle-cube-v1.mjs';
+import {SSS_CUBE,emptySssCubePolicy,validateSssCubePolicy,sssCubeReadiness,pickSssCubeBatch,sssCubePercent} from '../shared/sss-miracle-cube-v1.mjs';
 import {MERCENARY_CMS_SEED} from './_mercenary_cms_seed.js';
 import {expandMercenarySkillCatalog} from '../shared/mercenary-cms-model-v1.mjs';
-import {SSS_CUBE_LIMITED_CODES,SSS_CUBE_STOCK_SCOPE,sssCubeStockCode,sssCubeCatalogWithLimits} from '../shared/sss-miracle-cube-stock-v1.mjs';
+import {SSS_CUBE_LIMITED_CODES,SSS_CUBE_STOCK_SCOPE,sssCubeStockCode} from '../shared/sss-miracle-cube-stock-v1.mjs';
 import {limitedDeploymentSnapshot} from '../shared/mercenary-limited-deployment-v1.mjs';
 import {mercenaryAcquisitionEnabled} from '../shared/mercenary-acquisition-release-v1.mjs';
 import {mercenaryCardAcquisitionStatements} from './_mercenary_draw_accounting.js';
@@ -20,14 +20,14 @@ const stored=async env=>(await env.DB.prepare('SELECT value FROM app_meta WHERE 
 const balance=async(env,userId)=>Number((await env.DB.prepare('SELECT quantity FROM cnine_user_inventory WHERE user_id=? AND item_code=?').bind(userId,SSS_CUBE.code).first())?.quantity||0);
 export async function ensureSssCubeCatalog(env){
  await env.DB.prepare('INSERT INTO inventory_items(code,name,subtitle,description,category,rarity,image_url,sort_order,is_active) VALUES(?,?,?,?,?,?,?,?,1) ON CONFLICT(code) DO NOTHING')
-  .bind(SSS_CUBE.code,SSS_CUBE.name,'SSS MIRACLE CUBE','SSS 일반·SSS 리미티드 용병 중 1장을 획득합니다. 리미티드는 큐브 전용 한도를 사용합니다.','CUBE','MIRACLE',SSS_CUBE.image,30).run();
+  .bind(SSS_CUBE.code,SSS_CUBE.name,'SSS MIRACLE CUBE',SSS_CUBE.description,'CUBE','MIRACLE',SSS_CUBE.image,30).run();
 }
-export function presentSssCubeInventory(items){return items.map(item=>item.code===SSS_CUBE.code?{...item,name:SSS_CUBE.name,image:SSS_CUBE.image,usable:true,useDisabledMessage:''}:item);}
+export function presentSssCubeInventory(items){return items.map(item=>item.code===SSS_CUBE.code?{...item,name:SSS_CUBE.name,description:SSS_CUBE.description,image:SSS_CUBE.image,usable:true,useDisabledMessage:''}:item);}
 export async function readSssCubeCatalog(env){
  const [cms,draw,stock]=await Promise.all([
   env.DB.prepare("SELECT payload_json,revision FROM mercenary_cms_documents_v1 WHERE doc_key='config'").first(),
   env.DB.prepare('SELECT payload_json,revision FROM mercenary_draw_config_v1 WHERE id=1').first(),
-  env.DB.prepare('SELECT code,stock_limit,issued FROM mercenary_limited_stock_v1 WHERE code LIKE ?').bind(SSS_CUBE_STOCK_SCOPE+':%').all()
+  env.DB.prepare('SELECT code,issued FROM mercenary_limited_stock_v1 WHERE code LIKE ?').bind(SSS_CUBE_STOCK_SCOPE+':%').all()
  ]);
  if(!cms||!draw)throw fail('CATALOG','용병 획득 설정을 먼저 등록하세요.');
  const rules=JSON.parse(draw.payload_json).cardRules,document=expandMercenarySkillCatalog(JSON.parse(cms.payload_json),MERCENARY_CMS_SEED.document,MERCENARY_CMS_SEED.catalog);
@@ -36,11 +36,9 @@ export async function readSssCubeCatalog(env){
   return {code:c.code,name:c.name,rank:'SSS',limited:false,sourceArt:art?.sourceArt?'/'+art.sourceArt.replace(/^\//,''):'',available,lockReason:available?'':'일반 용병 획득이 잠겨 있습니다.'};
  });
  for(const c of limitedCards){
-  const stockCode=sssCubeStockCode(c.code),s=stock.results.find(s=>s.code===stockCode),stockLimit=s?Number(s.stock_limit):null,issued=s?Number(s.issued):0;
-  const prepared=Number.isSafeInteger(stockLimit)&&stockLimit>0&&stockLimit<=1_000_000&&Number.isSafeInteger(issued)&&issued>=0&&issued<=stockLimit;
-  const remaining=prepared?stockLimit-issued:null;
-  catalog.push({code:c.code,name:c.name,rank:'SSS',limited:true,cubeEligible:true,stockCode,stockScope:SSS_CUBE_STOCK_SCOPE,sourceArt:'/'+c.sourceArt.replace(/^\//,''),available:prepared&&remaining>0,stockLimit,issued,remaining,
-   lockReason:!prepared?'큐브 전용 한도를 등록하세요.':remaining===0?'큐브 전용 한정 수량이 소진됐습니다.':''});
+  const stockCode=sssCubeStockCode(c.code),counter=stock.results.find(row=>row.code===stockCode);
+  catalog.push({code:c.code,name:c.name,rank:'SSS',limited:true,cubeEligible:true,stockCode,stockScope:SSS_CUBE_STOCK_SCOPE,sourceArt:'/'+c.sourceArt.replace(/^\//,''),
+   available:true,stockLimit:null,issued:Number(counter?.issued??0),remaining:null,lockReason:''});
  }
  return {catalog,cmsRevision:Number(cms.revision),drawRevision:Number(draw.revision)};
 }
@@ -50,40 +48,32 @@ export async function sssCubeState(env,user){
  const policy=validateSssCubePolicy(setting.policy,data.catalog),readiness=sssCubeReadiness(policy,data.catalog);
  return {item:SSS_CUBE,accountId:Number(user.id),balance:quantity,revision:setting.revision,updatedAt:setting.updatedAt,
   isOwner:user.role==='OWNER',mode:policy.mode,policy:{...policy,notes:user.role==='OWNER'?policy.notes:''},...readiness,
-  openingEnabled:policy.mode==='ON'&&readiness.ready,catalog:data.catalog.map(c=>({...c,units:policy.cards[c.code]??null,configuredPercent:sssCubePercent(policy.cards[c.code]),soldOut:sssCubeSoldOut(c),percent:sssCubeEffectivePercent(c.available?policy.cards[c.code]:0,readiness.availableTotal)})),soldOutPolicy:'EXCLUDE_AND_REWEIGHT'};
+  openingEnabled:policy.mode==='ON'&&readiness.ready,soldOutPolicy:'UNLIMITED',
+  catalog:data.catalog.map(card=>{
+   const units=policy.cards[card.code]??null,configuredPercent=sssCubePercent(units);
+   return {...card,units,configuredPercent,percent:card.available?configuredPercent:'0',soldOut:false};
+  })};
 }
 export async function saveSssCubePolicy(env,user,body){
  if(user.role!=='OWNER')throw fail('PERMISSION','OWNER만 SSS 미라클큐브를 설정할 수 있습니다.',403);
  if(!Number.isSafeInteger(body.revision)||body.revision<0||body.revision>=2147483646)throw fail('REVISION','현재 설정 버전을 확인하세요.',400);
  const data=await readSssCubeCatalog(env);let policy;
  try{policy=validateSssCubePolicy(body.policy,data.catalog);}catch(e){throw fail('POLICY',e.message,400);}
- const result=await runJointOperation(env,user,{requestId:body.requestId,kind:'SSS_MIRACLE_CUBE_POLICY',input:{revision:body.revision,policy},prepare:async()=>{
+ // Keep the request identity of an older CMS retry, even though its limits no longer apply.
+ const input={revision:body.revision,policy:{...policy,stockLimits:body.policy.stockLimits??{}}};
+ const result=await runJointOperation(env,user,{requestId:body.requestId,kind:'SSS_MIRACLE_CUBE_POLICY',input,prepare:async()=>{
   const before=await stored(env),previous=before?JSON.parse(before):{revision:0};
   if(previous.revision!==body.revision)throw fail('REVISION_CONFLICT','설정이 변경됐습니다. 최신 설정을 불러오세요.');
-  if(policy.mode==='ON'){const ready=sssCubeReadiness(policy,sssCubeCatalogWithLimits((await readSssCubeCatalog(env)).catalog,policy.stockLimits));if(!ready.ready)throw fail('NOT_READY',ready.blockers.join(' '));}
+  if(policy.mode==='ON'){const ready=sssCubeReadiness(policy,data.catalog);if(!ready.ready)throw fail('NOT_READY',ready.blockers.join(' '));}
   return {before,next:{revision:previous.revision+1,policy,updatedAt:new Date().toISOString(),updatedBy:Number(user.id)}};
  },statements:async plan=>{
   if(await stored(env)!==plan.before)throw terminal('REVISION_CONFLICT','다른 창에서 설정이 변경됐습니다.');
-  const latest=(await readSssCubeCatalog(env)).catalog;
-  if(Object.entries(policy.stockLimits).some(([code,limit])=>limit<(latest.find(c=>c.code===code)?.issued??0)))throw terminal('STOCK','저장 중 추가 발행됐습니다. 최신 발행 수량을 확인하세요.');
-  if(policy.mode==='ON'){const ready=sssCubeReadiness(policy,sssCubeCatalogWithLimits(latest,policy.stockLimits));if(!ready.ready)throw terminal('NOT_READY',ready.blockers.join(' '));}
-  const DB=env.DB,p=(sql,...v)=>DB.prepare(sql).bind(...v),token=crypto.randomUUID(),text=JSON.stringify(plan.next);
-  const limits=[];
-  for(const [code,limit] of Object.entries(policy.stockLimits).sort(([a],[b])=>a.localeCompare(b))){
-   const stockCode=sssCubeStockCode(code),claim=crypto.randomUUID();
-   limits.push(p('INSERT INTO mercenary_limited_stock_v1(code,stock_limit,last_token) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET stock_limit=excluded.stock_limit,revision=mercenary_limited_stock_v1.revision+1,last_token=excluded.last_token WHERE mercenary_limited_stock_v1.issued<=excluded.stock_limit',stockCode,limit,claim),jointGuard(DB,claim,'EXISTS(SELECT 1 FROM mercenary_limited_stock_v1 WHERE code=? AND last_token=?)',[stockCode,claim]),jointGuardEnd(DB,claim));
-  }
-  return [...(DB.dialect==='postgres'?[p('SELECT key FROM app_meta WHERE key=? FOR UPDATE',SSS_CUBE_KEY)]:[]),jointGuard(DB,token,plan.before===null?'NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)':'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',plan.before===null?[SSS_CUBE_KEY]:[SSS_CUBE_KEY,plan.before]),...limits,
+  if(policy.mode==='ON'){const ready=sssCubeReadiness(policy,(await readSssCubeCatalog(env)).catalog);if(!ready.ready)throw terminal('NOT_READY',ready.blockers.join(' '));}
+  const DB=env.DB,p=(sql,...v)=>DB.prepare(sql).bind(...v),token=crypto.randomUUID(),text=JSON.stringify({...plan.next,policy});
+  return [...(DB.dialect==='postgres'?[p('SELECT key FROM app_meta WHERE key=? FOR UPDATE',SSS_CUBE_KEY)]:[]),jointGuard(DB,token,plan.before===null?'NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)':'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',plan.before===null?[SSS_CUBE_KEY]:[SSS_CUBE_KEY,plan.before]),
    p('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',SSS_CUBE_KEY,text),
    p('INSERT INTO admin_logs(admin_id,action_type,target_type,target_id,before_data,after_data) VALUES(?,?,?,?,?,?)',user.id,'SSS_MIRACLE_CUBE_POLICY','APP_META',SSS_CUBE_KEY,plan.before,text),jointGuardEnd(DB,token)];
- }}).catch(async error=>{
-  const latest=(await readSssCubeCatalog(env)).catalog;
-  if(Object.entries(policy.stockLimits).some(([code,limit])=>limit<(latest.find(c=>c.code===code)?.issued??0))){
-   await env.DB.prepare("UPDATE joint_operations_v1 SET status='CANCELLED',completed_at=? WHERE request_id=? AND user_id=? AND kind='SSS_MIRACLE_CUBE_POLICY' AND status='PENDING'").bind(new Date().toISOString(),body.requestId,user.id).run();
-   throw terminal('STOCK','저장 중 추가 발행됐습니다. 최신 발행 수량을 확인하세요.');
-  }
-  throw error;
- });
+ }});
  return {...await sssCubeState(env,user),replayed:result.replayed};
 }
 export async function openSssCube(env,user,body,{randomInt=limitedPackRandomInt}={}){
@@ -104,9 +94,12 @@ export async function openSssCube(env,user,body,{randomInt=limitedPackRandomInt}
   const grouped=new Map();
   plan.draws.forEach((r,i)=>{
    const c=data.catalog.find(c=>c.code===r.mercenaryCode&&c.rank==='SSS'&&c.limited===r.limited);
-   if(!c?.available)throw terminal(r.limited?'STOCK':'CATALOG_CHANGED',c?.lockReason||'용병 획득 상태가 변경됐습니다.');
-   if(r.limited){if(!grouped.has(c.code))grouped.set(c.code,[]);grouped.get(c.code).push(i);
-    if(r.stockCode!==c.stockCode||c.stockLimit!==r.stockLimit||grouped.get(c.code).length>c.remaining)throw terminal('STOCK','리미티드 수량이 변경됐습니다. 큐브는 소모되지 않았습니다.');}
+   if(!c?.available)throw terminal('CATALOG_CHANGED',c?.lockReason||'용병 획득 상태가 변경됐습니다.');
+   if(r.limited){
+    if(r.stockCode!==c.stockCode)throw terminal('STOCK','용병 발행 경로가 변경되었습니다. 다시 개봉하세요.');
+    if(!grouped.has(c.code))grouped.set(c.code,[]);
+    grouped.get(c.code).push(i);
+   }
   });
   const DB=env.DB,p=(sql,...v)=>DB.prepare(sql).bind(...v),token=crypto.randomUUID(),time=new Date().toISOString(),list=[];
   if(DB.dialect==='postgres')list.push(p('SELECT key FROM app_meta WHERE key=? FOR SHARE',SSS_CUBE_KEY),p("SELECT doc_key FROM mercenary_cms_documents_v1 WHERE doc_key='config' FOR SHARE"),p('SELECT id FROM mercenary_draw_config_v1 WHERE id=1 FOR SHARE'));
@@ -114,7 +107,10 @@ export async function openSssCube(env,user,body,{randomInt=limitedPackRandomInt}
   list.push(...jointInventoryChange(DB,user.id,SSS_CUBE.code,-plan.count,'SSS 미라클큐브 개봉',requestId));
   for(const [code,indices] of [...grouped].sort(([a],[b])=>a.localeCompare(b))){
    const size=indices.length,claim=crypto.randomUUID(),stockCode=sssCubeStockCode(code);
-   list.push(p('UPDATE mercenary_limited_stock_v1 SET issued=issued+?,revision=revision+1,last_token=? WHERE code=? AND stock_limit=? AND issued+?<=stock_limit',size,claim,stockCode,plan.draws[indices[0]].stockLimit,size),
+   // A NULL ceiling and the existing counter keep serials continuous for both old and first-time issues.
+   list.push(p(`INSERT INTO mercenary_limited_stock_v1(code,stock_limit,issued,revision,last_token) VALUES(?,NULL,?,1,?)
+     ON CONFLICT(code) DO UPDATE SET stock_limit=NULL,issued=mercenary_limited_stock_v1.issued+excluded.issued,
+       revision=mercenary_limited_stock_v1.revision+1,last_token=excluded.last_token`,stockCode,size,claim),
     jointGuard(DB,claim,'EXISTS(SELECT 1 FROM mercenary_limited_stock_v1 WHERE code=? AND last_token=?)',[stockCode,claim]),
     p('INSERT INTO user_mercenary_cards_v1(user_id,mercenary_code,total_copies,duplicate_count,first_obtained_at,last_obtained_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,mercenary_code) DO UPDATE SET total_copies=user_mercenary_cards_v1.total_copies+excluded.total_copies,duplicate_count=user_mercenary_cards_v1.duplicate_count+excluded.total_copies,last_obtained_at=excluded.last_obtained_at',user.id,code,size,size-1,time,time));
    indices.forEach((i,j)=>{const aid=requestId+':'+i,offset=size-j-1;
@@ -124,16 +120,7 @@ export async function openSssCube(env,user,body,{randomInt=limitedPackRandomInt}
   }
   plan.draws.forEach((r,i)=>{if(!r.limited)list.push(...mercenaryCardAcquisitionStatements(DB,{userId:Number(user.id),mercenaryCode:r.mercenaryCode,acquisitionId:requestId+':'+i}));});
   list.push(jointGuardEnd(DB,token));return list;
- }}).catch(async error=>{
-  const row=await env.DB.prepare('SELECT status,plan_json FROM joint_operations_v1 WHERE request_id=? AND user_id=? AND kind=?').bind(requestId,user.id,SSS_CUBE_KIND).first();
-  if(row?.status==='PENDING'){
-   const plan=JSON.parse(row.plan_json),data=await readSssCubeCatalog(env),needed={};
-   for(const r of plan.draws)if(r.limited)needed[r.mercenaryCode]=(needed[r.mercenaryCode]||0)+1;
-   const sold=Object.entries(needed).some(([code,n])=>{const c=data.catalog.find(c=>c.code===code);return !c?.available||c.remaining<n||c.stockLimit!==plan.draws.find(d=>d.mercenaryCode===code).stockLimit;});
-   if(sold){await env.DB.prepare("UPDATE joint_operations_v1 SET status='CANCELLED',completed_at=? WHERE request_id=? AND user_id=? AND status='PENDING'").bind(new Date().toISOString(),requestId,user.id).run();throw terminal('STOCK','다른 이용자가 잔여 수량을 획득했습니다. 큐브는 소모되지 않았습니다.');}
-  }
-  throw error;
- });
+ }});
  return sssCubeReceipt(env,user,result.requestId,result.replayed);
 }
 export async function sssCubeReceipt(env,user,requestId,replayed=true){
