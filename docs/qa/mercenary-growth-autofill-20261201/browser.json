@@ -1,0 +1,42 @@
+[
+  {
+    "width": 1440,
+    "fillCopies": 19,
+    "insufficientXp": 24150,
+    "overflowXp": 50,
+    "rollChancePercent": 10,
+    "lostResponseRecovered": false,
+    "trainRequests": 1,
+    "rollRequests": 1
+  },
+  {
+    "width": 1024,
+    "fillCopies": 19,
+    "insufficientXp": 24150,
+    "overflowXp": 50,
+    "rollChancePercent": 10,
+    "lostResponseRecovered": false,
+    "trainRequests": 1,
+    "rollRequests": 1
+  },
+  {
+    "width": 390,
+    "fillCopies": 19,
+    "insufficientXp": 24150,
+    "overflowXp": 50,
+    "rollChancePercent": 10,
+    "lostResponseRecovered": true,
+    "trainRequests": 1,
+    "rollRequests": 1
+  },
+  {
+    "width": 320,
+    "fillCopies": 19,
+    "insufficientXp": 24150,
+    "overflowXp": 50,
+    "rollChancePercent": 10,
+    "lostResponseRecovered": false,
+    "trainRequests": 1,
+    "rollRequests": 1
+  }
+]

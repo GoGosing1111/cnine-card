@@ -21,6 +21,7 @@ try{
     await page.goto(base+'/mercenary-codex/leveling/?code=V-980');try{await page.locator('[data-target="V-980"]').waitFor({timeout:10000});}catch(e){console.log(JSON.stringify({errors,broken,body:(await page.locator('body').innerText()).slice(0,3500)}));throw e;}
     for(let n=980;n<=986;n++)assert.equal(await page.locator('[data-target="V-'+n+'"]').count(),1);
     assert.match(await page.locator('.stage-identity').innerText(),/나무늘봉순/);assert.match(await page.locator('.xp-display').innerText(),/3,750 EXP/);assert.match(await page.locator('.xp-display').innerText(),/요구량 ×5/);
+    await page.getByRole('button',{name:'직접 선택',exact:true}).click();
     await page.locator('[data-quantity="V-001"]').fill('38');assert.equal(await page.locator('#train').isEnabled(),true);
     await page.locator('.growth-stage').screenshot({path:path.join(out,'growth-'+width+'.png')});await page.locator('.control-panel').screenshot({path:path.join(out,'materials-'+width+'.png')});
     await page.locator('#train').click();await page.waitForFunction(()=>document.querySelector('.level-display strong')?.textContent==='Lv.2');

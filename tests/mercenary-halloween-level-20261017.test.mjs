@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {halloweenLevelFixture} from './helpers/halloween-level-fixture.mjs';
 import {HALLOWEEN_MERCENARIES} from '../shared/mercenary-halloween-catalog-v1.mjs';
-import {mercenaryLevelRequiredXp,mercenaryLevelXpMultiplier,initialMercenaryLevel} from '../shared/mercenary-level-v1.mjs';
+import {MERCENARY_LEVEL_RULES,mercenaryLevelRequiredXp,mercenaryLevelXpMultiplier,initialMercenaryLevel} from '../shared/mercenary-level-v1.mjs';
 import {readMercenaryLevelState,attachReleasedMercenaryLevels} from '../functions/_mercenary_level_policy.js';
 import {runPreparedMercenaryLevel} from '../functions/_mercenary_level.js';
 import {limitedDeploymentSnapshot} from '../shared/mercenary-limited-deployment-v1.mjs';
@@ -10,7 +10,7 @@ import {limitedDeploymentSnapshot} from '../shared/mercenary-limited-deployment-
 const regular='V-001';
 const training=(code,extra={})=>({requestId:crypto.randomUUID(),mercenaryCode:code,revision:0,materials:[{code:regular,quantity:38}],...extra});
 
-for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'}: 할로윈 7종 성장 목록·전수·돌파`,async t=>{
+for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'}: 할로윈 용병 성장 목록·전수·돌파`,async t=>{
   const f=await halloweenLevelFixture(t,postgres),state=await f.call('state');
   assert.equal(state.status,200);assert.equal(state.body.enabled,true);
   for(const card of HALLOWEEN_MERCENARIES){
@@ -26,21 +26,20 @@ for(const postgres of [false,true])test(`${postgres?'PostgreSQL':'SQLite'}: 할�
     const snapshots=await attachReleasedMercenaryLevels(f.env,new Map([[7,limitedDeploymentSnapshot(card.code)]]));
     assert.equal(snapshots.get(7).level,2);assert.equal(snapshots.get(7).mercenaryLevel.version,2);
   }
-  assert.equal(Number((await f.p('SELECT total_copies FROM user_mercenary_cards_v1 WHERE user_id=7 AND mercenary_code=?',regular).first()).total_copies),1000-7*38);
+  assert.equal(Number((await f.p('SELECT total_copies FROM user_mercenary_cards_v1 WHERE user_id=7 AND mercenary_code=?',regular).first()).total_copies),1000-HALLOWEEN_MERCENARIES.length*38);
   const identical=await f.call('train',training('V-980',{revision:1,materials:[{code:'V-980',quantity:1}]}));
   assert.equal(identical.status,200);assert.equal(identical.body.result.xp,300);
   const protectedCard=await f.call('train',training('V-980',{revision:2,materials:[{code:'V-980',quantity:1}]}));
   assert.equal(protectedCard.body.code,'MERCENARY_LEVEL_DUPLICATES');
   assert.equal((await f.call('train',training('V-980'),8)).status,403);
   assert.equal((await f.call('train',training('V-980'))).status,409);
-  // All milestone thresholds use the same limited 5x rule; a successful final
-  // breakthrough stays at level 20 and never consumes the protected original.
+  // A successful final breakthrough reaches the cap and preserves the original.
   for(const [i,level] of [5,10,15,20].entries()){
     const xp=mercenaryLevelRequiredXp(f.growthPolicy,level,{code:'V-980'}),revision=10+i;
     await f.p('UPDATE user_mercenary_levels_v1 SET level=?,experience=?,breakthrough_mask=?,revision=? WHERE user_id=7 AND mercenary_code=?',level,xp,(1<<i)-1,revision,'V-980').run();
     const request={requestId:crypto.randomUUID(),mercenaryCode:'V-980',revision};
     const result=await runPreparedMercenaryLevel(f.env,f.user,request,'BREAKTHROUGH',{randomInt:()=>0});
-    assert.equal(result.result.success,true);assert.equal(result.result.after.level,Math.min(level+1,20));assert.equal(result.result.complete,level===20);
+    assert.equal(result.result.success,true);assert.equal(result.result.after.level,Math.min(level+1,MERCENARY_LEVEL_RULES.maxLevel));assert.equal(result.result.complete,level===20);
   }
   assert.equal(Number((await f.p("SELECT total_copies FROM user_mercenary_cards_v1 WHERE user_id=7 AND mercenary_code='V-980'").first()).total_copies),1);
   assert.equal(await f.coin(),10000000);

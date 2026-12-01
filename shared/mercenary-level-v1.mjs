@@ -88,18 +88,66 @@ export function levelProgress(policy,row,target){
  check(requiredXp===null||s.experience<=requiredXp&&((checkpoint||complete)||s.experience<requiredXp),'현재 경험치와 성장 정책을 확인하세요.','MERCENARY_LEVEL_STATE');
  return {...s,requiredXp,requiredXpMultiplier:mercenaryLevelXpMultiplier(target),complete,percent:complete?100:requiredXp===null?null:Math.min(100,s.experience/requiredXp*100),breakthroughReady:!complete&&checkpoint&&requiredXp!==null&&s.experience===requiredXp};
 }
-export function normalizeLevelMaterials(value){
- check(Array.isArray(value)&&value.length>0&&value.length<=100,'재료 용병을 선택하세요.','MERCENARY_LEVEL_MATERIALS');
- const counts=new Map();for(const r of value){keys(r,['code','quantity'],'재료 용병');check(/^V-\d{3}$/.test(r.code),'재료 용병 코드를 확인하세요.');int(r.quantity,1,100,'재료 수량');counts.set(r.code,(counts.get(r.code)||0)+r.quantity);}
- check([...counts.values()].reduce((a,b)=>a+b,0)<=100,'한 번에 재료 100장까지 사용할 수 있습니다.','MERCENARY_LEVEL_MATERIALS');
+export function normalizeLevelMaterials(value,{autoFill=false}={}){
+ const limit=autoFill?Number.MAX_SAFE_INTEGER:MERCENARY_LEVEL_RULES.maxMaterials;
+ check(Array.isArray(value)&&value.length>0&&value.length<=(autoFill?1000:limit),'재료 용병을 선택하세요.','MERCENARY_LEVEL_MATERIALS');
+ const counts=new Map();for(const r of value){keys(r,['code','quantity'],'재료 용병');check(/^V-\d{3}$/.test(r.code),'재료 용병 코드를 확인하세요.');int(r.quantity,1,limit,'재료 수량');counts.set(r.code,(counts.get(r.code)||0)+r.quantity);}
+ check([...counts.values()].reduce((a,b)=>a+b,0)<=limit,'한 번에 재료 100장까지 사용할 수 있습니다.','MERCENARY_LEVEL_MATERIALS');
  return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([code,quantity])=>({code,quantity}));
 }
+// A quote stops at the first locked seal. Only two card denominations exist:
+// regular duplicates grant one unit and the target's duplicates grant three.
+export function quoteMercenaryAutoFill({policy,state,target,owned,catalog}){
+ const progress=levelProgress(policy,state,target);
+ if(progress.complete||progress.breakthroughReady)return null;
+ const checkpoint=policy.milestones.find((_,i)=>!(progress.breakthroughMask&(1<<i))).level;
+ const base=policy.xpPerCard[target.rank],multiplier=policy.sameCardMultiplier;
+ let neededXp=-progress.experience;
+ for(let level=progress.level;level<=checkpoint;level++){
+  const xp=mercenaryLevelRequiredXp(policy,level,target);
+  if(!xp||!base)return null;
+  neededXp+=xp;
+ }
+ const byCode=new Map(catalog.map(card=>[card.code,card]));
+ let identical=0,otherCopies=0;
+ const others=[];
+ for(const row of owned){
+  const code=row.code??row.mercenary_code,card=byCode.get(code);
+  const copies=Number(row.totalCopies??row.total_copies),duplicates=Number(row.duplicates??row.duplicate_count);
+  if(card?.rank!==target.rank||!Number.isSafeInteger(duplicates)||duplicates<1||copies!==duplicates+1)continue;
+  if(code===target.code)identical=duplicates;
+  else{others.push({code,duplicates,limited:mercenaryLevelXpMultiplier(card)>1});otherCopies+=duplicates;}
+ }
+ const shortfallXp=Math.max(0,neededXp-(identical*multiplier+otherCopies)*base);
+ if(shortfallXp)return {checkpoint,neededXp,shortfallXp,materials:[]};
+ const units=Math.ceil(neededXp/base);
+ let sameCount=Math.min(identical,Math.floor(units/multiplier));
+ let regularCount=units-sameCount*multiplier;
+ // When an exact combination is impossible, one extra identical card alone
+ // yields the smallest possible overflow. Never add regular cards on top.
+ if(regularCount>otherCopies){sameCount++;regularCount=0;}
+ const materials=sameCount?[{code:target.code,quantity:sameCount}]:[];
+ others.sort((a,b)=>Number(a.limited)-Number(b.limited)||b.duplicates-a.duplicates||a.code.localeCompare(b.code));
+ for(const card of others){
+  if(!regularCount)break;
+  const quantity=Math.min(card.duplicates,regularCount);
+  materials.push({code:card.code,quantity});regularCount-=quantity;
+ }
+ materials.sort((a,b)=>a.code.localeCompare(b.code));
+ return {checkpoint,neededXp,shortfallXp:0,materials};
+}
 function configured(policy){const ready=mercenaryLevelReadiness(policy);if(!ready.ready)throw levelError('MERCENARY_LEVEL_UNCONFIGURED','경험치·돌파 확률과 효과 설정을 완료해야 합니다.',409);}
-export function planMercenaryTraining({policy,state,target,materials,owned,catalog}){
+export function planMercenaryTraining({policy,state,target,materials,owned,catalog,autoFillPolicyRevision}){
  configured(policy);const before=mercenaryLevelState(state),progress=levelProgress(policy,before,target);
  check(!progress.complete,'최대 21레벨에 도달한 용병입니다.','MERCENARY_LEVEL_MAX');check(!progress.breakthroughReady,'경험치가 가득 찼습니다. 먼저 돌파를 시도하세요.','MERCENARY_LEVEL_BREAKTHROUGH_REQUIRED');
  const rank=target?.rank;check(MERCENARY_RANKS.includes(rank),'성장 대상의 등급을 확인하세요.','MERCENARY_LEVEL_RANK');
- const selected=normalizeLevelMaterials(materials),consumed=selected.map(m=>{
+ const autoFill=autoFillPolicyRevision!==undefined;
+ const selected=normalizeLevelMaterials(materials,{autoFill});
+ if(autoFill){
+  const quote=quoteMercenaryAutoFill({policy,state,target,owned,catalog});
+  check(autoFillPolicyRevision===policy.revision&&quote&&!quote.shortfallXp&&JSON.stringify(quote.materials)===JSON.stringify(selected),'보유 카드 또는 성장 설정이 바뀌었습니다. 자동 채우기 수량을 다시 확인하세요.','MERCENARY_LEVEL_CONFLICT');
+ }
+ const consumed=selected.map(m=>{
   const card=catalog.find(c=>c.code===m.code),row=owned.find(c=>(c.code||c.mercenary_code)===m.code),copies=Number(row?.totalCopies??row?.total_copies),duplicates=Number(row?.duplicates??row?.duplicate_count);
   check(card?.rank===rank,'대상과 같은 등급의 용병 카드만 사용할 수 있습니다.','MERCENARY_LEVEL_RANK');
   check(Number.isSafeInteger(copies)&&Number.isSafeInteger(duplicates)&&copies===duplicates+1&&duplicates>=m.quantity,'중복 카드가 부족합니다. 용병마다 기본 보유 1장은 보호합니다.','MERCENARY_LEVEL_DUPLICATES');
