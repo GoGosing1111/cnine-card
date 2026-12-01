@@ -64,9 +64,9 @@ function panelCurrent(ctx,material,p,hip,knee,tip,side,height,time,charge){
   ctx.lineTo(x+nx*branch*.42-dx*.054,y+ny*branch*.42-dy*.054);
   ctx.lineTo(x+nx*branch-dx*.075,y+ny*branch-dy*.075);
  }
- ctx.lineWidth=Math.max(.9,height*.027);ctx.strokeStyle='rgba(116,87,255,.35)';ctx.stroke();
- ctx.lineWidth=Math.max(.65,height*.012);ctx.strokeStyle='#56ccff';ctx.stroke();
- ctx.lineWidth=Math.max(.40,height*.0046);ctx.strokeStyle='#e7ffff';ctx.stroke();
+ ctx.lineWidth=Math.max(.9,height*.027);ctx.strokeStyle='rgba(108,101,213,.31)';ctx.stroke();
+ ctx.lineWidth=Math.max(.65,height*.012);ctx.strokeStyle='#8baeea';ctx.stroke();
+ ctx.lineWidth=Math.max(.40,height*.0046);ctx.strokeStyle='#deebff';ctx.stroke();
  glint(ctx,material,p,end[0],end[1],height*(.075+.075*charge),side*.34,.95);
  ctx.restore();
 
@@ -111,7 +111,7 @@ export function drawCoatJewels(ctx,material,p,pins,height,time,charge){
  if(belt)glint(ctx,material,p,...belt,height*(.067+.096*charge),-.27,.66+.25*charge);
  if(shoulder){
   const pulse=(.5+.5*Math.cos(tau*time*.78))**3;
-  const size=height*(.098+.14*charge+.040*pulse);
+  const size=height*(.085+.12*charge+.035*pulse);
   glint(ctx,material,p,...shoulder,size,-.39+.10*Math.sin(time*2),clamp(.49+.38*charge+.12*pulse));
  }
 }

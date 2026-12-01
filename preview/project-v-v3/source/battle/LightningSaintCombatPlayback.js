@@ -7,11 +7,11 @@ import {makeAuraCanvas,idleFoot,drawIdleAura,saintActionCharge} from './lightnin
 import {ryujinSkillPlacement} from './ryujin/SkillPlacement.mjs';
 
 const root='/assets/ui/project-v/mercenaries/lightning-saint-20261125/';
-export const saintBattleArt=code=>code===SAINT_CODE?{...SAINT_ART,calmIdle:true,spriteUrl:'/'+SAINT_ART.battleSprite,
+export const saintBattleArt=code=>code===SAINT_CODE?{...SAINT_ART,calmIdle:true,spriteUrl:'/'+SAINT_ART.battleSprite+'?dye=indigo-1',
  footAnchor:{x:97/193,y:1},bodyHeight:300,fullBodyHeight:300*442/294,originalTextureHeight:442}:null;
 
 async function loadBank(compact,signal){
- const res=await fetch(root+(compact?'battle-sd.bin':'battle-hd.bin'),{signal});
+ const res=await fetch(root+(compact?'battle-sd.bin':'battle-hd.bin')+'?dye=indigo-1',{signal});
  if(!res.ok)throw Error(`${SAINT_ART.name} 전투 리소스 ${res.status}`);
  const blob=await res.blob(),head=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0,true);
  const def=JSON.parse(await blob.slice(4,4+head).text()),images=new Map();
@@ -26,7 +26,7 @@ async function loadBank(compact,signal){
  return {art,actor:{...def.actor,compact,auraArt:art,pages:def.actor.pages.map(p=>images.get('actor/'+(compact?p.compact:p.image)))}};
 }
 async function loadMaterial(signal,compact){
- const res=await fetch(root+'storm-material-v3.webp',{signal});
+ const res=await fetch(root+'storm-material-v4.webp',{signal});
  if(!res.ok)throw Error(`${SAINT_ART.name} 발광 재질 ${res.status}`);
  const blob=await res.blob();
  if(compact&&typeof createImageBitmap==='function'){

@@ -10,14 +10,14 @@
       <stop offset=".82" stop-color="#454479"/><stop offset="1" stop-color="#23304c"/>
     </linearGradient>
     <linearGradient id="quill" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
-      <stop stop-color="#8569d6"/><stop offset=".36" stop-color="#4272bc"/>
-      <stop offset=".65" stop-color="#48bedc"/><stop offset="1" stop-color="#c1efff"/>
+      <stop stop-color="#8277be"/><stop offset=".36" stop-color="#577ab7"/>
+      <stop offset=".65" stop-color="#87a9d6"/><stop offset="1" stop-color="#d8e3f5"/>
     </linearGradient>
     <g id="gem">
       <path d="M0 -11 10 -2 7 6 0 12 -9 5 -11 -2Z" fill="#263248" stroke="url(#gold)" stroke-width="2.6"/>
-      <path d="M0 -8 7 -2 0 2 -8 -2Z" fill="#a8f2ff"/>
-      <path d="M-8 -2 0 2 0 9 -6 4Z" fill="#5379ce"/>
-      <path d="M7 -2 5 4 0 9 0 2Z" fill="#2ca6d4"/>
+      <path d="M0 -8 7 -2 0 2 -8 -2Z" fill="#bbd6f2"/>
+      <path d="M-8 -2 0 2 0 9 -6 4Z" fill="#5768ad"/>
+      <path d="M7 -2 5 4 0 9 0 2Z" fill="#5988c6"/>
       <path d="M0 -8 1 -2 -4 -1Z" fill="#f4f7df"/>
     </g>
     <g id="shoulder" stroke-linejoin="round">
@@ -43,7 +43,7 @@
                M62 148 Q56 163 43 173 L51 171 44 179 33 185Z
                M46 169 Q41 183 30 194 L35 193 25 204 18 209Z" fill="url(#quill)"/>
       <path d="M76 138 80 147 65 160 67 165 50 178 51 182 34 201 30 212" fill="none" stroke="#243b65" stroke-width="7.8"/>
-      <path d="M76 138 80 147 65 160 67 165 50 178 51 182 34 201 30 212" fill="none" stroke="#84eaff" stroke-width="3.6"/>
+      <path d="M76 138 80 147 65 160 67 165 50 178 51 182 34 201 30 212" fill="none" stroke="#b0c8ef" stroke-width="3.6"/>
       <path d="M78 148 70 155 M64 167 54 174 M49 185 41 193" fill="none" stroke="#f9f4c2" stroke-width="2"/>
       <path d="M61 130 Q47 138 44 149 L47 144 50 143 M46 154 Q31 160 27 172 L31 168
                M30 178 Q17 186 13 198 M67 178 L59 182 53 193" fill="none" stroke="#d6a660" stroke-width="2.6"/>

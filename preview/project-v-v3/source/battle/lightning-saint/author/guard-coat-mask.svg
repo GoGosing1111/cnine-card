@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="193" height="442" viewBox="0 0 193 442">
+  <!-- In native guard coordinates. The gloved grip, blade, boots, and uncovered neck
+       sit outside these two panels; the actor's own alpha supplies the outer contour. -->
+  <g fill="white">
+    <path d="M71 184 Q78 186 86 185 L98 191 105 191 108 187 110 197
+             Q119 197 124 208 L126 228 147 225 146 245 132 251
+             127 256 138 256 Q141 258 139 262 Q137 267 140 272 L132 275 136 281 119 294
+             74 288 79 268 66 251 55 238 49 212 55 199 69 194Z"/>
+    <path d="M83 266 L130 269 Q134 278 143 285 Q153 301 159 319 Q183 357 198 382
+             L190 398 178 398 173 396 165 401 159 398 152 400
+             145 397 137 397 129 403 119 409 105 427 103 408
+             94 413 88 408 78 425 72 421 64 403 59 397
+             50 396 44 398 38 396 28 400 20 398 6 411 0 399
+             -4 367 Q33 331 57 309 Q74 294 83 266Z"/>
+  </g>
+</svg>

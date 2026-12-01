@@ -27,6 +27,34 @@ async function atlas(name){
  const bytes=await readFile(root+name),end=4+bytes.readUInt32LE();
  return JSON.parse(bytes.subarray(4,end)).actor;
 }
+
+test('the standing coat carries the indigo dye in the cloth itself across both combat resolutions',async()=>{
+ const guard=await sharp(root+'guard.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const folds=[[89,193],[83,218],[107,224],[116,239],[95,254],[130,244],[102,278],
+              [92,294],[80,314],[55,335],[42,358],[99,366],[120,371],[111,406],[145,365],[160,376]];
+ function sample(image,x,y) {
+  const start=4*(Math.floor(y)*image.info.width+Math.floor(x));
+  return [...image.data.subarray(start,start+4)];
+ }
+ const isIndigo=([r,g,b,a])=>a>180&&b>r+24&&b>g+24;
+ assert(folds.every(([x,y])=>isIndigo(sample(guard,x,y))));
+ assert(sample(guard,42,358)[2]>sample(guard,55,335)[2]+70,'original fold contrast');
+ // Original skin, hair, blade, glove and the two boots on the native guard.
+ for(const [x,y,expected] of [[87,168,[137,88,69]],[100,180,[229,179,157]],[165,140,[172,160,157]],
+                              [141,267,[46,40,49]],[32,421,[58,51,61]],[147,421,[54,46,55]]]){
+  assert.deepEqual(sample(guard,x,y),[...expected,255]);
+ }
+ for(const mode of ['hd','sd']){
+  const bytes=await readFile(root+'battle-'+mode+'.bin'),start=4+bytes.readUInt32LE();
+  const bank=JSON.parse(bytes.subarray(4,start)),actor=bank.actor;
+  const cel=actor.sprites[actor.frames[actor.banks.v2.start]],page=actor.pages[cel.page];
+  const [offset,size]=bank.files['actor/'+(mode==='hd'?page.image:page.compact)];
+  const decoded=await sharp(bytes.subarray(start+offset,start+offset+size)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const s=mode==='hd'?1:.5,[sx,sy]=cel.rect;
+  assert(folds.every(([x,y])=>isIndigo(sample(decoded,(sx+x)*s,(sy+y)*s))),mode+' guard dye');
+ }
+});
+
 test('HD and SD combat cels share the same blade, grip, and emissive-map coordinates',async()=>{
  const [hd,sd]=await Promise.all([atlas('battle-hd.bin'),atlas('battle-sd.bin')]);
  assert.deepEqual(hd.sprites,sd.sprites);assert.deepEqual(hd.frames,sd.frames);assert.deepEqual(hd.pivots,sd.pivots);
@@ -43,7 +71,7 @@ test('HD and SD combat cels share the same blade, grip, and emissive-map coordin
  assert(Math.hypot(gx-158,gy-190)<6&&Math.hypot(tx-188,ty-2)<4);
 });
 test('registered steel, embroidery and rear corona occupy distinct transparent atlas regions',async()=>{
- const file=root+'storm-material-v3.webp',{data,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const file=root+'storm-material-v4.webp',{data,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
  assert.equal(info.width,1536);assert(info.height>3072&&info.height<=4096);assert(isProductionFile(file));
  const alpha=(x,y)=>data[4*(y*info.width+x)+3];
  const guard=(x,y,plane=0)=>alpha(Math.floor((1350+x)/4),Math.floor((1544+y)/4)+plane*1536);
@@ -54,7 +82,7 @@ test('registered steel, embroidery and rear corona occupy distinct transparent a
 
 test('coat inlays fit every pose and keep the guard embroidery on the shoulder and coat tails',async()=>{
  const actor=await atlas('battle-hd.bin');
- const material=await sharp(root+'storm-material-v3.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const material=await sharp(root+'storm-material-v4.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
  const {width,height}=material.info;
  assert.equal(coatInlays.length,actor.sprites.length);
  for(const [key,box] of coatInlays.entries()){
@@ -88,7 +116,7 @@ test('coat inlays fit every pose and keep the guard embroidery on the shoulder a
 
 test('the split train fits the unused seam tile and has twelve distinct, padded animation cels',async()=>{
  const actor=await atlas('battle-hd.bin');
- const {data,info}=await sharp(root+'storm-material-v3.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const {data,info}=await sharp(root+'storm-material-v4.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
  const layout=coatTrainFrames;
  const endOfCloth=1536+1024+actor.pages[8].size[1]/4;
  assert(coatOptics.y>endOfCloth&&layout.y>=coatOptics.y+coatOptics.size);

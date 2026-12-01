@@ -1,0 +1,101 @@
+{
+  "character": "하츠",
+  "code": "V-957",
+  "baseline": "03403648e",
+  "scope": "리버스콜 로컬 전투 의상",
+  "dye": "먹남색 원단, 청보라색 안감 무늬, 은청색 번개, 금색 테 및 사슬",
+  "illustrationSha256": "5a74e96cc13d130ddd865294fc381feee710e47b575c447e1980b99c320d498b",
+  "nativeArt": {
+    "hd": {
+      "posedCels": 296,
+      "minNewIndigoPixels": 916,
+      "unchangedActionAndEffectFiles": 27,
+      "alphaExact": true,
+      "originalBytes": 26123824,
+      "bytes": 26321986,
+      "sha256": "7f5ca3c9255cb8daac438429157c02e48955fb1bf39acd06c5be4f019d2267ac"
+    },
+    "sd": {
+      "posedCels": 296,
+      "minNewIndigoPixels": 222,
+      "unchangedActionAndEffectFiles": 27,
+      "alphaExact": true,
+      "originalBytes": 7954329,
+      "bytes": 7860279,
+      "sha256": "8020c9b07fec9cd532c8d7da4ddc028022d84e7d46a57f36bea53d8504f3164a"
+    },
+    "guard": {
+      "sourceSha256": "a5d84eb364a74f37dcc99b85df9e81fe45b77888183cbf50007f6124d30b4560",
+      "sha256": "18af91636f4c72ddbfe2d343f6c7e4e0246bb83ff55aad4875e0d369136b6e8b",
+      "recoloredPixels": 21956,
+      "unchangedOutsideMaskPixels": 8348,
+      "alphaExact": true
+    }
+  },
+  "material": {
+    "file": "storm-material-v4.webp",
+    "width": 1536,
+    "height": 4012,
+    "bytes": 2383068,
+    "sha256": "1a8f42f9e2abb79d01a1fac3ad519f3faeee3182f6114e27a80a5cfc3bf45fb3"
+  },
+  "scene": "로컬 Chromium 군단토벌 전장",
+  "viewport": [
+    {
+      "width": 1152,
+      "height": 680,
+      "bodyHeightPx": 98.7,
+      "atlasWidth": 1536,
+      "trainFrames": 12,
+      "basic": true,
+      "skills": [
+        "cleave",
+        "cyclone",
+        "rush",
+        "cross",
+        "orbit",
+        "wave",
+        "wings",
+        "rain",
+        "prison",
+        "pursuit",
+        "horizon"
+      ],
+      "skillContacts": 83,
+      "matchedTargetUpdates": 267
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "bodyHeightPx": 57.6,
+      "atlasWidth": 768,
+      "trainFrames": 12,
+      "basic": true,
+      "skills": [
+        "cleave",
+        "cyclone",
+        "rush",
+        "cross",
+        "orbit",
+        "wave",
+        "wings",
+        "rain",
+        "prison",
+        "pursuit",
+        "horizon"
+      ],
+      "skillContacts": 83,
+      "matchedTargetUpdates": 267
+    }
+  ],
+  "comparisonVideo": {
+    "width": 960,
+    "height": 524,
+    "fps": 24,
+    "frames": 144,
+    "seconds": 6,
+    "left": "염색 전",
+    "right": "먹남색 염색"
+  },
+  "deployment": "LOCAL"
+}

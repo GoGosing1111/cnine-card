@@ -7,9 +7,10 @@ import sharp from 'sharp';
 import {registerCoat,lightCoatThread,locateCoatPins} from './coat-embroidery.mjs';
 import {trimInlay,packInlays,packCoatTrains} from './pack-coat.mjs';
 import {coatOptics,coatTrainFrames} from '../coat-currents.mjs';
+import {originalArt} from './coat-originals.mjs';
 
 const folder='assets/ui/project-v/mercenaries/lightning-saint-20261125';
-const packed=await fs.readFile(path.join(folder,'battle-hd.bin'));
+const packed=await originalArt('battle-hd.bin');
 const head=packed.readUInt32LE(),bank=JSON.parse(packed.subarray(4,4+head));
 const pages=bank.actor.pages,tiles=[],tileSize=512,columns=3,rows=Math.ceil(pages.length/columns);
 const clamp=v=>Math.max(0,Math.min(1,v));
@@ -85,7 +86,7 @@ async function bakeCel(src,pw,ref,metal,cloth,key){
   const ridge=clamp((g-Math.min(left,below)-4)/34)*clamp((g-28)/45)*clamp((147-r)/54);
   const armor=clamp((y/h-.20)*4.5)*(1-clamp((y/h-.78)*6));
   const lit=alpha*(1-steel)*clamp(hem*seam*1.25+armor*(rim*.70+ridge*.52));
-  for(const [buf,v,R,G,B] of [[metal,steel,255,207,101],[cloth,lit,255,183,57]]){
+  for(const [buf,v,R,G,B] of [[metal,steel,255,207,101],[cloth,lit,93,108,163]]){
    buf[off]=R;buf[off+1]=G;buf[off+2]=B;buf[off+3]=Math.round(255*v);
   }
   if(coat)lightCoatThread(cloth,off,src,coat[y],x,steel,coatPattern,detail,(y*w+x)*4);
@@ -114,7 +115,7 @@ const optics=await sharp(fileURLToPath(new URL('coat-optics.svg',import.meta.url
 tiles.push({input:optics,left:coatOptics.x,top:coatOptics.y});
 tiles.push(...await packCoatTrains(fileURLToPath(new URL('coat-train.svg',import.meta.url)),coatTrainFrames));
 const atlas=packInlays(inlays,bank.actor.sprites.length,columns*tileSize,rows*2*tileSize);
-const target=path.join(folder,'storm-material-v3.webp');
+const target=path.join(folder,'storm-material-v4.webp');
 await sharp({create:{width:columns*tileSize,height:atlas.height,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite([...tiles,...atlas.tiles]).webp({quality:94,alphaQuality:100,effort:6}).toFile(target);
 await fs.writeFile(new URL('../coat-inlays.mjs',import.meta.url),'// Atlas rectangle, corresponding cel rectangle and visible ornament sockets, indexed by sprite.\nexport const coatInlays=[\n'+atlas.rects.map(row=>' '+JSON.stringify(row)).join(',\n')+'\n];\n');
 await fs.writeFile(new URL('../blade-tracks.mjs',import.meta.url),'// Guard, point and half-width measured on each approved cropped cel.\nexport const bladeTracks=[\n'+tracks.map(row=>' '+JSON.stringify(row)).join(',\n')+'\n];\n');

@@ -190,15 +190,15 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
  const alpha=ctx.globalAlpha;
  ctx.globalAlpha=alpha*clamp(.39+.14*Math.cos(tau*time/2.55)+.44*charge);ctx.drawImage(atlas.material,left,top,sw*p/4,sh*p/4,dx,dy,w,h);
  const second=1536*p;
- ctx.globalAlpha=alpha*clamp(.80+.12*Math.sin(tau*time/3.9)+.29*charge);ctx.drawImage(atlas.material,left,top+second,sw*p/4,sh*p/4,dx,dy,w,h);
+ ctx.globalAlpha=alpha*clamp(.39+.085*Math.sin(tau*time/3.9)+.24*charge);ctx.drawImage(atlas.material,left,top+second,sw*p/4,sh*p/4,dx,dy,w,h);
  // The return flash runs only through painted conductive stitches and armor edges.
  if(charge>.28){
-  ctx.globalAlpha=alpha*.57*smooth((charge-.28)/.72);
+  ctx.globalAlpha=alpha*.22*smooth((charge-.28)/.72);
   ctx.drawImage(atlas.material,left,top+second,sw*p/4,sh*p/4,dx,dy,w,h);
  }
  // A moving highlight climbs from the hem to the shoulder through the same mask.
  const travel=fract(time*.65+.04),center=.92-.60*travel,step=.031;
- const crest=(.37+.36*charge)*Math.sin(Math.PI*travel)**2;
+ const crest=(.19+.27*charge)*Math.sin(Math.PI*travel)**2;
  for(let i=-2;i<=2;i++){
   const row=center+(i-.5)*step;
   ctx.globalAlpha=alpha*crest*(1-Math.abs(i)/3);
@@ -208,16 +208,16 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
  if(inlay&&(atlas.material.naturalHeight||atlas.material.height)>3072*p){
   const [u,v,tw,th,cx,cy,cw,ch,pins]=inlay,dstX=dx+cx*w/sw,dstY=dy+cy*h/sh;
   const width=cw*w/sw,height=ch*h/sh;
-  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=alpha*.78;
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=alpha*.88;
   ctx.drawImage(atlas.material,u*p,v*p,tw*p,th*p,dstX,dstY,width,height);
-  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha*(.16+.53*charge);
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha*(.07+.19*charge);
   ctx.drawImage(atlas.material,u*p,v*p,tw*p,th*p,dstX,dstY,width,height);
   // Light catches individual stitches as it travels up the two coat panels.
   // Cropping the detail texture keeps the moving glint exactly inside the braid.
   const head=1.18-1.36*travel;
   const lo=clamp(head-.12),hi=clamp(head+.12);
   if(hi>lo){
-   ctx.globalAlpha=alpha*clamp((.58+.52*charge)*Math.sin(Math.PI*travel)**2);
+   ctx.globalAlpha=alpha*clamp((.23+.30*charge)*Math.sin(Math.PI*travel)**2);
    ctx.drawImage(atlas.material,u*p,(v+lo*th)*p,tw*p,(hi-lo)*th*p,dstX,dstY+lo*height,width,(hi-lo)*height);
   }
   ctx.globalAlpha=alpha;ctx.translate(dx,dy);ctx.scale(w/sw,h/sh);

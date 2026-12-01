@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" width="160" height="80">
   <defs>
     <radialGradient id="bloom">
-      <stop stop-color="#c4fcff" stop-opacity=".96"/><stop offset=".20" stop-color="#66dfff" stop-opacity=".8"/>
-      <stop offset=".46" stop-color="#5786ff" stop-opacity=".43"/><stop offset="1" stop-color="#7b49e7" stop-opacity="0"/>
+      <stop stop-color="#d9e8fa" stop-opacity=".96"/><stop offset=".20" stop-color="#a0c2ef" stop-opacity=".8"/>
+      <stop offset=".46" stop-color="#718ac8" stop-opacity=".43"/><stop offset="1" stop-color="#7361ad" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="ion" x1="0" y1="1" x2="1" y2="0">
       <stop stop-color="#7165dc" stop-opacity=".24"/><stop offset=".37" stop-color="#566def" stop-opacity=".83"/>
-      <stop offset=".71" stop-color="#67e9ff"/><stop offset="1" stop-color="#fff4bc"/>
+      <stop offset=".71" stop-color="#9ebde9"/><stop offset="1" stop-color="#f8e6b9"/>
     </linearGradient>
   </defs>
   <circle cx="40" cy="40" r="39" fill="url(#bloom)"/>
-  <path d="M3 40 35 37 27 24 38 35 40 6 42 35 54 26 45 38 78 40 45 42 51 53 42 45 40 73 38 45 29 53 35 42Z" fill="#7edaff"/>
+  <path d="M3 40 35 37 27 24 38 35 40 6 42 35 54 26 45 38 78 40 45 42 51 53 42 45 40 73 38 45 29 53 35 42Z" fill="#afc9ed"/>
   <path d="M8 40 38 39 40 15 41 38 70 40 42 42 40 63 39 42Z" fill="#fff3c6"/>
   <path d="M40 35 45 40 40 45 35 40Z" fill="white"/>
   <!-- A tapered vane of ionised silk, oriented from its root towards +X. -->
