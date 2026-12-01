@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MERCENARY_UNIQUE_TIER1_BOX as box} from '../shared/mercenary-unique-box-v1.mjs';
+import {MERCENARY_UNIQUE_TIER1_BOX as box, MERCENARY_GENESIS_TIER10_BOX as genesis} from '../shared/mercenary-unique-box-v1.mjs';
 import {UNIQUE_MERCENARY_EQUIPMENT} from '../shared/mercenary-unique-equipment-v1.mjs';
-import {ensureMercenaryUniqueBoxCatalog, grantMercenaryUniqueBox, openMercenaryUniqueBox} from '../functions/_mercenary_unique_box.js';
+import {ASCENDANT_EQUIPMENT} from '../shared/mercenary-ascendant-equipment-v1.mjs';
+import {ensureMercenaryUniqueBoxCatalog, grantMercenaryUniqueBox, openMercenaryUniqueBox, grantMercenaryEquipmentBox, openMercenaryEquipmentBox} from '../functions/_mercenary_unique_box.js';
 import {cnineStreamerBoxFixture} from './helpers/cnine-streamer-box-fixture.mjs';
 import {auctionLiveFixture} from './helpers/auction-live-fixture-20261103.mjs';
 import {auctionAssetDebit} from '../functions/_auction_user_assets.js';
@@ -12,7 +13,7 @@ async function fixture(t) {
   const f = await cnineStreamerBoxFixture(t);
   await f.pg.exec(`CREATE TABLE character_equipment_items(id SERIAL PRIMARY KEY,code TEXT UNIQUE,slot TEXT,is_active INTEGER DEFAULT 1,is_public INTEGER DEFAULT 1);
     CREATE TABLE user_equipment_instances(id SERIAL PRIMARY KEY,user_id BIGINT NOT NULL,equipment_id INTEGER NOT NULL,source_type TEXT,source_id TEXT,request_id TEXT);`);
-  for (const {code, slot} of UNIQUE_MERCENARY_EQUIPMENT) {
+  for (const {code, slot} of [...UNIQUE_MERCENARY_EQUIPMENT, ...ASCENDANT_EQUIPMENT]) {
     await f.pg.query('INSERT INTO character_equipment_items(code,slot) VALUES($1,$2)', [code, slot]);
   }
   const grant = (amount, requestId = crypto.randomUUID()) => grantMercenaryUniqueBox(f.env, {id:9}, {userId:1, amount, requestId});
@@ -68,6 +69,43 @@ test('unavailable gear never changes the odds and an interrupted grant resumes t
   assert.equal((await f.open(id)).replayed, true);
   assert.deepEqual(await f.awarded(), [piece.code]);
   assert.equal(await f.quantity(box.code), 0);
+});
+
+test('Genesis has a separate inventory balance and receipt, and awards only one of the five tier-ten set pieces', async t => {
+  const f = await fixture(t), user = {id:1}, admin = {id:9};
+  const grant = (amount, requestId) => grantMercenaryEquipmentBox(f.env, admin, {userId:1, amount, requestId}, genesis);
+  const open = (requestId, randomInt) => openMercenaryEquipmentBox(f.env, user, {requestId}, {box:genesis, randomInt});
+  await f.grant(1);
+  const grantId = crypto.randomUUID();
+  await grant(5, grantId);
+  assert.equal((await grant(5, grantId)).replayed, true);
+  const catalog = await f.one('SELECT name,subtitle,rarity,image_url FROM inventory_items WHERE code=$1', [genesis.code]);
+  assert.deepEqual(catalog, {name:genesis.name, subtitle:'창세의 왕관', rarity:'MYTHIC', image_url:genesis.image});
+  assert.deepEqual(genesis.equipment.map(g => g.slot), ['WEAPON','TOP','BOTTOM','SHOES','ACCESSORY']);
+  assert.ok(genesis.equipment.every(g => g.kind === 'SET' && g.tier === 10 && g.setId === 'MERC_ASC_10'));
+
+  const [weapon] = genesis.equipment, firstId = crypto.randomUUID();
+  await f.pg.query('UPDATE character_equipment_items SET is_public=0 WHERE code=$1', [weapon.code]);
+  await assert.rejects(open(firstId, () => assert.fail('incomplete pool')), {code:'MERCENARY_BOX_CATALOG'});
+  assert.equal(await f.quantity(genesis.code), 5);
+  await f.pg.query('UPDATE character_equipment_items SET is_public=1 WHERE code=$1', [weapon.code]);
+  for (const [index,piece] of genesis.equipment.entries()) {
+    const id = index === 0 ? firstId : crypto.randomUUID();
+    const result = await open(id, n => { assert.equal(n,5); return index; });
+    assert.deepEqual(result.reward,{code:piece.code,name:piece.name,slot:piece.slot,tier:10,image:piece.image,quantity:1,level:0});
+    const replay = await open(id, () => assert.fail('replayed draw'));
+    assert.equal(replay.replayed, true);
+    assert.deepEqual(replay.reward, result.reward);
+    const instance = await f.one('SELECT id,source_type,source_id FROM user_equipment_instances WHERE request_id=$1', [id]);
+    assert.equal(instance.source_type,'SUPPLY_BOX');
+    assert.equal(instance.source_id,genesis.code);
+    await assert.rejects(auctionAssetDebit(f.env,1,{kind:'EQUIPMENT',ref:String(instance.id),tradeable:true},1,id),{status:409});
+  }
+  await assert.rejects(open(crypto.randomUUID()), {code:'MERCENARY_BOX_EMPTY'});
+  await assert.rejects(f.open(firstId), {code:'JOINT_REQUEST_CONFLICT'});
+  assert.equal(await f.quantity(box.code), 1);
+  assert.equal(await f.quantity(genesis.code), 0);
+  assert.deepEqual(await f.awarded(), genesis.equipment.map(g => g.code));
 });
 
 test('two requests for the final box create one instance, and another account cannot replay its receipt', async t => {
@@ -130,12 +168,12 @@ test('auction catalog and registration use the origin of each copy, including ol
   assert.deepEqual(await visible(), []);
 });
 
-test('the mercenary equipment room lists the new +0 item and can equip it', async t => {
+for (const equipmentBox of [box,genesis]) test(`the mercenary equipment room can equip +0 rewards from ${equipmentBox.code}`, async t => {
   const {ascendantEquipmentFixture} = await import('./helpers/ascendant-equipment-db.mjs');
   const {mercenaryEquipmentState, saveMercenaryEquipment} = await import('../functions/_mercenary_equipment.js');
   const f = await ascendantEquipmentFixture(t);
-  await grantMercenaryUniqueBox(f.env, f.user, {userId:f.user.id, amount:1, requestId:crypto.randomUUID()});
-  const {reward, requestId} = await openMercenaryUniqueBox(f.env, f.user, {requestId:crypto.randomUUID()}, {randomInt:() => 1});
+  await grantMercenaryEquipmentBox(f.env, f.user, {userId:f.user.id, amount:1, requestId:crypto.randomUUID()}, equipmentBox);
+  const {reward, requestId} = await openMercenaryEquipmentBox(f.env, f.user, {requestId:crypto.randomUUID()}, {box:equipmentBox, randomInt:() => 1});
   const instance = await f.p('SELECT id FROM user_equipment_instances WHERE user_id=? AND request_id=?', f.user.id, requestId).first();
   const state = await mercenaryEquipmentState(f.env, f.user, {query:reward.name});
   const piece = state.items.find(item => item.instanceId === String(instance.id));

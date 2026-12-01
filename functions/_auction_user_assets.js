@@ -3,7 +3,7 @@ import {garageOwnershipRemoval} from './_garage_tuning.js';
 import {jointInventoryChange} from './_joint_transactions.js';
 import {isEvolutionOutput} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {AUCTION_TICKET,AUCTION_ASSET_TYPES} from '../shared/auction-user-policy-v1.mjs';
-import {MERCENARY_UNIQUE_TIER1_BOX} from '../shared/mercenary-unique-box-v1.mjs';
+import {MERCENARY_EQUIPMENT_BOXES} from '../shared/mercenary-unique-box-v1.mjs';
 import {RANKED_SERIES_RULES} from '../shared/ranked-series-v1.mjs';
 import {COMPANION_RELEASE} from '../shared/companion-loadout-v2.mjs';
 import {mercenaryModeAllowed} from '../shared/mercenary-eunseol-v1.mjs';
@@ -29,7 +29,8 @@ export function auctionMercenarySelected(legacy,pvp,dual,ranked,ref){
 }
 const p=(DB,sql,...args)=>DB.prepare(sql).bind(...args);
 // Evaluated on a single owned instance, including when choosing a representative of several identical pieces.
-export const auctionEquipmentSourceAllowedSql = `(COALESCE(source_type,'') <> 'SUPPLY_BOX' OR COALESCE(source_id,'') <> '${MERCENARY_UNIQUE_TIER1_BOX.code}')`;
+const equipmentBoxCodesSql = MERCENARY_EQUIPMENT_BOXES.map(box => `'${box.code}'`).join(',');
+export const auctionEquipmentSourceAllowedSql = `(COALESCE(source_type,'') <> 'SUPPLY_BOX' OR COALESCE(source_id,'') NOT IN (${equipmentBoxCodesSql}))`;
 export const auctionRowLock=(DB,sql,...args)=>DB.dialect==='postgres'?[p(DB,sql+' FOR UPDATE',...args)]:[];
 function metaGuard(DB,key,raw){const token=crypto.randomUUID();return [jointGuard(DB,token,raw===null?'NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)':'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',raw===null?[key]:[key,raw]),jointGuardEnd(DB,token)];}
 function guarded(DB,predicate,args,statements){const token=crypto.randomUUID();return [jointGuard(DB,token,predicate,args),...statements,jointGuardEnd(DB,token)];}

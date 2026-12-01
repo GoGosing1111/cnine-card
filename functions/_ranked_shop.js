@@ -1,3 +1,4 @@
+import {shopInventoryCatalog, itemBundle} from './_shop_inventory_items.js';
 import {pigCoinRewardWeek,LOOT_MYSTIC_RARITY,LOOT_MYSTIC_NAME_PREFIX,LOOT_MYSTIC_NAMES,LOOT_MYSTIC_CHANCE_PERCENT,lootMysticPoolComplete,lootEquipmentMatchesProduct,lootMercenaryRanks,lootIsDirect,lootPurchaseWindow,lootSaleState} from '../shared/loot-shop-policy-v1.mjs';
 import {jointGuard,jointGuardEnd,ensureJointAtomicSchema} from './_joint_atomic.js';
 import {runJointOperation,readJointOperation,saveJointPolicyDraft,jointInventoryChange} from './_joint_transactions.js';
@@ -44,12 +45,6 @@ async function mercenaryPool(env,product){
  if(custom){const row=await env.DB.prepare('SELECT payload_json FROM mercenary_draw_config_v1 WHERE id=1').first(),rules=JSON.parse(row?.payload_json||'{}').cardRules?.cardWeights||{};if(pool.some(c=>!mercenaryAcquisitionEnabled(c.code,{cardWeights:rules})))throw fail('획득이 OFF인 용병은 상품에 등록할 수 없습니다.');}
  return {pool,revision};
 }
-async function itemBundle(env,product){
- if(!product.items?.length)throw fail('상품 아이템이 설정되지 않았습니다.');
- const rows=(await env.DB.prepare(`SELECT code,name,rarity,image_url AS image FROM inventory_items WHERE is_active=1 AND code IN (${product.items.map(()=>'?').join(',')})`).bind(...product.items.map(i=>i.code)).all()).results;
- if(rows.length!==product.items.length)throw fail('판매 중지되거나 없는 아이템이 포함되어 있습니다.');
- return product.items.map(i=>({...rows.find(r=>r.code===i.code),quantity:i.quantity,kind:'ITEM'}));
-}
 async function rentalPet(env,product,cms){
  cms??=await readPetCms(env);const raw=cms.state.document.pets.find(p=>p.code===product.petCode),pet=raw&&raw.modes.map(mode=>livePetDefinition(raw,mode)).find(Boolean);
  if(!pet)throw fail('이 펫의 사용 설정을 확인 중입니다. 코인은 차감되지 않습니다.');
@@ -57,7 +52,7 @@ async function rentalPet(env,product,cms){
 }
 async function validateProductCatalog(env,product){if(product.type==='PET_RENTAL')return rentalPet(env,product);if(product.type.endsWith('_CHOICE')){if(!(await cardPool(env,product)).length)throw fail('획득 가능한 선택 카드가 없습니다.');}else if(lootMercenaryRanks(product.type).length)await mercenaryPool(env,product);else if(product.type==='MYSTIC_EQUIPMENT')return mysticEquipmentPool(env);else if(product.type==='ITEM_BUNDLE')return itemBundle(env,product);else return equipment(env,product);}
 export async function lootShopCatalog(env){
- const [cards,gear,items]=await Promise.all([env.DB.prepare("SELECT id,title AS name,rarity AS grade,image_url AS image FROM cards_effective_v1210 WHERE is_active=1 AND COALESCE(card_status,'PUBLIC')='PUBLIC' ORDER BY rarity,title").all(),env.DB.prepare('SELECT id,code,name,rarity,image_url AS image FROM character_equipment_items WHERE is_active=1 AND is_public=1 ORDER BY name').all(),env.DB.prepare('SELECT code,name,rarity,category,image_url AS image FROM inventory_items WHERE is_active=1 ORDER BY category,sort_order,name').all()]);
+ const [cards,gear,items]=await Promise.all([env.DB.prepare("SELECT id,title AS name,rarity AS grade,image_url AS image FROM cards_effective_v1210 WHERE is_active=1 AND COALESCE(card_status,'PUBLIC')='PUBLIC' ORDER BY rarity,title").all(),env.DB.prepare('SELECT id,code,name,rarity,image_url AS image FROM character_equipment_items WHERE is_active=1 AND is_public=1 ORDER BY name').all(),shopInventoryCatalog(env)]);
  const [{document},cms]=await Promise.all([readMercenaryDocument(env),readPetCms(env)]);return {cards:cards.results,equipment:gear.results,items:items.results,pets:cms.state.document.pets.map(p=>({code:p.code,name:p.name,image:p.sourceArt||p.battleSprite})),mercenaries:document.mercenaries.filter(c=>MERCENARY_CMS_SEED.catalog.cards.some(a=>a.code===c.code)).map(c=>({code:c.code,name:c.name,rank:c.rank,image:MERCENARY_CMS_SEED.catalog.cards.find(a=>a.code===c.code)?.sourceArt}))};
 }
 export async function saveLootShopPolicy(env,user,raw){

@@ -4788,6 +4788,7 @@ function inventoryPendingGifts(){
     {code:'REVERSECALL_STREAMER_GIFT_BOX',key:'reversecall-streamer-gift',name:'리버스콜 스트리머 선물'},
     {code:'CNINE_STREAMER_BOX',key:'cnine-streamer-box',name:'씨나인 스트리머 박스'},
     {code:'MERCENARY_UNIQUE_TIER1_BOX',key:'mercenary-unique-tier1-box',name:'용병 유니크 1단계 장비 상자',image:'/assets/items/mercenary-unique-tier1-box-v1.webp'},
+    {code:'MERCENARY_GENESIS_TIER10_BOX',key:'mercenary-genesis-tier10-box',name:'용병 10단계 창세 장비 상자',image:'/assets/items/mercenary-genesis-tier10-box-v1.webp'},
     {code:'CNINE_WINTER_BOX',key:'cnine-winter-box',name:'씨나인 겨울박스',image:'assets/items/cnine-winter-box-v1.webp'},
     {code:'WORM_CONTEST_GIFT_BOX',key:'worm-contest-gift',name:'지렁이대회 사은품'},
     {code:'FUNDING_GIFT_BOX',key:'funding-gift',name:'펀딩 사은품'},
@@ -4939,12 +4940,12 @@ async function openInventoryPack(itemCode,ownedQuantity=0){
     try{const {openRankExpPotion}=await import('/js/rank-exp-potion-v1.mjs?v=20261020-v1');await openRankExpPotion({itemCode,userId:loadUser()?.serverUserId,dialog,body,token:()=>API_TOKEN,onClose:inventoryRenderGiftRecovery,onApplied:buff=>{setRankExpPotionState(buff);renderLiveOperations();},refresh:async()=>{clearApiCache('inventory');clearApiCache('account-rank/status');clearApiCache('rank-exp-potion/status');await loadInventory();}});}catch(error){alert(error.message)}
     return;
   }
-  if (itemCode === 'MERCENARY_UNIQUE_TIER1_BOX') {
+  if (['MERCENARY_UNIQUE_TIER1_BOX','MERCENARY_GENESIS_TIER10_BOX'].includes(itemCode)) {
     try {
-      const {openMercenaryUniqueBox} = await import('/js/mercenary-unique-box-v1.mjs');
-      openMercenaryUniqueBox({
+      const {openMercenaryEquipmentBox} = await import('/js/mercenary-unique-box-v1.mjs?v=20261201-genesis');
+      openMercenaryEquipmentBox({
         host:document.getElementById('inventoryVault'), userId:loadUser()?.serverUserId, token:() => API_TOKEN,
-        ownedQuantity, apiRequest, onClose:inventoryRenderGiftRecovery,
+        itemCode, ownedQuantity, apiRequest, onClose:inventoryRenderGiftRecovery,
         refresh:() => { clearApiCache('inventory'); API_INFLIGHT.delete('inventory'); return loadInventory(); }
       });
     } catch (error) { alert(error.message); }

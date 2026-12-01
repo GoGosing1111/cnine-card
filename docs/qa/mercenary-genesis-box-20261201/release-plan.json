@@ -1,0 +1,27 @@
+{
+  "name": "용병 10단계 창세 장비 상자",
+  "base": "64f22ce223997391bf11347c07829dfd8a4581c6",
+  "scope": "관리자 직접 지급, 전리품·랭크전 상점 등록과 구매, 인벤토리 개봉, 개봉 장비 경매 등록 제한",
+  "regressions": [
+    "tests/mercenary-unique-box.test.mjs",
+    "tests/mercenary-genesis-box-shops.test.mjs",
+    "tests/loot-shop-renewal-20261023.test.mjs",
+    "tests/ranked-shop-rewards-20261101.test.mjs",
+    "tests/auction-user-postgres-20261103.test.mjs",
+    "tests/inventory-ui-v2125.test.mjs",
+    "tests/pve-battlefield-entry-v2117.test.mjs"
+  ],
+  "browser": {
+    "screens": [
+      "웹 1280×860",
+      "웹 390×844",
+      "원스토어 H5 390×844"
+    ],
+    "verified": [
+      "관리자 지급과 상자별 요청 식별자",
+      "창세의 왕관 5부위 각각 20%, 강화 +0, 상자 1개 소모",
+      "마지막 상자 응답 유실 후 같은 결과 복구",
+      "전리품·랭크전 상점 편집기에서 창세 검색, 구성 추가, 저장, 다시 불러오기"
+    ]
+  }
+}

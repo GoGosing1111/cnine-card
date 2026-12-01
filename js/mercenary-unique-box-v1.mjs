@@ -1,10 +1,12 @@
-import {MERCENARY_UNIQUE_TIER1_BOX as box} from '../shared/mercenary-unique-box-v1.mjs';
+import {MERCENARY_UNIQUE_TIER1_BOX, mercenaryEquipmentBox} from '../shared/mercenary-unique-box-v1.mjs?v=20261201-genesis';
 
-export function openMercenaryUniqueBox({host, userId, token, apiRequest, ownedQuantity, refresh, onClose}) {
+export function openMercenaryEquipmentBox({host, userId, token, apiRequest, ownedQuantity, refresh, onClose, itemCode = MERCENARY_UNIQUE_TIER1_BOX.code}) {
   if (!host?.isConnected || host.querySelector('.unique-gear-box')) return;
+  const box = mercenaryEquipmentBox(itemCode);
+  if (!box) throw Error('장비 상자를 확인해 주세요.');
   const session = token();
   if (!userId || !session) throw Error('로그인 후 상자를 열 수 있습니다.');
-  const key = `cnine:mercenary-unique-tier1-box:${userId}:pending`;
+  const key = `cnine:${box.key}:${userId}:pending`;
   const pending = localStorage.getItem(key);
   const odds = (1 / box.equipment.length).toLocaleString('ko-KR', {style:'percent', maximumFractionDigits:2});
   const dialog = document.createElement('dialog');
@@ -14,9 +16,9 @@ export function openMercenaryUniqueBox({host, userId, token, apiRequest, ownedQu
     <button type="button" data-box-close aria-label="닫기">×</button></header>
     <div class="gear-box-body"><section data-box-content>
       <img class="gear-box-art" src="/${box.image}" alt="">
-      <p>새벽별 장비 ${box.equipment.length}종 중 <strong>1개</strong> 획득 · 각 ${odds}</p>
+      <p>${box.family} 장비 ${box.equipment.length}종 중 <strong>1개</strong> 획득 · 각 ${odds}</p>
       <ul class="gear-box-pool">${box.equipment.map(piece =>
-        `<li><img src="${piece.image}" alt=""><span>${piece.name}</span></li>`).join('')}</ul>
+        `<li><img src="${piece.image}" alt=""><span>${piece.name.replace(box.family + ' ', '')}</span></li>`).join('')}</ul>
       <small>보유 ${Number(ownedQuantity).toLocaleString('ko-KR')}개 · 획득 장비는 경매 등록 불가</small>
     </section><p class="gear-box-status" role="status" aria-live="polite"></p>
     <button type="button" class="cn-ui-button primary" data-box-open>${pending ? '이전 개봉 결과 확인' : '상자 1개 열기'}</button></div></div>`;
@@ -50,7 +52,7 @@ export function openMercenaryUniqueBox({host, userId, token, apiRequest, ownedQu
       }
       dialog.querySelector('[data-box-content]').innerHTML = `<div class="gear-box-reveal">
         <img src="/${box.openImage}" alt=""><img class="gear-box-prize" src="${piece.image}" alt=""></div>
-        <h3>${piece.name} 획득</h3><p>${piece.family} · ${piece.tierLabel} · 강화 +0</p>`;
+        <h3>${piece.name} 획득</h3><p>${box.family} · ${box.tierLabel} · 강화 +0</p>`;
       status.textContent = result.replayed ? '이전에 개봉한 상자의 결과입니다.' : '용병 장비함에 1개 지급되었습니다.';
       button.textContent = '확인';
       finished = true;
@@ -74,3 +76,5 @@ export function openMercenaryUniqueBox({host, userId, token, apiRequest, ownedQu
   dialog.showModal();
   button.focus();
 }
+
+export {openMercenaryEquipmentBox as openMercenaryUniqueBox};
