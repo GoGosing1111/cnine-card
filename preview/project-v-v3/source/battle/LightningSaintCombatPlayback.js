@@ -26,11 +26,11 @@ async function loadBank(compact,signal){
  return {art,actor:{...def.actor,compact,auraArt:art,pages:def.actor.pages.map(p=>images.get('actor/'+(compact?p.compact:p.image)))}};
 }
 async function loadMaterial(signal,compact){
- const res=await fetch(root+'storm-material-v1.webp',{signal});
+ const res=await fetch(root+'storm-material-v2.webp',{signal});
  if(!res.ok)throw Error(`${SAINT_ART.name} 발광 재질 ${res.status}`);
  const blob=await res.blob();
  if(compact&&typeof createImageBitmap==='function'){
-  try{return await createImageBitmap(blob,{resizeWidth:768,resizeHeight:1536,resizeQuality:'high'});}catch{/* Use the native WebP decoder on older WebViews. */}
+  try{return await createImageBitmap(blob,{resizeWidth:768,resizeQuality:'high'});}catch{/* Use the native WebP decoder on older WebViews. */}
  }
  const url=URL.createObjectURL(blob);
  try{const im=new Image();im.src=url;await im.decode();return im;}finally{URL.revokeObjectURL(url);}

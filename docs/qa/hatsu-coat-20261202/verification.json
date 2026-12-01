@@ -1,0 +1,77 @@
+{
+  "character": "하츠",
+  "code": "V-957",
+  "scope": "리버스콜 로컬 전투 의상",
+  "originalSHA256": {
+    "illustration.png": "5a74e96cc13d130ddd865294fc381feee710e47b575c447e1980b99c320d498b",
+    "guard.webp": "a5d84eb364a74f37dcc99b85df9e81fe45b77888183cbf50007f6124d30b4560",
+    "battle-hd.bin": "c88c0f61fbcc39813f0493f57302fcf0d98b1af6980a066d69f10d0dc7264fcf",
+    "battle-sd.bin": "70dce588241d21ce91a2e29232f7eea991844037c2e7cf90fb40c48443a27d20"
+  },
+  "material": {
+    "file": "storm-material-v2.webp",
+    "width": 1536,
+    "height": 4094,
+    "compactWidth": 768,
+    "compactHeight": 2047,
+    "poses": 296,
+    "bytes": 2125074,
+    "sha256": "b3c71e136d8e9b477663430cddf5ee880b074c90ed3ee48b314119c031df6732"
+  },
+  "verification": {
+    "scene": "로컬 Chromium 군단토벌 전장",
+    "viewport": [
+      {
+        "width": 1152,
+        "height": 680,
+        "bodyHeightPx": 96.7,
+        "materialWidth": 1536,
+        "baseAttack": true,
+        "skills": [
+          "cleave",
+          "cyclone",
+          "rush",
+          "cross",
+          "orbit",
+          "wave",
+          "wings",
+          "rain",
+          "prison",
+          "pursuit",
+          "horizon"
+        ],
+        "skillContacts": 83,
+        "matchedTargetUpdates": 267
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "bodyHeightPx": 57.8,
+        "materialWidth": 768,
+        "baseAttack": true,
+        "skills": [
+          "cleave",
+          "cyclone",
+          "rush",
+          "cross",
+          "orbit",
+          "wave",
+          "wings",
+          "rain",
+          "prison",
+          "pursuit",
+          "horizon"
+        ],
+        "skillContacts": 83,
+        "matchedTargetUpdates": 267
+      }
+    ],
+    "comparisonVideo": {
+      "width": 840,
+      "height": 524,
+      "fps": 24,
+      "frames": 108
+    }
+  },
+  "deployment": "LOCAL"
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import sharp from 'sharp';
 import {bladeTracks} from '../preview/project-v-v3/source/battle/lightning-saint/blade-tracks.mjs';
+import {coatInlays} from '../preview/project-v-v3/source/battle/lightning-saint/coat-inlays.mjs';
 import {saintActionCharge} from '../preview/project-v-v3/source/battle/lightning-saint/aura.mjs';
 import {skillList} from '../preview/project-v-v3/source/battle/lightning-saint/choreography.mjs';
 import {isProductionFile} from '../scripts/prepare-production-assets.mjs';
@@ -41,11 +42,39 @@ test('HD and SD combat cels share the same blade, grip, and emissive-map coordin
  assert(Math.hypot(gx-158,gy-190)<6&&Math.hypot(tx-188,ty-2)<4);
 });
 test('registered steel, embroidery and rear corona occupy distinct transparent atlas regions',async()=>{
- const file=root+'storm-material-v1.webp',{data,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
- assert.equal(info.width,1536);assert.equal(info.height,3072);assert(isProductionFile(file));
+ const file=root+'storm-material-v2.webp',{data,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ assert.equal(info.width,1536);assert(info.height>3072&&info.height<=4096);assert(isProductionFile(file));
  const alpha=(x,y)=>data[4*(y*info.width+x)+3];
  const guard=(x,y,plane=0)=>alpha(Math.floor((1350+x)/4),Math.floor((1544+y)/4)+plane*1536);
  assert(guard(177,70)>45);assert(guard(129,365,1)>100);assert(guard(96,162)<25);
  assert(alpha(1084,1178)<12);assert(alpha(1084+304,1178+74)>90);
  assert(!isProductionFile('preview/project-v-v3/source/battle/lightning-saint/author/corona-source.webp'));
+});
+
+test('coat inlays fit every pose and keep the guard embroidery on the shoulder and coat tails',async()=>{
+ const actor=await atlas('battle-hd.bin');
+ const material=await sharp(root+'storm-material-v2.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const {width,height}=material.info;
+ assert.equal(coatInlays.length,actor.sprites.length);
+ for(const [key,box] of coatInlays.entries()){
+  const [u,v,w,h,x,y,cw,ch]=box;
+  const [,,sw,sh]=actor.sprites[key].rect;
+  assert(w>0&&h>0&&u>=0&&v>=3072&&u+w<=width&&v+h<=height,'packed sprite '+key);
+  assert(cw>0&&ch>0&&x>=0&&y>=0&&x+cw<=sw&&y+ch<=sh,'crop '+key);
+ }
+ const guard=await sharp(root+'guard.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const [u,v,w,h,left,top,cw,ch]=coatInlays[actor.frames[actor.banks.v2.start]];
+ assert.equal(w,cw);assert.equal(h,ch);
+ assert(top>=190&&top+h<=414,'face and boots stay outside the inlay');
+ const blue=[0,0,0];
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const p=4*((v+j)*width+u+i),x=left+i,y=top+j;
+  if(material.data[p+3]<100)continue;
+  assert(guard.data[4*(y*guard.info.width+x)+3]>80,'thread outside the cloth');
+  if(material.data[p+2]<=material.data[p]+14)continue;
+  if(y<240&&x<102)blue[0]++;
+  if(y>290&&x<91)blue[1]++;
+  if(y>290&&x>119)blue[2]++;
+ }
+ assert(blue.every(count=>count>100),'blue inlay on the pauldron and both tails');
 });

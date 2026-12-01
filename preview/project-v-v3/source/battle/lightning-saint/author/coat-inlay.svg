@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 256" width="384" height="512">
+  <defs>
+    <g id="pauldron" stroke-linejoin="round">
+      <!-- Inset enamel, a broken gold bezel and a silver fork on the curved plate. -->
+      <path d="M11 27 Q28 13 54 15 L49 19 61 17 52 29 56 28 38 44 40 36 26 39 32 31Z" fill="#315a85"/>
+      <path d="M12 26 Q30 13 54 15 L45 21 58 18 M18 30 L33 27 28 33 M38 41 L51 29" fill="none" stroke="#eaa458" stroke-width="3"/>
+      <path d="M21 26 L40 20 37 25 50 21 33 36 36 29 25 32Z" fill="#80dcf5"/>
+      <path d="M31 26 L40 23 37 27 44 25 34 32 36 27Z" fill="#f6ecbe"/>
+      <path d="M18 42 Q30 40 36 37 M16 47 L25 45" fill="none" stroke="#c98c4e" stroke-width="2.8"/>
+      <path d="M16 23 Q25 15 43 13 M45 12 L51 11" fill="none" stroke="#f0c68b" stroke-width="2"/>
+      <path d="M26 36 L30 35 25 40 21 41Z" fill="#79bace"/>
+    </g>
+    <g id="tail" fill="none" stroke-linejoin="miter">
+      <!-- The fork opens around a dark inlaid lozenge and tapers with the coat tail. -->
+      <path d="M71 109 C70 127 63 135 67 145 L73 152 55 164 59 169 45 179 42 192 29 210 31 201 24 207"
+            stroke="#487dab" stroke-width="7"/>
+      <path d="M71 109 C70 126 63 136 67 145 L73 152 55 164 59 169 45 179 42 192 29 210"
+            stroke="#81d8ed" stroke-width="3.5"/>
+      <path d="M65 122 L61 135 59 130 57 147 62 152 52 158 M68 155 L79 149 75 143 M44 185 L34 188 29 198 M31 202 L23 215"
+            stroke="#e0a15a" stroke-width="2.8"/>
+      <path d="M58 172 L48 174 43 185 52 182Z" fill="#6198b7" stroke="#efbb74" stroke-width="2.7"/>
+      <path d="M46 179 L50 176 48 181Z" fill="#e5f7f7"/>
+      <path d="M72 125 Q81 137 77 145 M60 154 Q45 159 40 171 L42 168 M38 182 Q31 181 28 187"
+            stroke="#e9b977" stroke-width="2.2"/>
+      <path d="M47 171 L41 172 36 181 40 179Z M31 189 L27 190 23 198Z" fill="#72b5cf"/>
+      <path d="M73 152 L76 155 69 158 67 161" stroke="#f8d492" stroke-width="2.2"/>
+      <path d="M24 216 L21 225" stroke="#e5ad69" stroke-width="2.6"/>
+    </g>
+  </defs>
+  <use href="#pauldron" transform="translate(7 -1)"/>
+  <use href="#pauldron" transform="translate(187 1) scale(-.66 .78)" opacity=".76"/>
+  <!-- A pair of articulated silver-blue stitches on the gauntlet, and the dark collar trim. -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M62 11 L72 16 78 15 M102 14 L114 9" stroke="#b67f4e" stroke-width="2.9"/>
+    <path d="M51 52 Q63 49 74 44 M55 57 L63 55" stroke="#70b4d1" stroke-width="3.4"/>
+    <path d="M127 65 L144 60 154 62 M134 69 L146 66" stroke="#d9ae75" stroke-width="3"/>
+  </g>
+  <use href="#tail" transform="translate(-2 0)"/>
+  <use href="#tail" transform="translate(207 -6) scale(-.90 .99)"/>
+  <g fill="none" stroke="#b68251" stroke-width="2.6">
+    <path d="M86 104 Q82 120 77 129 M111 105 Q115 119 121 123"/>
+    <path d="M15 191 L10 202 M171 185 L179 204"/>
+  </g>
+</svg>

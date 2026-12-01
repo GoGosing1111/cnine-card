@@ -1,5 +1,6 @@
 import {clamp,smooth,stamp} from './effects/paint.mjs';
 import {bladeTracks} from './blade-tracks.mjs';
+import {coatInlays} from './coat-inlays.mjs';
 
 const tau=Math.PI*2,fract=x=>x-Math.floor(x);
 const idleWidth=384,idleHeight=506,footX=192,footY=476;
@@ -168,7 +169,7 @@ export function drawSaintAtmosphere(ctx,art,x,y,scale,facing,time,strength=1,mat
  }
  ctx.restore();
 }
-// Both material planes share the body's exact crop and pivot, including the mirrored recovery frames.
+// The emissive planes and the trimmed inlay use the same cel pivot, also on mirrored recovery frames.
 export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleCharge(time)){
  if(!atlas.material){bladeCurrent(ctx,bladeTracks[key],dx,dy,time,atlas.auraArt,charge);return;}
  const [sx,sy,sw,sh]=ref.rect,tile=512;
@@ -191,6 +192,23 @@ export function drawSaintMaterials(ctx,atlas,key,ref,dx,dy,w,h,time,charge=idleC
   const row=center+(i-.5)*step;
   ctx.globalAlpha=alpha*crest*(1-Math.abs(i)/3);
   ctx.drawImage(atlas.material,left,top+second+row*sh*p/4,sw*p/4,step*sh*p/4,dx,dy+row*h,w,step*h);
+ }
+ const inlay=coatInlays[key];
+ if(inlay&&(atlas.material.naturalHeight||atlas.material.height)>3072*p){
+  const [u,v,tw,th,cx,cy,cw,ch]=inlay,dstX=dx+cx*w/sw,dstY=dy+cy*h/sh;
+  const width=cw*w/sw,height=ch*h/sh;
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=alpha*.78;
+  ctx.drawImage(atlas.material,u*p,v*p,tw*p,th*p,dstX,dstY,width,height);
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha*(.16+.53*charge);
+  ctx.drawImage(atlas.material,u*p,v*p,tw*p,th*p,dstX,dstY,width,height);
+  // Light catches individual stitches as it travels up the two coat panels.
+  // Cropping the detail texture keeps the moving glint exactly inside the braid.
+  const head=1.18-1.36*travel;
+  const lo=clamp(head-.12),hi=clamp(head+.12);
+  if(hi>lo){
+   ctx.globalAlpha=alpha*clamp((.58+.52*charge)*Math.sin(Math.PI*travel)**2);
+   ctx.drawImage(atlas.material,u*p,(v+lo*th)*p,tw*p,(hi-lo)*th*p,dstX,dstY+lo*height,width,(hi-lo)*height);
+  }
  }
  ctx.restore();bladeCurrent(ctx,bladeTracks[key],dx,dy,time,atlas.auraArt,charge);
 }
