@@ -1,3 +1,4 @@
+import {FORGE_REPAIR_COUPON,forgeQuoteShortages} from '../shared/equipment-forge-resources-v1.mjs?v=20261201-auto';
 // Bounded transport / latest-only quotes. No retries may create a new operation ID.
 export const FORGE_REQUEST_TIMEOUT_MS=15000;
 const lockCodes=new Set(['JOINT_LOCK_BUSY','JOINT_LOCK_UNAVAILABLE','USER_ACTION_IN_PROGRESS']);
@@ -63,4 +64,37 @@ export function readForgePending(storage,key){
  try{const p=JSON.parse(raw);if(p&&/^[A-Za-z0-9_-]{16,100}$/.test(p.requestId)&&/^[A-Za-z0-9_-]{16,100}$/.test(p.quoteId)&&['ENHANCE','RESTORE'].includes(p.kind))return p;}catch{}
  // Never erase an unrecognized request automatically: a charge may have committed.
  throw Object.assign(Error('이 브라우저의 미확인 요청 정보가 손상됐습니다. 운영자에게 확인을 요청해 주세요.'),{code:'FORGE_PENDING_INVALID'});
+}
+
+// Only a confirmed receipt can advance the run or identify its replacement item.
+export async function runAutoForge(run,{getQuote,submit,stopped,onUpdate}){
+ while(!stopped()){
+  const restoring=Boolean(run.recordId);
+  if(!restoring&&run.level>=run.target)return `목표 +${run.target} 달성`;
+  const body=restoring
+   ? {kind:'RESTORE',recordId:run.recordId}
+   : {kind:'ENHANCE',instanceId:run.instanceId,useProtection:run.useProtection,useGuaranteedScroll:run.useGuaranteedScroll};
+  const quote=await getQuote(body);
+  if(stopped())break;
+  if(quote.kind!==body.kind||String(quote.item.instanceId)!==run.instanceId||quote.item.level!==run.level||
+     (restoring?quote.recordId!==run.recordId:Boolean(quote.cost.guaranteedScroll)!==run.useGuaranteedScroll||quote.protectedAttempt!==run.useProtection)){
+   return '장비 상태가 바뀌었습니다. 현재 단계와 강화 방식을 확인하세요.';
+  }
+  if(!quote.wallet||quote.wallet.repairCoupons==null)return '보유 재료를 확인할 수 없어 중지했습니다.';
+  run.wallet=quote.wallet;
+  onUpdate();
+  if(restoring&&quote.cost.itemCode!==FORGE_REPAIR_COUPON)return '리페어 쿠폰 복구를 사용할 수 없어 중지했습니다.';
+  const shortages=forgeQuoteShortages(quote,quote.wallet);
+  if(shortages.length)return shortages.join('\n');
+  const receipt=await submit(quote);
+  run.level=receipt.level;
+  run.instanceId=String(receipt.instanceId);
+  run.recordId=receipt.outcome==='DESTROY'?receipt.recordId:null;
+  if(restoring)run.restores++;
+  else run.attempts++;
+  run.outcome=receipt.outcome;
+  onUpdate();
+  if(!run.recordId&&run.level>=run.target)return `목표 +${run.target} 달성`;
+ }
+ return run.stopReason||'자동 강화를 중지했습니다.';
 }

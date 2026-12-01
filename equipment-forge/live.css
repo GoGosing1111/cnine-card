@@ -71,6 +71,34 @@
 .forge-public .forge-scroll-cost:not([hidden]){display:grid;gap:8px}
 .forge-public .forge-scroll-cost .forge-scroll-line{display:flex;align-items:center;gap:10px}
 .forge-scroll-line img{width:34px;height:34px;object-fit:contain;flex:none}
+.forge-auto{padding:0 0 18px;margin-bottom:18px;border-bottom:1px solid #30405a}
+.auto-heading,.auto-actions,.auto-stock>div{display:flex;align-items:center;gap:10px}
+.auto-heading{justify-content:space-between;margin-bottom:12px}
+.auto-heading h2{margin:0;font-size:17px;line-height:1.4}
+.auto-heading strong{color:var(--lime);font-size:13px;font-variant-numeric:tabular-nums}
+.auto-actions{align-items:flex-end}
+.auto-target{flex:1 1 44%;min-width:0}
+.auto-target label{display:block;margin-bottom:5px;font-size:12px;color:#c4d2e5}
+.auto-target select,#auto-start{min-height:44px;width:100%;border-radius:4px;font:inherit;font-size:14px}
+.auto-target select{padding:0 8px;border:1px solid #586b83;background:#131e31;color:#edf3fb;cursor:pointer}
+#auto-start{flex:1 1 56%;padding:8px 10px;border:1px solid var(--lime);background:var(--lime);color:#17260e;font-weight:800}
+#auto-start:hover:enabled{background:#dcff9c}
+#auto-start[data-running="true"]{background:#27364a;color:#f2f5fa;border-color:#91a7c1}
+#auto-start:disabled,.auto-target select:disabled{cursor:not-allowed;color:#afbbcc;background:#222d3e;border-color:#38475d}
+.forge-auto :is(button,select):focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.auto-stock{display:grid;gap:2px;margin:12px 0 0}
+.auto-stock>div{min-width:0}
+.auto-stock img{flex:none;object-fit:contain}
+.auto-stock dt,.auto-stock dd{margin:0;font-size:12px;line-height:1.5}
+.auto-stock dt{color:#c4d2e5}
+.auto-stock dd{margin-left:auto;color:#f1f5fb;font-weight:700;font-variant-numeric:tabular-nums}
+.auto-policy,.auto-result{margin:9px 0 0;font-size:12px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+.auto-policy{color:#adbed3}
+.auto-result{white-space:pre-line;font-weight:600;color:#e0ecf8}
+.auto-result[data-success="true"]{color:var(--lime)}
+.auto-policy:empty,.auto-result:empty,.forge-auto [hidden],.forge-auto[hidden]{display:none}
+.control-panel #enhance-options[hidden],.control-panel #restore-options[hidden]{display:none}
+#auto-record{margin-top:8px;min-height:42px}
 .forge-scroll-line b,.forge-scroll-line small{display:block;line-height:1.5}.forge-scroll-line b{font-size:12px;color:#e6dbba}.forge-scroll-line small{font-size:11px;color:#a0b6c4}
 @media(max-width:980px){
   .forge-public .inventory-scroll{grid-column:1/-1;contain:none;height:clamp(170px,26dvh,250px)}

@@ -10,7 +10,7 @@ import {ensureJointTransactionSchema,saveJointPolicyDraft,jointRequestId,jointHa
 import {mercenaryRandomInt} from './_mercenary_draw_accounting.js';
 import {readForgePreparationInventory} from './_equipment_forge_preparation.js';
 import {assertForgeMaterials} from './_equipment_forge_cms.js';
-import {forgeResourceShortage} from '../shared/equipment-forge-resources-v1.mjs';
+import {forgeResourceShortage,FORGE_REPAIR_COUPON} from '../shared/equipment-forge-resources-v1.mjs';
 import {restoredPolishStatements} from './_equipment_growth.js';
 import {FORGE_MAX_LEVEL,FORGE_SCROLL_ITEMS,GUARANTEED_SCROLL,forgeScrollForSlot,forgeAdvancedReadiness} from '../shared/equipment-forge-advanced-v1.mjs';
 import {readForgeAdvancedPolicy,readForgeAdvancedForLevels} from './_equipment_forge_advanced.js';
@@ -162,16 +162,24 @@ export async function forgeReceipt(env,user,requestId,kind,replayed=true){
  const power=(kind==='RESTORE'||op.plan.outcome==='SUCCESS'?op.plan.powerAfter:op.plan.powerBefore)??forgePower(op.plan.item.basePower.total,op.plan.nextLevel);
  return {requestId,status:'COMPLETED',kind,replayed,instanceId,item:op.plan.item,recordId:op.plan.outcome==='DESTROY'?requestId:op.plan.recordId,outcome:op.plan.outcome,rolled:op.plan.rolled,level:op.plan.nextLevel,coinCost:op.plan.cost.coinCost,itemCode:op.plan.cost.itemCode,itemQuantity:op.plan.cost.itemQuantity,...(op.plan.cost.scroll?{scroll:op.plan.cost.scroll}:{}),...(op.plan.cost.guaranteedScroll?{guaranteedScroll:op.plan.cost.guaranteedScroll}:{}),policyVersion:op.plan.policyVersion,power};
 }
+export async function readForgeWallet(db,userId,protectionCode){
+ const scrollCodes=[...FORGE_SCROLL_ITEMS.map(item=>item.code),GUARANTEED_SCROLL.code];
+ const codes=[...scrollCodes,FORGE_ENHANCEMENT_MATERIAL,FORGE_REPAIR_COUPON,protectionCode];
+ const {results}=await db.prepare(`SELECT CAST(u.coin AS TEXT) AS coins,inv.item_code,inv.quantity,i.is_active
+   FROM users u LEFT JOIN cnine_user_inventory inv ON inv.user_id=u.id AND inv.item_code IN (?,?,?,?,?,?)
+   LEFT JOIN inventory_items i ON i.code=inv.item_code WHERE u.id=?`).bind(...codes,userId).all();
+ const stock=new Map(results.map(row=>[row.item_code,row]));
+ const quantity=code=>Number(stock.get(code)?.quantity||0);
+ return {coins:results[0].coins,masterStars:quantity(FORGE_ENHANCEMENT_MATERIAL),
+  protection:protectionCode?quantity(protectionCode):null,repairCoupons:quantity(FORGE_REPAIR_COUPON),
+  scrolls:Object.fromEntries(scrollCodes.map(code=>[code,Number(stock.get(code)?.is_active)===1?quantity(code):0]))};
+}
 export async function forgeAccountState(env,user,options){
  const advanced=await readForgeAdvancedPolicy(env.DB);
- const [inventory,policy,wallet,records,history]=await Promise.all([readForgePreparationInventory(env.DB,user.id,{...options,includeEnhancement:true,advancedPolicy:advanced}),readForgeRuntime(env),env.DB.prepare('SELECT coin FROM users WHERE id=?').bind(user.id).first(),env.DB.prepare('SELECT * FROM equipment_forge_destroyed_v1 WHERE user_id=? ORDER BY destroyed_at DESC LIMIT 60').bind(user.id).all(),env.DB.prepare("SELECT request_id,kind,status,plan_json,created_at FROM joint_operations_v1 WHERE user_id=? AND kind IN('FORGE_ENHANCE','FORGE_RESTORE') ORDER BY created_at DESC LIMIT 30").bind(user.id).all()]);
+ const [inventory,policy,records,history]=await Promise.all([readForgePreparationInventory(env.DB,user.id,{...options,includeEnhancement:true,advancedPolicy:advanced}),readForgeRuntime(env),env.DB.prepare('SELECT * FROM equipment_forge_destroyed_v1 WHERE user_id=? ORDER BY destroyed_at DESC LIMIT 60').bind(user.id).all(),env.DB.prepare("SELECT request_id,kind,status,plan_json,created_at FROM joint_operations_v1 WHERE user_id=? AND kind IN('FORGE_ENHANCE','FORGE_RESTORE') ORDER BY created_at DESC LIMIT 30").bind(user.id).all()]);
  const available=policy.mode==='ON'||policy.mode==='TEST'&&user.role==='OWNER',items=inventory.items;
- const stars=await env.DB.prepare('SELECT quantity FROM cnine_user_inventory WHERE user_id=? AND item_code=?').bind(user.id,FORGE_ENHANCEMENT_MATERIAL).first();
- const protection=policy.protection.itemCode?await env.DB.prepare('SELECT quantity FROM cnine_user_inventory WHERE user_id=? AND item_code=?').bind(user.id,policy.protection.itemCode).first():null;
- const scrollCodes=[...FORGE_SCROLL_ITEMS.map(item=>item.code),GUARANTEED_SCROLL.code];
- const scrollRows=(await env.DB.prepare('SELECT inv.item_code,inv.quantity FROM cnine_user_inventory inv JOIN inventory_items i ON i.code=inv.item_code AND i.is_active=1 WHERE inv.user_id=? AND inv.item_code IN (?,?,?)').bind(user.id,...scrollCodes).all()).results;
- const scrolls=Object.fromEntries(scrollCodes.map(code=>[code,Number(scrollRows.find(row=>row.item_code===code)?.quantity||0)]));
- return {...inventory,items,mode:'ACCOUNT',publicVisible:true,executionMode:policy.mode,canEnhance:available,canRestore:available&&policy.restoration.enabled,notice:available?'장비를 선택하고 확률·비용을 확인하세요.':'강화 공동 업데이트를 준비 중입니다.',policy:{...policy,steps:[...policy.steps,...advanced.steps],maxLevel:FORGE_MAX_LEVEL,advanced},wallet:{coins:String(wallet.coin),masterStars:Number(stars?.quantity||0),protection:policy.protection.itemCode?Number(protection?.quantity||0):null,scrolls},records:records.results.map(r=>({...JSON.parse(r.item_json),recordId:r.record_id,destroyedAt:r.destroyed_at,restoredInstanceId:r.restored_instance_id})),history:history.results.map(r=>({requestId:r.request_id,kind:r.kind,status:r.status,createdAt:r.created_at,...(r.status==='COMPLETED'?{outcome:JSON.parse(r.plan_json).outcome}:{} )}))};
+ const wallet=await readForgeWallet(env.DB,user.id,policy.protection.itemCode);
+ return {...inventory,items,mode:'ACCOUNT',publicVisible:true,executionMode:policy.mode,canEnhance:available,canRestore:available&&policy.restoration.enabled,notice:available?'장비를 선택하고 확률·비용을 확인하세요.':'강화 공동 업데이트를 준비 중입니다.',policy:{...policy,steps:[...policy.steps,...advanced.steps],maxLevel:FORGE_MAX_LEVEL,advanced},wallet,records:records.results.map(r=>({...JSON.parse(r.item_json),recordId:r.record_id,destroyedAt:r.destroyed_at,restoredInstanceId:r.restored_instance_id})),history:history.results.map(r=>({requestId:r.request_id,kind:r.kind,status:r.status,createdAt:r.created_at,...(r.status==='COMPLETED'?{outcome:JSON.parse(r.plan_json).outcome}:{} )}))};
 }
 export async function forgeEquipmentBonus(env,userId){
  const rows=(await env.DB.prepare(`SELECT i.total_power,i.pve_power,i.pvp_power,s.level FROM user_equipment_loadout l JOIN user_equipment_instances x ON x.id=l.instance_id AND x.user_id=l.user_id JOIN character_equipment_items i ON i.id=x.equipment_id JOIN equipment_forge_states_v1 s ON s.instance_id=x.id AND s.user_id=x.user_id WHERE l.user_id=? AND i.is_active=1 AND i.slot IN('WEAPON','TOP','BOTTOM','SHOES','ACCESSORY') AND i.code NOT IN (${MERCENARY_EQUIPMENT_SQL_CODES}) AND s.level>0`).bind(userId).all()).results;

@@ -1,7 +1,8 @@
 import {ensureRuntimeFoundation} from './_runtime_foundation.js';
+import {FORGE_REPAIR_COUPON} from '../shared/equipment-forge-resources-v1.mjs';
 
 export const FORGE_REPAIR_ITEM=Object.freeze({
-  code:'PINGDU_REPAIR_COUPON',
+  code:FORGE_REPAIR_COUPON,
   name:'핑두 리페어 쿠폰',
   subtitle:'PINGDU REPAIR',
   description:'장비 강화로 파괴된 장비를 복구하는 전용 쿠폰입니다. 장비 강화 센터 → 파괴 기록에서 복구할 장비를 선택하세요. 쿠폰 소모 수량·반환 단계는 복구 화면에서 확인하며, 인벤토리에서 직접 사용하지 않습니다.',

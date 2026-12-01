@@ -1,7 +1,7 @@
 import {FORGE_RUNTIME_RELEASE_ENABLED,EQUIPMENT_FORGE_RELEASE_ENABLED} from '../shared/equipment-forge-release-v1.mjs';
 import {readForgeSettings,readForgePublicStatus} from './_equipment_forge_public.js';
 import {readJointBody,jointError,jointResponseError} from './_joint_request.js';
-import {readForgeRuntime,saveForgeRuntime,forgeAccountState,forgeQuote,executeForge,forgeReceipt} from './_equipment_forge_transactions.js';
+import {readForgeRuntime,saveForgeRuntime,forgeAccountState,forgeQuote,executeForge,forgeReceipt,readForgeWallet} from './_equipment_forge_transactions.js';
 import {forgeAdminState} from './_equipment_forge_cms.js';
 import {forgeAdvancedAdminState,saveForgeAdvancedPolicy} from './_equipment_forge_advanced.js';
 export const isForgeRuntimePath=path=>path.startsWith('character/equipment/forge/')||['admin/equipment-forge/runtime','admin/equipment-forge/advanced'].includes(path);
@@ -34,7 +34,11 @@ export async function handleForgeRuntimeReady({path,request,env,deps}){
   // A quote is only an expiring snapshot. It never charges or changes equipment.
   // Do not contend with enhancement / other game actions for the account lock.
   // Execution still owns the shared mutation lock and revalidates the snapshot.
-  if(!admin&&action==='quote')return json(await forgeQuote(env,user,body));
+  if(!admin&&action==='quote'){
+   const quote=await forgeQuote(env,user,body);
+   if(url.searchParams.get('wallet')==='1')quote.wallet=await readForgeWallet(env.DB,user.id,quote.protection.itemCode);
+   return json(quote);
+  }
   if(typeof withUserMutationLock!=='function')throw jointError('FORGE_LOCK','계정 잠금 서비스를 확인하세요.',503);
   return json(await withUserMutationLock(env,user.id,path,async()=>advancedAdmin?saveForgeAdvancedPolicy(env,user,body.policy):admin?forgeAdminState(env,await saveForgeRuntime(env,user,body.policy)):executeForge(env,user,body,action==='enhance'?'ENHANCE':'RESTORE',{randomInt:deps.forgeRandomInt})));
  }catch(error){return jointResponseError(error,json);}

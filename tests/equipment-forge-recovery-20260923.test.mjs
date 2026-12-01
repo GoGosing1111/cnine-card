@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createForgeTransport,createForgeQuoteQueue,readForgePending} from '../equipment-forge/requests.mjs';
+import {createForgeTransport,createForgeQuoteQueue,readForgePending,runAutoForge} from '../equipment-forge/requests.mjs';
 import {forgeFixture} from './helpers/forge-db.mjs';
 import {handleForgeRuntimeReady} from '../functions/_equipment_forge_routes.js';
 import {forgeQuote,executeForge,forgeReceipt} from '../functions/_equipment_forge_transactions.js';
 import {forgePower} from '../shared/equipment-forge-policy-v1.mjs';
-import {forgeQuoteShortages} from '../shared/equipment-forge-resources-v1.mjs';
+import {forgeQuoteShortages,FORGE_REPAIR_COUPON} from '../shared/equipment-forge-resources-v1.mjs';
+import {forgeScrollForSlot,forgeAdvancedReadiness} from '../shared/equipment-forge-advanced-v1.mjs';
 import {terminalForgeErrors} from '../equipment-forge/requests.mjs';
 import {polishDisplay,polishMarkHtml,polishDetailsHtml} from '../shared/equipment-polish-display-v1.mjs';
 const rid=()=>crypto.randomUUID();
@@ -96,7 +97,7 @@ async function appFixture(t,handle,{pending=null}={}){
  const item={instanceId:'310',selectionId:'310',name:'검수 무기',slot:'WEAPON',grade:'MYTHIC',image:'/assets/test.png',basePower:{total:10000,pve:9000,pvp:1000},enhancement:{level:0,revision:0,power:{total:10000,pve:9000,pvp:1000}}};
  const state={accountId:7,items:[item],wallet:{coins:'100000000000',masterStars:20000,protection:10},canEnhance:true,canRestore:true,publicVisible:true,policy:{revision:6,steps:[{protectionQuantity:0}],protection:{itemCode:'PROTECTION'}},records:[],history:[]};
  const snapshot={kind:'ENHANCE',item:{...item,level:0},cost:{successPpm:700000,maintainPpm:300000,destroyPpm:0,coinCost:100000000,itemCode:'MASTER_STAR',itemQuantity:10000},quoteId:rid(),expiresAt:new Date(Date.now()+60000).toISOString()};
- const receipt={requestId:pending?.requestId,status:'COMPLETED',outcome:'SUCCESS',level:1,item};
+ const receipt={requestId:pending?.requestId,kind:pending?.kind||'ENHANCE',status:'COMPLETED',outcome:'SUCCESS',level:1,instanceId:item.instanceId,item};
  const calls=[];const transport=createForgeTransport({timeoutMs:100,jitter:()=>0,delay:async()=>{},fetchImpl:async(url,options)=>{
   const path=url.split('/forge/')[1],body=options.body?JSON.parse(options.body):null;calls.push({path,body});
   const result=await handle?.({path,body,state,snapshot,receipt});if(result!==undefined)return result;
@@ -106,7 +107,7 @@ async function appFixture(t,handle,{pending=null}={}){
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  class NoFX{async init(){throw Error('canvas intentionally absent in unit test');}destroy(){}}
  const timer=(fn,ms)=>{const id=setTimeout(fn,ms);id.unref();return id;};
- const api=await new AsyncFunction('ForgeFX','forgePower','forgeQuoteShortages','createForgeTransport','createForgeQuoteQueue','readForgePending','terminalForgeErrors','polishDisplay','polishMarkHtml','polishDetailsHtml','document','window','localStorage','sessionStorage','location','matchMedia','setTimeout',source+'\nreturn {execute,recoverPending,load,select,state:()=>({executing,recovering,quote})};')(NoFX,forgePower,forgeQuoteShortages,()=>transport,(fn)=>createForgeQuoteQueue(fn,{debounceMs:0}),readForgePending,terminalForgeErrors,polishDisplay,polishMarkHtml,polishDetailsHtml,document,window,storage,{getItem:()=>null},{origin:'https://game.test'},()=>({matches:true}),timer);
+ const api=await new AsyncFunction('ForgeFX','forgePower','forgeQuoteShortages','createForgeTransport','createForgeQuoteQueue','readForgePending','terminalForgeErrors','polishDisplay','polishMarkHtml','polishDetailsHtml','FORGE_REPAIR_COUPON','forgeScrollForSlot','forgeAdvancedReadiness','runAutoForge','document','window','localStorage','sessionStorage','location','matchMedia','setTimeout',source+'\nreturn {execute,recoverPending,load,select,startAuto,state:()=>({executing,recovering,quote,autoRun,autoResult})};')(NoFX,forgePower,forgeQuoteShortages,()=>transport,(fn)=>createForgeQuoteQueue(fn,{debounceMs:0}),readForgePending,terminalForgeErrors,polishDisplay,polishMarkHtml,polishDetailsHtml,FORGE_REPAIR_COUPON,forgeScrollForSlot,forgeAdvancedReadiness,runAutoForge,document,window,storage,{getItem:()=>null},{origin:'https://game.test'},()=>({matches:true}),timer);
  t.after(()=>events.pagehide?.());return {api,calls,get,storage,values,pendingKey:'cnine.forge.pending:7'};
 }
 test('real app: failed quote offers enabled retry, and retry never executes enhancement',async t=>{
@@ -114,6 +115,35 @@ test('real app: failed quote offers enabled retry, and retry never executes enha
  await until(()=>f.get('enhance-button').querySelector('span').textContent==='견적 다시 확인');
  assert.equal(f.get('enhance-button').disabled,false);await f.api.execute();await until(()=>!!f.api.state().quote);
  assert.equal(f.calls.filter(c=>c.path==='quote').length,4);assert.equal(f.calls.filter(c=>c.path==='enhance').length,0);assert.equal(f.storage.getItem(f.pendingKey),null);
+});
+test('auto forge requires an explicit higher target and rechecks cancellation between quote and payment',async t=>{
+ let release;
+ const f=await appFixture(t,({path,snapshot,state})=>{
+  if(path==='quote?wallet=1')return new Promise(resolve=>{release=()=>resolve(Response.json({...snapshot,protectedAttempt:false,wallet:{...state.wallet,repairCoupons:1}}));});
+ });
+ await until(()=>Boolean(f.api.state().quote));
+ for(const value of ['','0','-1','16','1.5']){
+  f.get('auto-target').value=value;await f.api.startAuto();
+ }
+ assert.equal(f.calls.some(call=>call.path==='quote?wallet=1'),false);
+ f.get('auto-target').value='2';
+ const started=f.api.startAuto();await until(()=>Boolean(release));
+ await f.api.startAuto();release();await started;
+ assert.equal(f.calls.some(call=>['enhance','restore'].includes(call.path)),false);
+ assert.equal(f.storage.getItem(f.pendingKey),null);
+ assert.match(f.api.state().autoResult.reason,/중지/);
+});
+test('ambiguous automatic payment keeps the original pending ID and stops after read-only recovery',async t=>{
+ const f=await appFixture(t,({path,snapshot,state})=>{
+  if(path==='quote?wallet=1')return Response.json({...snapshot,protectedAttempt:false,wallet:{...state.wallet,repairCoupons:1}});
+  if(path==='enhance'||path.startsWith('receipt?'))return Response.json({error:'response unavailable'},{status:503});
+ });
+ await until(()=>Boolean(f.api.state().quote));
+ f.get('auto-target').value='2';await f.api.startAuto();
+ await until(()=>!f.api.state().recovering);
+ const writes=f.calls.filter(c=>['enhance','restore'].includes(c.path));
+ assert.equal(writes.length,1);assert.equal(readForgePending(f.storage,f.pendingKey).requestId,writes[0].body.requestId);
+ assert.equal(f.api.state().autoRun,null);assert.equal(f.get('auto-start').disabled,true);
 });
 test('real app: shortage keeps the quote visible, blocks submission, and refresh unlocks without disabling protection',async t=>{
  let tickets=1;const f=await appFixture(t,({path,body,state,snapshot})=>{
