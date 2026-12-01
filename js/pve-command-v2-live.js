@@ -159,6 +159,61 @@
     return String(card?.grade || card?.rarity || '').trim().toUpperCase();
   }
 
+  function recommendPveDeck(current, owned, user, rules) {
+    const deck = Array.from({ length: 5 }, (_, index) => String(current[index] || ''));
+    const picked = deck.filter(Boolean);
+    const used = new Set(picked);
+    const byId = new Map(owned.map(card => [String(card.id), card]));
+    if (used.size !== picked.length || picked.some(id => !byId.has(id))) {
+      return { message: '현재 덱에서 중복되거나 보유 목록에 없는 카드를 빼고 다시 눌러 주세요.' };
+    }
+
+    const counts = new Map();
+    let healers = 0;
+    for (const id of picked) {
+      const card = byId.get(id), grade = pveCardGrade(card);
+      counts.set(grade, (counts.get(grade) || 0) + 1);
+      if (pvpCardIsHealer(card)) healers++;
+      if (counts.get(grade) > (rules.gradeLimits[grade] ?? Infinity)) {
+        return { message: `${grade} 카드를 최대 ${rules.gradeLimits[grade]}장까지 남긴 뒤 다시 눌러 주세요.` };
+      }
+    }
+
+    const candidates = Array.from(byId, ([id, card]) => {
+      const grade = pveCardGrade(card);
+      return {
+        id, grade, power: battleCardPower(card, user, battleState.config),
+        support: grade === 'ICON' && window.IconRoles?.definition?.(card)?.role === 'SUPPORT',
+        healer: pvpCardIsHealer(card),
+        defender: cardDeckType(card) === 'DEFENSE' || String(card.powerType || card.power_type).toUpperCase() === 'DEFENSE'
+      };
+    }).sort((a, b) =>
+      Number(b.grade === 'ICON') - Number(a.grade === 'ICON') || b.power - a.power ||
+      Number(Boolean(b.support)) - Number(Boolean(a.support)) || a.id.localeCompare(b.id)
+    );
+    const additions = [];
+    // Keep one healer where possible. A second pass can complete a small collection.
+    for (const allowExtraHealers of [false, true]) {
+      for (const card of candidates) {
+        if (used.size === deck.length) break;
+        const count = counts.get(card.grade) || 0;
+        if (used.has(card.id) || count >= (rules.gradeLimits[card.grade] ?? Infinity)) continue;
+        if (card.healer && healers && !allowExtraHealers) continue;
+        used.add(card.id);
+        counts.set(card.grade, count + 1);
+        if (card.healer) healers++;
+        additions.push(card);
+      }
+    }
+    if (used.size < deck.length) {
+      return { message: `편성 규칙에 맞는 카드가 ${deck.length - used.size}장 더 필요합니다. 인벤토리에서 보유 카드팩을 열거나 선택한 카드를 바꿔 보세요.` };
+    }
+    const position = card => card.healer || card.support ? 2 : card.defender ? 0 : 1;
+    additions.sort((a, b) => position(a) - position(b));
+    let next = 0;
+    return { deck: deck.map(id => id || additions[next++].id) };
+  }
+
   function pveDeckLimitViolation() {
     const rules = pveDeckRules();
     if (typeof deckGradeLimitViolation === 'function') return deckGradeLimitViolation(battleState.deck, rules);
@@ -254,6 +309,8 @@
     return `<section class="pvev2-screen pvev2-deck-screen"><div class="pvev2-backdrop deck"></div><div class="pvev2-content">
       ${screenHead('PVE / DEPLOYMENT CONTROL', 'PVE 덱 편성실', '보유 카드에서 출전할 5장을 선택하세요.', `<div class="pvev2-operation-rail"><article><small>편성 카드</small><b id="battleDeckCount">${deckCount} / 5</b></article><article><small>출전 전투력</small><b id="battleDeckPower">${number(totalPower)}</b></article><article class="${ready ? 'ready' : ''}${violation ? ' blocked' : ''}"><small>편성 상태</small><b id="battleDeckReady">${readyLabel}</b></article></div>`)}
       <section class="pvev2-deck-console ${violation ? 'has-rule-violation' : ''}"><header class="pvev2-console-head"><div class="pvev2-panel-title">${lobbyIcon('deck')}<h2>출전 덱</h2></div><div class="pvev2-console-actions"><button class="pvev2-btn" type="button" id="clearBattleDeck">편성 초기화</button><button class="pvev2-btn primary" type="button" id="saveBattleDeck" ${ready ? '' : 'disabled'}>${violation ? '규칙 확인 필요' : '덱 저장'}</button></div></header>
+        ${deckCount < 5 ? '<div class="pvev2-starter-fill"><button type="button" class="pvev2-btn primary" id="pveAutoFill">추천 덱 자동 편성</button><span>보유 카드로 빈자리를 채운 뒤 덱을 저장하세요.</span></div>' : ''}
+        <p class="pvev2-fill-status" id="pveFillStatus" role="status"></p>
         ${pveFormationStrip()}
         <div id="battleDeck" class="pvev2-roster pvev2-live-roster"></div>
         ${pveHealerWarning()}
@@ -465,6 +522,19 @@
         };
       });
       const save = document.getElementById('saveBattleDeck'); if (save) save.onclick = saveBattleDeck;
+      const autoFill = document.getElementById('pveAutoFill');
+      if (autoFill) autoFill.onclick = () => {
+        const result = recommendPveDeck(battleState.deck, owned, user, pveDeckRules());
+        if (!result.deck) {
+          document.getElementById('pveFillStatus').textContent = result.message;
+          return;
+        }
+        battleState.deck = result.deck;
+        battleState.deckEditSlot = null;
+        renderBattleBuilder();
+        document.getElementById('pveFillStatus').textContent = '다섯 장을 채웠습니다. 출전 카드를 확인하고 덱 저장을 눌러 주세요.';
+        document.getElementById('saveBattleDeck').focus({ preventScroll: true });
+      };
       const reset = document.getElementById('clearBattleDeck'); if (reset) reset.onclick = resetBattleDeck;
       const hunt = document.getElementById('pveV2GoHunt'); if (hunt) hunt.onclick = () => switchPveMode('hunt');
       bindPveDeckRulesDialog(root);

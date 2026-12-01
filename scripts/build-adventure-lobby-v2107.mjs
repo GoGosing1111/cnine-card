@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
+import {STEPS} from '../ui/growth-guide/content.mjs';
 const root=new URL('../',import.meta.url),read=file=>fs.readFileSync(new URL(file,root),'utf8').replace(/\r\n/g,'\n');
 const sources=['preview/lobby-clarity-v1/index.html','preview/lobby-clarity-v1/style.css','preview/lobby-clarity-v1/app.js','ui/adventure-lobby/component.js'];
 const body=read('ui/adventure-lobby/observatory.html');
@@ -13,10 +14,12 @@ const template='<style>'+css+sharedCss+standaloneCss+transparentSharedChrome+'\n
 const iconSource=read('js/tactical-icons-20261030.js');
 const iconIds=iconSource.match(/const ids='([^']+)'/)[1].split(' ');
 const iconImages=Object.fromEntries(iconIds.map(id=>[id,'data:image/webp;base64,'+fs.readFileSync(new URL('assets/ui/tactical-20261030/'+id+'.webp',root)).toString('base64')]));
-// The guide also opens on its own. Embed just its six original icons in the
-// existing module so both entry paths work without adding Pages asset slots.
+// Standalone and embedded guides share the icons used by the current chapters.
 const guideApp=read('ui/growth-guide/app.js');
-const guideIcons=JSON.stringify(['gift','rank','iconfusion','mercenaryDex','equipmentForge','battle','raid','vehicle'].map(id=>iconImages[id]));
+const guideIcons=JSON.stringify(Object.fromEntries(STEPS.map(({icon})=>{
+  if(!iconImages[icon])throw Error('Unknown growth guide icon: '+icon);
+  return [icon,iconImages[icon]];
+})));
 const nextGuideApp=guideApp.replace(/const STEP_ICONS=Object\.freeze\([^\n]*\);/,()=>`const STEP_ICONS=Object.freeze(${guideIcons});`);
 if(process.argv.includes('--check')){if(guideApp!==nextGuideApp)throw Error('Growth guide icons differ from the original UI resources. Run the lobby build.');}
 else if(guideApp!==nextGuideApp)fs.writeFileSync(new URL('ui/growth-guide/app.js',root),nextGuideApp);

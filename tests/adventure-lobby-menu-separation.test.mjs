@@ -68,10 +68,10 @@ test('legacy tutorial opens the growth guide and every destination exists in the
     read('preview/lobby-clarity-v1/index.html'),read('js/soopketmon-v21-exact-shell-adapter.js'),read('preview/lobby-clarity-v1/app.js')
   ]);
   const {STEPS,ROUTES,LIMITED_NOTICE}=await import('../ui/growth-guide/content.mjs');
-  assert.match(legacy,/bridge\.js\?v=20261024-growth-guide/);
+  assert.match(legacy,/bridge\.js\?v=20261201-growth-guide/);
   assert.match(bridge,/location\.replace\(guide.href\)/);
   assert.match(bridge,/searchParams\.set\('account',account\)/);
-  assert.match(lobby,/data-src="\/ui\/growth-guide\/\?v=20261124-1"/);
+  assert.match(lobby,/data-src="\/ui\/growth-guide\/\?v=20261201-1"/);
   assert.match(lobby,/초보유저 성장팁/);
   assert.doesNotMatch(lobby,/처음 오셨나요|첫 이용 안내/);
   for(const step of STEPS)for(const block of step.blocks)for(const [route] of block.links||[]){
