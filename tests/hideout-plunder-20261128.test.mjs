@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {isProductionFile} from '../scripts/prepare-production-assets.mjs';
 import {prepareRaidWallet,raidBalances} from './helpers/hideout-raid-rewards.mjs';
+import {prepareTerritoryRounds} from './helpers/hideout-territory.mjs';
 import {handleGarageTuning} from '../functions/_garage_tuning.js';
 import {jointFixture} from './helpers/joint-db.mjs';
 import {handleHideoutPlunder} from '../functions/_hideout_plunder.js';
+import {calendarWindow} from '../functions/_hideout_plunder_schedule.js';
+import {renderEntry} from '../js/hideout-plunder-view.mjs';
 import {HIDEOUT_PLUNDER_MODE_KEY,mutateHideout,readHideout,handlePersonalHideout} from '../functions/_personal_hideout.js';
 import {createPvpBattleV2} from '../functions/_battle_v2_preview.js';
 import {emptyHideout, HIDEOUT_KEY, HIDEOUT_PARTS, HIDEOUT_STOCK_LIMITS} from '../shared/personal-hideout-v1.mjs';
@@ -14,6 +17,37 @@ import {PLUNDER, plunderWindow, plunderTransfer, assignPlunderTeams} from '../sh
 const start = Date.parse('2026-11-28T20:30:00+09:00');
 const end = Date.parse('2026-11-28T22:00:00+09:00');
 const day = '2026-11-28';
+
+test('the public territory calendar skips whole Korean dates and follows real early finishes',()=>{
+  const at=(d,time='20:30')=>Date.parse('2026-12-'+d+'T'+time+':00+09:00');
+  const policy={mode:'ON',roundMinutes:1200,autoOpen:{kind:'WEEKLY',battleAt:'2026-11-17T11:00:00Z'}};
+  const window=(time,config=policy,rounds=[])=>calendarWindow(time,{config,rounds});
+  const thursday=at('03');
+  const active={status:'ACTIVE',draft:'2026-12-01T11:00:00Z',start:'2026-12-01T11:00:00Z',end:'2026-12-02T07:00:00Z'};
+  assert.equal(window(Date.parse('2026-11-30T22:00:00+09:00')).nextStart,thursday);
+  for(const d of ['01','02'])for(const time of ['00:00','19:30','20:30','22:00','23:59']){
+    const now=at(d,time),w=window(now,policy,now>=at('01','20:00')?[active]:[]);
+    assert.equal(w.territoryDay,true);assert.equal(w.open,false);assert.equal(w.nextStart,thursday);
+  }
+  assert.equal(window(thursday).open,true);
+  assert.equal(window(at('02')).open,true); // An unissued slot never fought on Wednesday.
+  const short={...policy,roundMinutes:240}; // Ends exactly at the KST date boundary.
+  assert.equal(window(at('01'),short).nextStart,at('02'));
+  const once={...short,autoOpen:{kind:'ONCE',battleAt:'2026-12-04T15:05:00Z'}};
+  assert.equal(window(at('04'),once).open,true);assert.equal(window(at('05'),once).territoryDay,true);
+  for(const mode of ['OFF','TEST'])assert.equal(window(at('01'),{...policy,mode}).open,true);
+  assert.equal(window(at('01','19:30'),{...policy,roundMinutes:10080}).nextStart,null);
+
+  const round={status:'FINISHED',draft:'2026-12-01T11:00:00Z',start:'2026-12-01T11:00:00Z',
+    end:'2026-12-02T07:00:00Z',stop:'2026-12-01 12:10:00'};
+  assert.equal(window(at('01','23:59'),policy,[round]).nextStart,at('02'));
+  assert.equal(window(at('02'),policy,[round]).open,true);
+  assert.equal(window(at('01'),policy,[{...round,status:'DISABLED',start:null}]).open,true);
+  const w=window(at('01'),policy,[active]);
+  const html=renderEntry({window:w,level:1,rules:PLUNDER,counts:{A:0,B:0,waiting:0},durability:80,repairAvailable:true},at('01'),false);
+  assert.match(html,/영토전 진행일/);assert.match(html,/12월 3일.*20:30/);
+  assert.match(html,/data-raid="repair"/);assert.doesNotMatch(html,/data-raid="join"/);
+});
 
 test('Korean date, exact opening and closing, stock conservation at capacity and balanced late joins', () => {
   assert.equal(plunderWindow(start-1).open,false);
@@ -115,6 +149,42 @@ async function fixture(t, postgres) {
 
 for(const postgres of [false,true]){
   const dialect=postgres?'PostgreSQL':'SQLite';
+  test(dialect+' a manual territory war opening during a raid write prevents combat and allows repairs all day',async t=>{
+    const h=await fixture(t,postgres),{p,DB,setting}=h.f;
+    await prepareTerritoryRounds(DB);
+    await setting('territory_war_settings_v3',{mode:'ON',autoOpen:{kind:'MANUAL'},roundMinutes:120});
+    const entry=h.job();assert.equal((await h.call(7,'join',entry)).status,200);await h.join(8);
+    const attack=h.job({targetId:8}),batch=DB.batch.bind(DB);
+    let opened=false;
+    DB.batch=async statements=>{
+      if(!opened&&statements.some(s=>s.values?.[0]==='hideout_plunder_receipt_v1:7:'+attack.requestId)){
+        opened=true;
+        await p("INSERT INTO territory_war_v3_rounds(id,status) VALUES(1,'RECRUITING')").run();
+        await p('INSERT INTO app_meta(key,value) VALUES(?,?)','territory_draft_v1:1',new Date(start+1800000).toISOString()).run();
+      }
+      return batch(statements);
+    };
+    const refused=await h.call(7,'attack',attack);
+    assert(opened);assert.equal(refused.status,409);assert.equal(refused.data.code,'HIDEOUT_RAID_TERRITORY_DAY');
+    assert.equal((await h.join(9)).data.code,'HIDEOUT_RAID_TERRITORY_DAY');
+    assert.equal((await h.call(7,'join',entry)).data.replayed,true);
+    const state=(await h.call(7)).data;
+    assert.equal(state.window.open,false);assert.equal(state.window.nextStart,start+86400000);
+    assert.deepEqual(state.history,[]);assert.deepEqual(state.enemies,[]);
+    assert.equal((await h.home(8)).durability,100);assert.deepEqual(await raidBalances(h.f,7),[0,0,0]);
+    const home=await h.home(8);home.durability=80;await setting(HIDEOUT_KEY(8),home);
+    assert.equal((await h.call(8,'repair',h.job())).data.durability,100);
+    assert.equal((await h.home(8)).parts.STEEL,home.parts.STEEL-2);
+    // A second round for tomorrow does not hide today's already finished war.
+    await p("UPDATE territory_war_v3_rounds SET status='FINISHED',starts_at=?,ends_at=?,settled_at=?,updated_at=? WHERE id=1",
+      ...[-3600000,3600000,-60000,-60000].map(delta=>new Date(start+delta).toISOString())).run();
+    await p("INSERT INTO territory_war_v3_rounds(id,status,recruitment_ends_at) VALUES(2,'RECRUITING',?)",new Date(start+86400000).toISOString()).run();
+    assert.equal((await h.call(7)).data.window.nextStart,start+2*86400000);
+    await p("UPDATE territory_war_v3_rounds SET status='DISABLED' WHERE id=2").run();
+    assert.equal((await h.call(7)).data.window.nextStart,start+86400000);
+    h.setTime(start+86400000);
+    assert.equal((await h.call(7,'join',h.job({day:'2026-11-29'}))).status,200);
+  });
   test(dialect+' raid defaults OFF during event hours, protecting both homes and the ordinary hideout', async t=>{
     const h=await fixture(t,postgres);
     const homes=await Promise.all([h.home(7),h.home(8)]);

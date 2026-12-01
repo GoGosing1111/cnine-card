@@ -3,6 +3,7 @@ import {PVP_MINIMUM_GRADE,PVP_ALLOWED_GRADES,PVP_MINIMUM_GRADE_MESSAGE,pvpCardGr
 import {RETIRED_HYPER_TICKET,HYPER_TICKET_RETIRED_MESSAGE} from '../_hyper_ticket_retirement.js';
 import {handlePersonalHideout,hideoutEnabled,readHideoutBenefits,readHideoutPlunderMode} from '../_personal_hideout.js';
 import {handleHideoutPlunder} from '../_hideout_plunder.js';
+import {lobbyPlunderWindow} from '../_hideout_plunder_schedule.js';
 import {hideoutCardRates} from '../../shared/personal-hideout-v1.mjs';
 import {contentProgressionStatements as seasonAwardStatements} from '../_content_progression.js';
 import {handleSeasonS1,seasonBonus,seasonEnabled,seasonTowerFloors} from '../_season_s1.js';
@@ -5240,6 +5241,7 @@ async function handleRequest(context){
       const user=await authenticate(request,env);if(!user)return json({error:'로그인이 필요합니다.'},401);
       // 이 경로는 전역 업그레이드 게이트보다 먼저 처리되므로 신규 인덱스를 선행 보장한다.
       await ensureD1HotpathIndexes(env);
+      const now=Date.now();
       const [inventory,messages,avatarFeature,alchemyFeature,plunderMode]=await Promise.all([
         env.DB.prepare(`SELECT COALESCE(SUM(CASE WHEN ui.quantity>0 THEN ui.quantity ELSE 0 END),0) AS totalQuantity,COALESCE(SUM(CASE WHEN ui.quantity>0 THEN 1 ELSE 0 END),0) AS ownedTypes,COALESCE(SUM(CASE WHEN ui.unseen_quantity>0 THEN ui.unseen_quantity ELSE 0 END),0) AS unseenTotal FROM cnine_user_inventory ui JOIN inventory_items i ON i.code=ui.item_code WHERE ui.user_id=? AND i.is_active=1 AND ((i.category<>'REROLL' AND i.code NOT IN ('GUARANTEED_LIMITED_PACK','GUARANTEED_MA_PACK')) OR ui.quantity>0)`).bind(user.id).first(),
         env.DB.prepare(`SELECT COUNT(*) AS unread FROM user_messages WHERE user_id=? AND hidden_at IS NULL AND is_read=0 AND ${liveSupportMessageSql()}`).bind(user.id,supportMessageCutoff()).first(),
@@ -5247,7 +5249,8 @@ async function handleRequest(context){
         alchemyFeatureAccess(env,user),
         readHideoutPlunderMode(env)
       ]);
-      return json({inventory:{totalQuantity:Number(inventory?.totalQuantity||0),ownedTypes:Number(inventory?.ownedTypes||0),unseenTotal:Number(inventory?.unseenTotal||0)},messages:{unread:Number(messages?.unread||0)},avatarFeature,alchemyFeature,hideoutPlunderEnabled:plunderMode!=='OFF',serverNow:new Date().toISOString()});
+      const hideoutPlunderWindow=plunderMode==='OFF'?null:await lobbyPlunderWindow(env,now).catch(()=>null);
+      return json({inventory:{totalQuantity:Number(inventory?.totalQuantity||0),ownedTypes:Number(inventory?.ownedTypes||0),unseenTotal:Number(inventory?.unseenTotal||0)},messages:{unread:Number(messages?.unread||0)},avatarFeature,alchemyFeature,hideoutPlunderEnabled:plunderMode!=='OFF',hideoutPlunderWindow,serverNow:new Date(now).toISOString()});
     }
     if(path.startsWith('events/pingdu-bread/') || path.startsWith('admin/pingdu-bread/')){
       return await handlePingduBread({path,request,env,deps:{authenticate,requirePermission,readBody,json,playdkIdentityClient,playdkDailyQuestSettings,withUserMutationLock:withJointUserMutationLock}});

@@ -6,6 +6,9 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {prepareRaidWallet} from './helpers/hideout-raid-rewards.mjs';
+import {prepareTerritoryRounds} from './helpers/hideout-territory.mjs';
+import {plunderWindow} from '../shared/hideout-plunder-v1.mjs';
+import {SOOP_NOTICE_VERSION} from '../js/soop-watch-consent-v1.mjs';
 import {jointFixture} from './helpers/joint-db.mjs';
 import {emptyHideout, HIDEOUT_KEY} from '../shared/personal-hideout-v1.mjs';
 import {HIDEOUT_PLUNDER_MODE_KEY,handlePersonalHideout, readHideout} from '../functions/_personal_hideout.js';
@@ -60,10 +63,11 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   page.setDefaultTimeout(22000);
   page.on('pageerror',e=>consoleErrors.push(e.message));
   page.on('dialog',d=>d.accept());
-  await page.addInitScript(user=>{
+  await page.addInitScript(({user,noticeVersion})=>{
     localStorage.setItem('cnine_card_user_v10',JSON.stringify(user));localStorage.setItem('cnine_card_api_token','local-account-7');
+    localStorage.setItem('cnine_soop_watch_notice:'+noticeVersion+':'+user.serverUserId,'shown');
     localStorage.setItem('cnine_battle_sound','OFF');localStorage.setItem('soop-lobby-bgm-muted-v1','1');
-  },user);
+  },{user,noticeVersion:SOOP_NOTICE_VERSION});
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());if(url.origin!==origin)return route.abort();
     if(url.pathname.startsWith('/api/')){
@@ -84,7 +88,6 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
     return body?route.fulfill({body,contentType:mime[path.extname(file)]||'application/octet-stream'}):route.fulfill({status:404,body:''});
   });
   await page.goto(origin,{waitUntil:'domcontentloaded'});
-  await page.addLocatorHandler(page.locator('.soop-consent-dialog[open]'),()=>page.locator('[data-soop-close]').first().click());
   const lobby=page.locator('soop-adventure-lobby'),entry=page.locator('[data-ph-action="raid"]');
   const nav=lobby.locator(width>800?'.sidebar':'.mobile-dock');
   const rewards=nav.locator('[data-category="rewards"]');
@@ -105,6 +108,7 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await lobby.locator('#menu-categories [data-category="pvp"]').click();
   const pvpEntry=menu.locator('.menu-result[data-route="hideoutPlunder"]');
   await pvpEntry.getByText('은신처 약탈전',{exact:true}).waitFor();
+  await pvpEntry.getByText('20:30–22:00 · 영토전 진행일 제외',{exact:true}).waitFor();
   await pvpEntry.locator('img[data-tactical-icon="hideoutPlunder"]').evaluate(img=>img.decode());
   if(iconOutput)await menu.screenshot({path:path.join(iconOutput,'PvP-메뉴-'+width+'.png')});
   await pvpEntry.click();
@@ -220,6 +224,17 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await button('repair').click();
   await page.getByText('내구도 80 / 100',{exact:true}).waitFor();
   assert.equal((await readHideout(db.env,7)).state.parts.WIRE,19+(result.loot.WIRE||0));
+  await button('close').click();
+  now=opening+86400000;
+  await prepareTerritoryRounds(db.DB);
+  await db.setting('territory_war_settings_v3',{mode:'ON',roundMinutes:120,autoOpen:{kind:'ONCE',battleAt:new Date(now-1800000).toISOString()}});
+  await entry.click();
+  await dialog.getByRole('heading',{name:'은신처 약탈전 휴전'}).waitFor();
+  await dialog.getByText('영토전 진행일',{exact:true}).waitFor();
+  assert.match(await dialog.innerText(),/11월 30일.*20:30/);
+  assert.equal(await button('join').count(),0);
+  assert(await button('repair').isVisible());
+  assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   delete db.env.HIDEOUT_PLUNDER_ENABLED;
   if(testMode)await db.p('DELETE FROM app_meta WHERE key=?',HIDEOUT_PLUNDER_MODE_KEY).run();
   await button('close').click();
@@ -234,17 +249,18 @@ test('standalone navigation respects raid availability, dismissal, account and e
   const page=await browser.newPage({serviceWorkers:'block'});
   page.setDefaultTimeout(8000);
   const endsAt=opening+90*60000;
-  let enabled=false,level=1,mine=null,reads=0,now=opening+10000;
+  let enabled=false,level=1,mine=null,reads=0,now=opening+10000,territoryDate;
+  const schedule=()=>plunderWindow(now,midnight=>plunderWindow(midnight).day===territoryDate);
   await page.clock.install({time:new Date(now)});
   await page.addInitScript(()=>{localStorage.setItem('cnine_card_api_token','local-account');if(!localStorage.getItem('cnine_card_user_v10'))localStorage.setItem('cnine_card_user_v10',JSON.stringify({serverUserId:7}));});
   await page.route('**/*',async route=>{
     const url=new URL(route.request().url());
     if(url.origin!==origin)return route.abort();
     if(url.pathname==='/invite-check')return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html lang="ko"><meta charset="utf-8"><main></main><script defer src="/js/soopketmon-v21-exact-shell-adapter.js" data-enabled="false"></script><script defer src="/js/adventure-lobby-v2107.js"></script><script defer src="/js/adventure-navigation-standalone.js" data-route="inventory"></script></html>'});
-    if(url.pathname==='/api/shell/summary')return route.fulfill({json:{hideoutPlunderEnabled:enabled,serverNow:new Date(now).toISOString()}});
+    if(url.pathname==='/api/shell/summary')return route.fulfill({json:{hideoutPlunderEnabled:enabled,hideoutPlunderWindow:schedule(),serverNow:new Date(now).toISOString()}});
     if(url.pathname==='/api/hideout/raid'){
       reads++;
-      return route.fulfill({json:{now,window:{day,open:true,endsAt},level,durability:100,mine,rules:{rewardsEnabled:false}}});
+      return route.fulfill({json:{now,window:schedule(),level,durability:100,mine,rules:{rewardsEnabled:false}}});
     }
     if(url.pathname.startsWith('/api/'))return route.fulfill({json:{}});
     const file=url.pathname.slice(1),body=await staticFile(file);
@@ -267,4 +283,14 @@ test('standalone navigation respects raid availability, dismissal, account and e
   await page.clock.fastForward(60050);
   await invite.waitFor({state:'detached'});
   assert.equal(reads,4);
+  territoryDate='2026-11-29';now=opening+86400000-1000;
+  await load();now+=1000;await page.clock.fastForward(1100);
+  assert.equal(reads,4);assert.equal(await invite.count(),0);
+  now+=86400000;await page.clock.fastForward(86400000);
+  await invite.waitFor();assert.equal(reads,5);
+  // A new manual war withdraws an open invitation even on a standalone page.
+  territoryDate=plunderWindow(now).day;now+=61000;
+  await page.clock.fastForward(61000);
+  await invite.waitFor({state:'detached'});
+  assert.equal(reads,6);
 });

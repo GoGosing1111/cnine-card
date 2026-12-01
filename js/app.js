@@ -996,7 +996,7 @@ function bindFullscreenPlayLink(header){
 }
 
 const FEATURE_RESOURCE_MANIFEST={
-  hideout:{parallelStyles:true,styles:['css/personal-hideout-v1.css?v=20261128-defense-cost','css/hideout-plunder-v2.css?v=20261129-reward-icons'],scripts:['js/personal-hideout-v1.js?v=20261201-pvp-invite'],ready:()=>typeof window.PersonalHideout?.openRaid==='function'},
+  hideout:{parallelStyles:true,styles:['css/personal-hideout-v1.css?v=20261128-defense-cost','css/hideout-plunder-v2.css?v=20261129-reward-icons'],scripts:['js/personal-hideout-v1.js?v=20261201-territory-days'],ready:()=>typeof window.PersonalHideout?.openRaid==='function'},
   season:{parallelStyles:true,styles:['css/season-s1.css?v=20261107-v3-materials1&s1=shared-five-v1&heir=20261107-paced-v3&screen=20261108-1'],scripts:['js/season-s1.bundle.js?v=20261107-royal-v4&s1=shared-five-v1&heir=20261107-paced-v3&screen=20261108-duo-v1'],ready:()=>typeof window.SeasonS1?.view==='function'},
   sigHunterBox:{
     styles:['css/sig-hunter-box-v1.css?v=20261022-v1'],
@@ -1613,7 +1613,7 @@ async function loadShellSummary(){
   if(!API_MODE)return;
   try{
     const d=await apiRequest('shell/summary',{}, {ttl:30000,timeoutMs:12000});
-    window.hideoutPlunderSchedule={hideoutPlunderEnabled:d.hideoutPlunderEnabled,serverNow:d.serverNow};
+    window.hideoutPlunderSchedule={hideoutPlunderEnabled:d.hideoutPlunderEnabled,hideoutPlunderWindow:d.hideoutPlunderWindow,serverNow:d.serverNow};
     window.SoopAdventureLobby?.updatePlunder?.(window.hideoutPlunderSchedule);
     const alchemyVisibilityChanged=alchemyFeatureVisible()!==(d.alchemyFeature?.visible===true);
     applyAvatarFeatureState(d.avatarFeature);

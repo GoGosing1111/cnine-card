@@ -8,14 +8,27 @@ export const PLUNDER = Object.freeze({
 const DAY = 86400000;
 const KST = 9 * 3600000;
 
-export function plunderWindow(now) {
+export function plunderWindow(now, isTerritoryDay = () => false) {
   const midnight = Math.floor((now + KST) / DAY) * DAY - KST;
   const startsAt = midnight + (20 * 60 + 30) * 60000;
   const endsAt = midnight + 22 * 3600000;
+  const territoryDay = isTerritoryDay(midnight);
+  let nextStart = startsAt;
+  if (territoryDay || now >= endsAt) {
+    nextStart = null;
+    // Allow a week-long live round, a following scheduled round, and a full
+    // weekly cycle to find a free date when these rounds straddle midnight.
+    for (let days = 1; days <= 21; days++) {
+      if (!isTerritoryDay(midnight + days * DAY)) {
+        nextStart = startsAt + days * DAY;
+        break;
+      }
+    }
+  }
   return {
     day: new Date(midnight + KST).toISOString().slice(0, 10),
-    startsAt, endsAt, open: now >= startsAt && now < endsAt,
-    nextStart: now < endsAt ? startsAt : startsAt + DAY
+    startsAt, endsAt, territoryDay, open: !territoryDay && now >= startsAt && now < endsAt,
+    nextStart
   };
 }
 

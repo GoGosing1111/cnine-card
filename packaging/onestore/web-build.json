@@ -2,11 +2,11 @@
   "textNewlines": "LF",
   "sourceHashes": {
     "packaging/onestore/web/client-patch.json": "279c314277477da1afb831b8afd3efa9ae2b902eed9a8eeb42145c49b89ac903",
-    "index.html": "f54fe92813941691c5d393d9307772ac6af24eaa5fa21d60644585c62815d731",
-    "js/app.js": "b2f68230c7c0963f6a79e85ffa6246d6ad5d705cbea114a36a6df42802f1cd9b",
+    "index.html": "4752845c442a1e9ebda62ff0ba94295c4c960fe4e526dd9ca4092633e87d76e5",
+    "js/app.js": "735bb0c2014d017dcd0f2abf894a3a16b7b9e72d5b3b781abf2689ee10e366b4",
     "js/soopketmon-v21-exact-shell-adapter.js": "6a602b2d76da1bef0f7e97716523c6953453763948be235ed24992ff8b927fc3",
     "js/soopketmon-v21-runtime-router.js": "5612075cee6c1d486b86fe46df2121e5e5449cf3453237f56995560166425e9b",
-    "js/adventure-lobby-v2107.js": "0bf174d4ff7e27bc8f0f148b24193c1ea8adf515cae560f1b7fc849710f240d6",
+    "js/adventure-lobby-v2107.js": "1a93de0e3ea8fbd540a2280c090d8dd19829977c6d90a1b6359c13b31274afd2",
     "js/pet-equipment-window-v1.mjs": "8b03d0b14f9c69fbdd883a3b6ddb662081b02394bd679df0c7a0d0d13f79307c",
     "js/adventure-navigation-standalone.js": "1da7ba7ef8c4ff719dc053e1981740078ee35610e20f72a72e284e224d5a0aaa",
     "pet-codex/app.mjs": "da1a80fe26caef76574b5c49872a7e30ed4f0473c41914b03bb11aa39a8b44fd",
@@ -21,10 +21,10 @@
     "packaging/onestore/web/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27"
   },
   "outputs": {
-    "onestore/js/app.js": "f166a6a96bafb29933862027354efe81b9598c85636ce4ae68ba736a3655260a",
+    "onestore/js/app.js": "221c98531d5e370a519903e518f85170263e9ffadde286c5ccef3d366dfc5dac",
     "onestore/js/soopketmon-v21-exact-shell-adapter.js": "32244daa523e78058ef1b0d2698f5c49a6c0698ea48d687d575fb2e92e071a18",
     "onestore/js/soopketmon-v21-runtime-router.js": "987268aa2a1d089cbd0d22212fb93e7bfc2cadb0bd42c7297ef235bcf84b4362",
-    "onestore/js/adventure-lobby-v2107.js": "628adcebb6a0db7c58eb4cccf5390882916fe4354009c6fa99fcc96b02d91e56",
+    "onestore/js/adventure-lobby-v2107.js": "fa5af70c31af241c041ad509e52c15fc861a5b2e810e1531191b06e0888711ba",
     "onestore/js/pet-equipment-window-v1.mjs": "c3ad2a53497f5223e68c69772cb89c9250c521c52db87af8f611238f60bc5598",
     "onestore/js/adventure-navigation-standalone.js": "83d86ab3afc3dff96547aa58eea2dcbfccf129a2b1ae562f3ef2027f22317351",
     "onestore/pet-codex/app.mjs": "a509e7f3e597e6b54f3b8b365933e3e507868c22e99056630b3833b24d17f9b2",
@@ -33,7 +33,7 @@
     "onestore/h5-policy.js": "654048af9f8e418ae123001beed8ab724d4f23e46988708c1f586b96411e11d3",
     "onestore/h5-sdk.js": "c9e18131d55df5ad36ec1c8bd6bc78f9f1113be8e49cf946f2ed121d58b4ee19",
     "onestore/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27",
-    "onestore/index.html": "765845725bb8908e42f83f8155a7cedd92e1d776b43d15fa5627e6b0c35f7f87",
-    "shared/onestore-web-assets-v1.mjs": "397d7bfcc65b0b4b7ea76d8a3d6a7e35541e2be34446468abe5139ca83245882"
+    "onestore/index.html": "d70a4de398741f55115946612679709c68c736e8e284c842b8204a9f998c0498",
+    "shared/onestore-web-assets-v1.mjs": "6754b8695bd2ef9a7f307e09f20dee321ad089bfd634418b5ccfb1a9c0d497e5"
   }
 }

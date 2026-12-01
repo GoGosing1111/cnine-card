@@ -17,15 +17,20 @@
   const fallbackArt='/assets/responsive/ui/chief-supreme-commander-lobby-v1-1024.webp';
   const safeArt=value=>{try{const url=new URL(String(value||fallbackArt).replace(/\\/g,'/'),location.origin);return url.origin===location.origin&&/^\/(assets|preview)\//.test(url.pathname)?url.href:fallbackArt;}catch{return fallbackArt;}};
   const compact=n=>{if(Number(n)<0)return '−'+compact(-Number(n));const v=Math.max(0,Number(n)||0);return v>=1e12?(v/1e12).toLocaleString('ko-KR',{maximumFractionDigits:1})+'조':v>=1e8?(v/1e8).toLocaleString('ko-KR',{maximumFractionDigits:1})+'억':v>=1e4?(v/1e4).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만':v.toLocaleString('ko-KR');};
-  let plunderEnabled=false,serverStamp=0,serverOffset=0;
+  let plunderEnabled=false,serverStamp=0,serverOffset=0,raidWindow=null,windowStamp=0;
   const plunderSeen=new Map();
   const plunderKey=id=>'cnine:hideout-plunder-invite:'+id;
   const serverTime=()=>Date.now()+serverOffset;
+  function rememberWindow(win,stamp){
+    if(win&&stamp>=windowStamp){raidWindow=win;windowStamp=stamp;}
+  }
+  const territoryDay=day=>raidWindow?.day===day&&raidWindow.territoryDay===true;
   function updatePlunder(summary){
     const stamp=Date.parse(summary.serverNow);
     if(!Number.isFinite(stamp)||stamp<=serverStamp)return;
     serverStamp=stamp;serverOffset=stamp-Date.now();
     plunderEnabled=summary.hideoutPlunderEnabled===true;
+    rememberWindow(summary.hideoutPlunderWindow,stamp);
     global.dispatchEvent(new Event('cnine:plunder-schedule'));
   }
   function seenPlunder(id,day){
@@ -40,49 +45,68 @@
       root.querySelector('dialog[open]:not(#menu-dialog)')||document.querySelector('dialog[open],#modal.show,.modal.open,.battle-running');
     const later=delay=>{clearTimeout(timer);if(!signal.aborted&&!document.hidden)timer=setTimeout(check,Math.max(100,delay));};
     const close=()=>{if(dialog.open)dialog.close();invitation=null;};
+    async function readRaid(){
+      const token=localStorage.getItem('cnine_card_api_token')||sessionStorage.getItem('cnine_card_api_token');
+      if(!token)return null;
+      const timeout=AbortSignal.timeout(12000);
+      const response=await fetch('/api/hideout/raid',{cache:'no-store',headers:{authorization:'Bearer '+token},signal:AbortSignal.any?AbortSignal.any([signal,timeout]):timeout});
+      return response.ok?response.json():null;
+    }
     async function check(){
       clearTimeout(timer);
       const id=userId();
-      if(invitation){
-        if(invitation.id!==id||!plunderEnabled||serverTime()>=invitation.endsAt)close();
-        else if(dialog.open){later(invitation.endsAt-serverTime());return;}
-      }
+      if(invitation&&(invitation.id!==id||!plunderEnabled||territoryDay(invitation.day)||serverTime()>=invitation.endsAt))close();
       if(signal.aborted||checking||!plunderEnabled||!id||document.hidden)return;
       checking=true;
       try{
+        if(invitation&&dialog.open){
+          const active=invitation;
+          if(serverTime()>=active.recheckAt){
+            const state=await readRaid();
+            if(active!==invitation||signal.aborted)return;
+            if(state){
+              rememberWindow(state.window,state.now);
+              if(!state.window?.open||state.window.day!==active.day||territoryDay(active.day)||state.mine)close();
+            }
+            active.recheckAt=serverTime()+60000;
+          }
+          if(invitation){later(Math.min(active.recheckAt,active.endsAt)-serverTime());return;}
+        }
         const {plunderWindow}=await import('/shared/hideout-plunder-v1.mjs');
         const now=serverTime(),win=plunderWindow(now);
         if(signal.aborted)return;
         if(!win.open){later(win.nextStart-now);return;}
+        // A manual cancellation can reopen today. Revalidate a closed day
+        // periodically while a visible lobby is inside the usual raid hours.
+        const recheckAt=windowStamp+5*60000;
+        if(territoryDay(win.day)&&now<recheckAt){later(Math.min(win.endsAt,recheckAt)-now);return;}
         if(seenPlunder(id,win.day)){later(win.endsAt-now);return;}
         if(blocked()){later(4000);return;}
         const show=async()=>{
           const ready=()=>!signal.aborted&&plunderEnabled&&userId()===id&&!blocked()&&
             serverTime()<win.endsAt&&!seenPlunder(id,win.day);
           if(!ready())return;
-          const token=localStorage.getItem('cnine_card_api_token')||sessionStorage.getItem('cnine_card_api_token');
-          if(!token)return;
-          const timeout=AbortSignal.timeout(12000);
-          const response=await fetch('/api/hideout/raid',{cache:'no-store',headers:{authorization:'Bearer '+token},signal:AbortSignal.any?AbortSignal.any([signal,timeout]):timeout});
-          if(!response.ok)return;
-          const state=await response.json();
-          if(!ready()||state.window?.day!==win.day||!state.window.open||state.now>=state.window.endsAt)return;
+          const state=await readRaid();
+          if(!state)return;
+          rememberWindow(state.window,state.now);
+          if(!ready()||state.window?.day!==win.day||territoryDay(win.day)||!state.window.open||state.now>=state.window.endsAt)return;
           if(state.mine||!state.level||!state.durability){plunderSeen.set(id,win.day);return;}
           const end=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(state.window.endsAt);
           root.getElementById('plunder-invite-detail').textContent='한국시간 '+end+'까지 참가할 수 있습니다.'+(state.rules?.rewardsEnabled===false?' 이번 회차는 무보상 테스트입니다.':'');
           dialog.showModal();
-          invitation={id,endsAt:state.window.endsAt};
+          invitation={id,day:win.day,endsAt:state.window.endsAt,recheckAt:serverTime()+60000};
           plunderSeen.set(id,win.day);
           try{localStorage.setItem(plunderKey(id),win.day);}catch{}
         };
         if(navigator.locks)await navigator.locks.request(plunderKey(id),{signal},show);
         else await show();
-        later(seenPlunder(id,win.day)?win.endsAt-serverTime():60000);
+        if(invitation)later(Math.min(invitation.recheckAt,invitation.endsAt)-serverTime());
+        else later(seenPlunder(id,win.day)?win.endsAt-serverTime():territoryDay(win.day)?300000:60000);
       }catch{later(60000);}finally{checking=false;}
     }
     dialog.querySelector('[data-plunder-later]').addEventListener('click',close,{signal});
     dialog.querySelector('[data-plunder-enter]').addEventListener('click',()=>{
-      const active=invitation?.id===userId()&&serverTime()<invitation.endsAt&&plunderEnabled;
+      const active=invitation?.id===userId()&&!territoryDay(invitation.day)&&serverTime()<invitation.endsAt&&plunderEnabled;
       close();
       if(active){
         const menu=root.getElementById('menu-dialog');if(menu.open)menu.close();

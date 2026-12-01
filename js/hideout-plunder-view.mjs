@@ -5,6 +5,7 @@ import {PIG_COIN_IMAGE} from '../shared/loot-shop-policy-v1.mjs';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const n = value => Number(value || 0).toLocaleString('ko-KR');
 const kst = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+const kstDate = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
 const time = value => kst.format(value);
 const sideName = side => side === 'A' ? '청팀' : '홍팀';
 const outcome = (winner, rewardsEnabled) => winner === 'A' ? (rewardsEnabled===false?'공격 성공':'약탈 성공') : winner === 'B' ? '방어군 승리' : '무승부';
@@ -79,12 +80,14 @@ function history(s) {
 }
 
 export function renderEntry(s, now, blocked) {
-  const open = sessionOpen(s,now), finished = now >= s.window.endsAt, waiting = open && !!s.mine;
-  const status = waiting ? '참가 등록 완료' : open ? '교전 중' : finished ? '오늘 교전 종료' : '개시 전';
+  const {territoryDay,nextStart} = s.window;
+  const open = sessionOpen(s,now), finished = !territoryDay && now >= s.window.endsAt, waiting = open && !!s.mine;
+  const status = territoryDay ? '영토전 진행일' : waiting ? '참가 등록 완료' : open ? '교전 중' : finished ? '오늘 교전 종료' : '개시 전';
   const standing = finished && s.counts.A ? s.score.A===s.score.B ? '진영 무승부' : sideName(s.score.A>s.score.B?'A':'B')+' 승리' : '';
-  const title = waiting ? '진영 배정 대기' : finished ? standing || '교전 종료' : '은신처 약탈전';
-  const objective = waiting ? '다음 참가자가 합류하면<br>두 명이 서로 다른 진영에 배정됩니다.' : finished ?
-    (standing ? '청팀 '+n(s.score.A)+'점 · 홍팀 '+n(s.score.B)+'점' : '다음 교전은 '+time(s.window.nextStart)+'에 시작합니다.') :
+  const title = territoryDay ? '은신처 약탈전 휴전' : waiting ? '진영 배정 대기' : finished ? standing || '교전 종료' : '은신처 약탈전';
+  const nextBattle = nextStart ? `다음 교전은 ${kstDate.format(nextStart)} ${time(nextStart)}에 시작합니다.` : '다음 교전 일정은 미정입니다.';
+  const objective = territoryDay ? nextBattle : waiting ? '다음 참가자가 합류하면<br>두 명이 서로 다른 진영에 배정됩니다.' : finished ?
+    (standing ? '청팀 '+n(s.score.A)+'점 · 홍팀 '+n(s.score.B)+'점' : nextBattle) :
     s.rules.rewardsEnabled===false?'상대의 방어선을 뚫고<br>우리 진영의 점수를 올리세요.':'상대의 방어선을 뚫고<br>은신처의 전리품을 확보하세요.';
   const waitUntil = open ? s.window.endsAt : s.window.nextStart;
   const hint = waiting ? '배정이 끝나면 출격 준비 화면이 열립니다.' : open ? '참가하면 내 은신처도 방어전에 들어갑니다.' : `회수 철판 ${s.rules.repairSteel}개와 구리 배선 ${s.rules.repairWire}개로 내구도 ${s.rules.repairPoints}을 회복합니다.`;
@@ -93,9 +96,9 @@ export function renderEntry(s, now, blocked) {
   return `<article class="raid-entry-page"><div class="ph-raid-keyart ph-raid-entry-art">
     <div class="ph-raid-hero-copy">${pill(status,open&&!waiting?'is-live':'is-gold')}<h2 id="ph-raid-title" tabindex="-1">${title}</h2>
       <p>${objective}</p></div></div>
-    <div class="ph-raid-intel"><div><small>교전 시간 <em>KST</em></small><strong>${time(s.window.startsAt)} <i>–</i> ${time(s.window.endsAt)}</strong></div>
+    <div class="ph-raid-intel"><div><small>교전 시간 <em>KST</em></small><strong>${territoryDay?'오늘 휴전':time(s.window.startsAt)+' <i>–</i> '+time(s.window.endsAt)}</strong></div>
       <div><small>참가 현황</small><strong class="ph-raid-counts"><span class="ph-raid-blue">청 ${n(s.counts.A)}</span><i>/</i><span class="ph-raid-red">홍 ${n(s.counts.B)}</span><small>대기 ${n(s.counts.waiting)}</small></strong></div>
-      <div><small>${open?'종료까지':'다음 개시까지'}</small><strong>${until(waitUntil)}</strong></div></div>
+      <div><small>${open?'종료까지':'다음 개시까지'}</small><strong>${waitUntil?until(waitUntil):'일정 미정'}</strong></div></div>
     <div class="ph-raid-body"><div class="ph-raid-entry-panels">${myHome(s)}
       <section class="raid-reward-preview"><div class="ph-raid-section-title"><h3>${s.rules.rewardsEnabled===false?'무보상 테스트':'교전 승리 보상'}</h3></div>${s.rules.rewardsEnabled===false?`<p class="ph-raid-empty">${testRewardText} 상대 창고의 부품도 가져가지 않습니다.</p>`:goods({items:RAID_VICTORY_ITEMS,pigCoins:RAID_VICTORY_PIG_COINS})}</section></div>
       <div class="ph-raid-orders"><p>${hint}</p>${action}</div>${history(s)}</div></article>`;

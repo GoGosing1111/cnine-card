@@ -160,7 +160,7 @@ delete window.__TACTICAL_OPERATIONS_CSS__;
   const categories={world:{title:'세계관',icon:'world',description:'용병과 보스, 레이드로 이어지는 리버스콜의 이야기.'},inventory:{title:'인벤토리',icon:'inventory'},pve:{title:'모험 · PVE',icon:'hunt',description:'몬스터를 상대하는 토벌·레이드·원정 콘텐츠입니다.'},pvp:{title:'대전 · PVP',icon:'swords',description:'다른 유저와 순위·영토를 두고 경쟁하는 콘텐츠입니다.'},cards:{title:'카드·용병·펫',icon:'cards',description:'카드·용병·펫의 도감과 보유 현황, 강화·편성을 확인합니다.'},equipment:{title:'장비 - 제작',icon:'forge',description:'장비·아바타·차량의 장착·강화·제작을 확인합니다.'},shop:{title:'상점·교환',icon:'bag'},rewards:{title:'보상',icon:'gift'},social:{title:'클랜',icon:'clan'},administration:{title:'행정부',icon:'administration'}};
   const descriptions={hideout:'나만의 공간 · 가구 배치·트로피 진열·부품 업그레이드',citadel:'불타는 성채 · 2인 파티로 7분간 군단 사냥',comeback:'복귀 보급품과 카미시로 합류 임무',defense:'2~3인 협동 디펜스 · 용병 2명 + 카드 1장',coop:'3인 협동 전투 · 난이도별 클리어 보상',masterStarMine:'드릴을 선택하고 4시간 뒤 마스터의 별 수령',rankedShop:'랭크전·듀오 시즌 보상 코인으로 상품 교환',lootShop:'피그 코인으로 계정 한정 전리품 확정 교환',buy:'카드팩·장비·이동수단을 획득하는 상점',inventory:'보유 아이템과 카드팩 확인',dex:'카드 수집 현황과 보유 카드의 능력치 확인',mercenaryDex:'보유 용병 확인·편성과 전체 용병 정보',petDex:'전체 펫과 보유 현황·시작 버프 확인 및 장착',upgrade:'일반 카드 여러 장을 한 번에 강화',evolution:'재료를 모아 카드의 다음 단계에 도전',magic:'전투를 돕는 마법카드 확인과 편성',battle:'PVE 전투 콘텐츠와 덱 편성 모아 보기',deck:'보유 일반 카드 5장을 선택하고 출전 덱 저장',hunt:'몬스터를 고르고 내 덱으로 토벌',raid:'다른 플레이어와 월드 레이드 참여',escort:'호송작전에 참여하고 보상 확인',siege:'전황 지도에서 몬스터 군단과 진영전',seal:'봉인전 입장과 진행 상황 확인',legion:'잊혀진 섬에서 군단을 돌파하고 최종 보스에 도전',tower:'한 층씩 도전하는 무한의탑',scrapyard:'구역을 선택해 무료로 원정 출발',pvp:'상대 플레이어와 랭크전 대결',rank:'시즌 순위와 랭크 기록 확인',clan:'클랜 본부·아지트 · 시즌 모집 일정',clanWar:'정규 클랜전 대진과 전투에 바로 진입',clanFaction:'서울 세력전 전황과 부대 편성에 바로 진입',coup:'황궁 영토전 · 족장팀과 반란군 · 국민 재판',territory:'진영과 함께 영토를 두고 경쟁',character:'장비·칭호·차량을 장착하고 전투력 확인',avatar:'캐릭터 외형과 보유 아바타 확인',vehicle:'재료를 사용해 차량 제작',fusion:'장비·차량·슈트·재료의 제작과 합성을 한곳에서',alchemy:'연금술 재료와 제작 항목 확인',attendance:'접속 보상과 수령 상태 확인',dailyquest:'일일·주간 목표와 콘텐츠 참여 보상 확인',messages:'운영 소식과 도착한 보상 확인',mineral:'보유 재료와 교환 항목 확인',chicken:'핑두의 배민권으로 치킨 주문 · 랜덤 사은품',goldenAxe:'낡은도끼로 금도끼·은도끼 이벤트 참가',prediction:'경기 일정을 보고 결과 예측',auction:'다른 플레이어와 아이템 거래',soopketland:'리버스랜드 입장권과 이용 정보 확인',prison:'감옥 수감 상태와 관련 정보 확인',prisoncamp:'포로수용소와 수감 현황 확인',mercenaryEquipment:'용병 전용 무기·방어구 장착 · PVE/PVP 무장 구성',equipmentForge:'장비 강화·보호·파괴 기록 복구 확인'};
   const tips={attendance:'먼저 수령할 수 있는 보상이 있는지 확인하세요. 도착한 보상은 메시지함에서도 확인할 수 있어요.',dex:'카드가 없다면 상점이나 보유 카드팩부터 확인하세요. 이미 있는 카드로 먼저 덱을 만들 수 있어요.',deck:'일반 덱은 정확히 5장입니다. 용병은 별도 1명이며, 없어도 일반 카드 5장으로 출전할 수 있어요.',hunt:'저장한 덱과 상대 정보를 확인한 뒤 도전하세요. 입장 조건과 보상은 해당 전투 화면에서 확인할 수 있어요.',equipmentForge:'강화 가능 여부와 필요한 재료는 운영 화면에서 확인하세요. 시안에서 강화를 실행하지 않습니다.',mercenaryDex:'첫 화면에서 내 용병과 현재 편성을 확인하고, 같은 상세 화면에서 바로 편성·해제할 수 있어요.'};
-  descriptions.hideoutPlunder='상대 은신처 공격과 내 은신처 방어';
+  descriptions.hideoutPlunder='20:30–22:00 · 영토전 진행일 제외';
   function categoryOf(id,group){if(id==='inventory')return 'inventory';if(group==='administration')return 'administration';if(id==='clan')return 'social';if(group==='pve'||group==='pvp')return group;if(['store','market'].includes(group)||id==='mineral')return 'shop';if(group==='rewards')return 'rewards';if(group==='equipment'||group==='crafting'||id==='equipmentForge')return 'equipment';return 'cards';}
   const entries=contract?contract.menuGroupOrder.flatMap(group=>contract.groups[group].routes.map(id=>({id,title:contract.routes[id].title,category:categoryOf(id,group),description:descriptions[id]||contract.routes[id].title}))):[];
   const mercenaryIndex=entries.findIndex(entry=>entry.id==='mercenaryDex');
@@ -288,15 +288,20 @@ delete window.__TACTICAL_OPERATIONS_CSS__;
   const fallbackArt='/assets/responsive/ui/chief-supreme-commander-lobby-v1-1024.webp';
   const safeArt=value=>{try{const url=new URL(String(value||fallbackArt).replace(/\\/g,'/'),location.origin);return url.origin===location.origin&&/^\/(assets|preview)\//.test(url.pathname)?url.href:fallbackArt;}catch{return fallbackArt;}};
   const compact=n=>{if(Number(n)<0)return '−'+compact(-Number(n));const v=Math.max(0,Number(n)||0);return v>=1e12?(v/1e12).toLocaleString('ko-KR',{maximumFractionDigits:1})+'조':v>=1e8?(v/1e8).toLocaleString('ko-KR',{maximumFractionDigits:1})+'억':v>=1e4?(v/1e4).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만':v.toLocaleString('ko-KR');};
-  let plunderEnabled=false,serverStamp=0,serverOffset=0;
+  let plunderEnabled=false,serverStamp=0,serverOffset=0,raidWindow=null,windowStamp=0;
   const plunderSeen=new Map();
   const plunderKey=id=>'cnine:hideout-plunder-invite:'+id;
   const serverTime=()=>Date.now()+serverOffset;
+  function rememberWindow(win,stamp){
+    if(win&&stamp>=windowStamp){raidWindow=win;windowStamp=stamp;}
+  }
+  const territoryDay=day=>raidWindow?.day===day&&raidWindow.territoryDay===true;
   function updatePlunder(summary){
     const stamp=Date.parse(summary.serverNow);
     if(!Number.isFinite(stamp)||stamp<=serverStamp)return;
     serverStamp=stamp;serverOffset=stamp-Date.now();
     plunderEnabled=summary.hideoutPlunderEnabled===true;
+    rememberWindow(summary.hideoutPlunderWindow,stamp);
     global.dispatchEvent(new Event('cnine:plunder-schedule'));
   }
   function seenPlunder(id,day){
@@ -311,49 +316,68 @@ delete window.__TACTICAL_OPERATIONS_CSS__;
       root.querySelector('dialog[open]:not(#menu-dialog)')||document.querySelector('dialog[open],#modal.show,.modal.open,.battle-running');
     const later=delay=>{clearTimeout(timer);if(!signal.aborted&&!document.hidden)timer=setTimeout(check,Math.max(100,delay));};
     const close=()=>{if(dialog.open)dialog.close();invitation=null;};
+    async function readRaid(){
+      const token=localStorage.getItem('cnine_card_api_token')||sessionStorage.getItem('cnine_card_api_token');
+      if(!token)return null;
+      const timeout=AbortSignal.timeout(12000);
+      const response=await fetch('/api/hideout/raid',{cache:'no-store',headers:{authorization:'Bearer '+token},signal:AbortSignal.any?AbortSignal.any([signal,timeout]):timeout});
+      return response.ok?response.json():null;
+    }
     async function check(){
       clearTimeout(timer);
       const id=userId();
-      if(invitation){
-        if(invitation.id!==id||!plunderEnabled||serverTime()>=invitation.endsAt)close();
-        else if(dialog.open){later(invitation.endsAt-serverTime());return;}
-      }
+      if(invitation&&(invitation.id!==id||!plunderEnabled||territoryDay(invitation.day)||serverTime()>=invitation.endsAt))close();
       if(signal.aborted||checking||!plunderEnabled||!id||document.hidden)return;
       checking=true;
       try{
+        if(invitation&&dialog.open){
+          const active=invitation;
+          if(serverTime()>=active.recheckAt){
+            const state=await readRaid();
+            if(active!==invitation||signal.aborted)return;
+            if(state){
+              rememberWindow(state.window,state.now);
+              if(!state.window?.open||state.window.day!==active.day||territoryDay(active.day)||state.mine)close();
+            }
+            active.recheckAt=serverTime()+60000;
+          }
+          if(invitation){later(Math.min(active.recheckAt,active.endsAt)-serverTime());return;}
+        }
         const {plunderWindow}=await import('/shared/hideout-plunder-v1.mjs');
         const now=serverTime(),win=plunderWindow(now);
         if(signal.aborted)return;
         if(!win.open){later(win.nextStart-now);return;}
+        // A manual cancellation can reopen today. Revalidate a closed day
+        // periodically while a visible lobby is inside the usual raid hours.
+        const recheckAt=windowStamp+5*60000;
+        if(territoryDay(win.day)&&now<recheckAt){later(Math.min(win.endsAt,recheckAt)-now);return;}
         if(seenPlunder(id,win.day)){later(win.endsAt-now);return;}
         if(blocked()){later(4000);return;}
         const show=async()=>{
           const ready=()=>!signal.aborted&&plunderEnabled&&userId()===id&&!blocked()&&
             serverTime()<win.endsAt&&!seenPlunder(id,win.day);
           if(!ready())return;
-          const token=localStorage.getItem('cnine_card_api_token')||sessionStorage.getItem('cnine_card_api_token');
-          if(!token)return;
-          const timeout=AbortSignal.timeout(12000);
-          const response=await fetch('/api/hideout/raid',{cache:'no-store',headers:{authorization:'Bearer '+token},signal:AbortSignal.any?AbortSignal.any([signal,timeout]):timeout});
-          if(!response.ok)return;
-          const state=await response.json();
-          if(!ready()||state.window?.day!==win.day||!state.window.open||state.now>=state.window.endsAt)return;
+          const state=await readRaid();
+          if(!state)return;
+          rememberWindow(state.window,state.now);
+          if(!ready()||state.window?.day!==win.day||territoryDay(win.day)||!state.window.open||state.now>=state.window.endsAt)return;
           if(state.mine||!state.level||!state.durability){plunderSeen.set(id,win.day);return;}
           const end=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(state.window.endsAt);
           root.getElementById('plunder-invite-detail').textContent='한국시간 '+end+'까지 참가할 수 있습니다.'+(state.rules?.rewardsEnabled===false?' 이번 회차는 무보상 테스트입니다.':'');
           dialog.showModal();
-          invitation={id,endsAt:state.window.endsAt};
+          invitation={id,day:win.day,endsAt:state.window.endsAt,recheckAt:serverTime()+60000};
           plunderSeen.set(id,win.day);
           try{localStorage.setItem(plunderKey(id),win.day);}catch{}
         };
         if(navigator.locks)await navigator.locks.request(plunderKey(id),{signal},show);
         else await show();
-        later(seenPlunder(id,win.day)?win.endsAt-serverTime():60000);
+        if(invitation)later(Math.min(invitation.recheckAt,invitation.endsAt)-serverTime());
+        else later(seenPlunder(id,win.day)?win.endsAt-serverTime():territoryDay(win.day)?300000:60000);
       }catch{later(60000);}finally{checking=false;}
     }
     dialog.querySelector('[data-plunder-later]').addEventListener('click',close,{signal});
     dialog.querySelector('[data-plunder-enter]').addEventListener('click',()=>{
-      const active=invitation?.id===userId()&&serverTime()<invitation.endsAt&&plunderEnabled;
+      const active=invitation?.id===userId()&&!territoryDay(invitation.day)&&serverTime()<invitation.endsAt&&plunderEnabled;
       close();
       if(active){
         const menu=root.getElementById('menu-dialog');if(menu.open)menu.close();

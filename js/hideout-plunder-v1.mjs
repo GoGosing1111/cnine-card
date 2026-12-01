@@ -1,4 +1,4 @@
-import {clockText, renderConfirmation, renderEntry, renderPrep, renderResult, renderRules, renderToolbar, roomName, sessionOpen, teamReady} from './hideout-plunder-view.mjs?v=20261130-raid-test1';
+import {clockText, renderConfirmation, renderEntry, renderPrep, renderResult, renderRules, renderToolbar, roomName, sessionOpen, teamReady} from './hideout-plunder-view.mjs?v=20261201-territory-days';
 
 export function openPlunder({request, uid, onClose, promptJoin=false}) {
   const dialog = document.createElement('dialog');

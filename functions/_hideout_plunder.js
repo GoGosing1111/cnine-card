@@ -6,7 +6,8 @@ import {ensurePigCoinWallet} from './_loot_shop.js';
 import {ensureGarageTuning} from './_garage_tuning.js';
 import {jointInventoryChange} from './_joint_transactions.js';
 import {raidPigCoinRewardStatements} from './_raid_pig_rewards.js';
-import {PLUNDER, plunderWindow, assignPlunderTeams, plunderTransfer} from '../shared/hideout-plunder-v1.mjs';
+import {PLUNDER, assignPlunderTeams, plunderTransfer} from '../shared/hideout-plunder-v1.mjs';
+import {calendarWindow, readPlunderCalendar, plunderCalendarGuard} from './_hideout_plunder_schedule.js';
 import {ensureJointAtomicSchema, jointGuard, jointGuardEnd} from './_joint_atomic.js';
 import {readJointBody, jointError} from './_joint_request.js';
 import {pvpDeckGradeAllowed} from './_pvp_deck_policy.js';
@@ -35,8 +36,10 @@ function compareAndSet(db, key, before, state) {
   return [write, jointGuard(db, token, 'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)', [key, next]), jointGuardEnd(db, token)];
 }
 
-function checkWindow(deps, day, mustBeOpen) {
-  const window = plunderWindow(clock(deps));
+function checkWindow(deps, day, mustBeOpen, calendar) {
+  const window = calendarWindow(clock(deps), calendar);
+  if (window.day === day && mustBeOpen && window.territoryDay)
+    fail('RAID_TERRITORY_DAY', '영토전 진행일에는 은신처 약탈전이 열리지 않습니다.');
   if (window.day !== day || window.open !== mustBeOpen)
     fail('RAID_TIME', mustBeOpen ? '은신처 약탈전은 한국시간 20:30부터 22:00까지입니다.' : '은신처 수리는 약탈전 종료 후에 가능합니다.');
   return window;
@@ -49,7 +52,7 @@ function timeGuard(db, deps, window, open) {
     : "CAST(strftime('%s','now') AS INTEGER) * 1000";
   const token = crypto.randomUUID();
   const midnight = Date.parse(window.day + 'T00:00:00+09:00');
-  const period = open ? [window.startsAt, window.endsAt] : now < window.startsAt
+  const period = window.territoryDay ? [midnight, midnight + 86400000] : open ? [window.startsAt, window.endsAt] : now < window.startsAt
     ? [midnight, window.startsAt] : [window.endsAt, midnight + 86400000];
   const args = [...(deps.now ? [now] : []), period[0], period[1]-1];
   return [jointGuard(db, token, ms + ' BETWEEN ? AND ?', args), jointGuardEnd(db, token)];
@@ -79,7 +82,7 @@ function defenseSnapshot(home, onlyDefenseRoom = false) {
 }
 
 async function readStatus(env, deps, user, selectedId, mode) {
-  const now = clock(deps), window = plunderWindow(now);
+  const now = clock(deps), window = calendarWindow(now, await readPlunderCalendar(env, now));
   const [raw, home] = await Promise.all([record(env.DB, dayKey(window.day)), readHideout(env, user.id)]);
   const board = parseBoard(raw), mine = board.members.find(p => p.id === Number(user.id));
   const counts = {A: 0, B: 0, waiting: 0};
@@ -157,7 +160,8 @@ async function applyMutation(env, deps, user, action, body, key, input, mode) {
   let formation, simulation, simulatedHome, layout;
   const seed=action==='attack'?crypto.getRandomValues(new Uint32Array(1))[0]:null;
   for (let attempt = 0; attempt < boardAttempts; attempt++) {
-    const window = checkWindow(deps, body.day, action !== 'repair');
+    const calendar = await readPlunderCalendar(env, clock(deps));
+    const window = checkWindow(deps, body.day, action !== 'repair', calendar);
     const raw = action === 'repair' ? null : await record(db, dayKey(body.day));
     const board = parseBoard(raw), writes = [];
     let response = {ok: true, action}, replayInput;
@@ -234,9 +238,10 @@ async function applyMutation(env, deps, user, action, body, key, input, mode) {
         attackerPower: simulation.attackerPower, defenderPower: simulation.defenderPower};
       replayInput = simulation.replayInput;
     }
-    checkWindow(deps, body.day, action !== 'repair');
+    checkWindow(deps, body.day, action !== 'repair', calendar);
     if (action !== 'repair') writes.unshift(...compareAndSet(db, dayKey(body.day), raw, board));
-    writes.push(insert(db, key, {input, response, replayInput}), ...timeGuard(db, deps, window, action !== 'repair'), ...plunderModeGuard(env, mode));
+    writes.push(insert(db, key, {input, response, replayInput}), ...timeGuard(db, deps, window, action !== 'repair'),
+      ...plunderCalendarGuard(db, calendar), ...plunderModeGuard(env, mode));
     try {
       await db.batch(writes);
       return simulation ? {...response, battleV2: simulation.battleV2} : response;

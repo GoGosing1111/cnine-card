@@ -188,7 +188,7 @@
     <b>${data.state.level} <span>/ ${data.maximumLevel} 단계</span></b>
    </header>
    <div class="ph-notice" data-ph-notice role="status" aria-live="polite" data-error="${noticeError}">${esc(noticeText)}</div>
-   ${data.raidEnabled===true&&data.state.level?'<button type="button" class="ph-raid-entry" data-ph-action="raid"><span class="ph-raid-entry-label"><img src="/assets/ui/tactical-20261030/hideoutPlunder.webp" width="48" height="48" alt=""><span><small>20:30–22:00 KST'+(data.raidMode==='TEST'?' · 무보상 테스트':'')+'</small><strong>은신처 약탈전</strong><em>내구도 '+n(data.state.durability??100)+' / 100</em></span></span><b>작전실 입장 <i class="ph-raid-arrow" aria-hidden="true"></i></b></button>':''}
+   ${data.raidEnabled===true&&data.state.level?'<button type="button" class="ph-raid-entry" data-ph-action="raid"><span class="ph-raid-entry-label"><img src="/assets/ui/tactical-20261030/hideoutPlunder.webp" width="48" height="48" alt=""><span><small>20:30–22:00 KST · 영토전 진행일 제외'+(data.raidMode==='TEST'?' · 무보상 테스트':'')+'</small><strong>은신처 약탈전</strong><em>내구도 '+n(data.state.durability??100)+' / 100</em></span></span><b>작전실 입장 <i class="ph-raid-arrow" aria-hidden="true"></i></b></button>':''}
    ${pending()?'<div class="ph-recovery ph-panel"><p>저장 결과를 확인하지 못한 요청이 있습니다.</p>'+button('retry','같은 요청으로 결과 확인')+'</div>':''}
    <section class="ph-space" aria-label="은신처 내부">
     ${data.state.rooms.length>1?'<nav class="ph-room-tabs" aria-label="구역으로 이동">'+data.state.rooms.map(r=>button('room',data.rooms.find(v=>v.code===r).name,'data-room="'+r+'" aria-pressed="'+(r===room)+'"')).join('')+'</nav>':''}
@@ -253,7 +253,7 @@
   const id=epoch;
   openingRaid=true;
   try{
-   const {openPlunder}=await import('/js/hideout-plunder-v1.mjs?v=20261201-pvp-invite');
+   const {openPlunder}=await import('/js/hideout-plunder-v1.mjs?v=20261201-territory-days');
    if(id!==epoch)return;
    const accountRequest=(path,body)=>{
     const user=global.loadUser?.();
