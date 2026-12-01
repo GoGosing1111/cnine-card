@@ -1,6 +1,6 @@
 import {clockText, renderConfirmation, renderEntry, renderPrep, renderResult, renderRules, renderToolbar, roomName, sessionOpen, teamReady} from './hideout-plunder-view.mjs?v=20261130-raid-test1';
 
-export function openPlunder({request, uid, onClose}) {
+export function openPlunder({request, uid, onClose, promptJoin=false}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'ph-raid-dialog';
   dialog.setAttribute('aria-label','은신처 약탈전');
@@ -58,7 +58,7 @@ export function openPlunder({request, uid, onClose}) {
   function tick() {
     if (closed || document.hidden || battleModal || !state) return;
     const now=Date.now()+offset;
-    if (now>=boundary) {render(); return;}
+    if (now>=boundary) {if(!sessionOpen(state,now))dismissPrompt();render();return;}
     for (const el of content.querySelectorAll('[data-until]')) {
       const txt=clockText(Math.max(0, Math.ceil((Number(el.dataset.until)-now)/1000)));
       if (el.textContent!==txt) el.textContent=txt;
@@ -124,6 +124,7 @@ export function openPlunder({request, uid, onClose}) {
       if (!sessionOpen(state,next.now)) dismissPrompt();
       if (notice.dataset.source==='refresh') {notice.textContent='';delete notice.dataset.source;}
       render(); syncWinnings(next.history || []);
+      if (promptJoin) {promptJoin=false;confirmJoin();}
     } catch (e) {
       if (!closed && seq===sequence) {
         notice.textContent=e.message; notice.dataset.source='refresh';
@@ -136,7 +137,7 @@ export function openPlunder({request, uid, onClose}) {
     } finally {if (seq===sequence) schedule();}
   }
   function confirmJoin() {
-    if (prompt || busy || job || state.mine || !sessionOpen(state,Date.now()+offset)) return;
+    if (prompt || busy || job || state.mine || !state.level || !state.durability || !sessionOpen(state,Date.now()+offset)) return;
     prompt=document.createElement('dialog');
     prompt.className='ph-raid-prompt';
     prompt.setAttribute('aria-labelledby','ph-raid-question');
@@ -216,7 +217,12 @@ export function openPlunder({request, uid, onClose}) {
     if (action==='close') return close();
     if (action==='refresh') return void refresh();
     if (action==='cancel-join') return dismissPrompt();
-    if (action==='confirm-join') {if (!prompt) return;dismissPrompt();return void act('join');}
+    if (action==='confirm-join') {
+      if (!prompt) return;
+      dismissPrompt();
+      if (!sessionOpen(state,Date.now()+offset)) return void refresh();
+      return void act('join');
+    }
     if (action==='join') return confirmJoin();
     if (action==='rules') {rules=!rules;render();return;}
     if (action==='select') {

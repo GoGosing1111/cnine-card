@@ -62,6 +62,14 @@
     <p id="lobby-message" role="status" hidden></p>
     <button class="restore-ui" id="restore-ui" hidden>로비로 돌아가기 <span>Esc</span></button>
   </div>
+<dialog id="plunder-invite" class="plunder-invite" aria-labelledby="plunder-invite-title" aria-describedby="plunder-invite-detail">
+  <div class="plunder-invite-art" aria-hidden="true"></div>
+  <div class="plunder-invite-body">
+    <h2 id="plunder-invite-title">은신처 약탈전이 시작됐습니다</h2>
+    <p id="plunder-invite-detail"></p>
+    <div class="plunder-invite-actions"><button type="button" data-plunder-later autofocus>나중에</button><button type="button" data-plunder-enter>참가하기</button></div>
+  </div>
+</dialog>
 <dialog id="menu-dialog" class="menu-dialog" aria-labelledby="directory-title">
       <div class="menu-dialog-toolbar">
         <header class="menu-dialog-head"><div class="section-heading"><span id="directory-icon" aria-hidden="true"></span><h2 id="directory-title">모험 · PVE</h2><span id="result-count" role="status" aria-live="polite"></span></div><button id="close-menu" type="button" class="dialog-close" aria-label="메뉴 닫기">닫기 <span aria-hidden="true">×</span></button></header>

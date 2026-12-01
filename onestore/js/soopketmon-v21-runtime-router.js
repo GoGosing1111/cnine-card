@@ -84,6 +84,7 @@
       global: 'openTerritoryWar',
       fallbackSelector: '[data-territory-war-entry], [data-mobile-territory-war]'
     },
+    hideoutPlunder: { global: 'openHideoutPlunder' },
 
     deck: {
       shell: 'battle',

@@ -86,7 +86,7 @@
     store: Object.freeze({ title: '카드·상점', routes: Object.freeze(['buy', 'lootShop', 'rankedShop']) }),
     collection: Object.freeze({ title: '카드·용병·펫', routes: Object.freeze(['dex', 'mercenaryDex', 'petDex', 'upgrade', 'evolution', 'iconfusion', 'magic']) }),
     pve: Object.freeze({ title: '모험 · PVE', routes: Object.freeze(['battle', 'deck', 'hunt', 'defense', 'coop', 'legion', 'citadel', 'raid', 'escort', 'seal', 'tower', 'scrapyard', 'masterStarMine']) }),
-    pvp: Object.freeze({ title: '대전 · PVP', routes: Object.freeze(['pvp', 'classicColosseum', 'duo', 'rank', 'clanWar', 'clanFaction', 'clan', 'territory']) }),
+    pvp: Object.freeze({ title: '대전 · PVP', routes: Object.freeze(['pvp', 'classicColosseum', 'duo', 'rank', 'clanWar', 'clanFaction', 'clan', 'territory', 'hideoutPlunder']) }),
     equipment: Object.freeze({ title: '장비·칭호·차고', routes: Object.freeze(['character', 'avatar']) }),
     crafting: Object.freeze({ title: '제작소', routes: Object.freeze(['vehicle', 'fusion', 'alchemy']) }),
     rewards: Object.freeze({ title: '보상', routes: Object.freeze(['hideout', 'season', 'attendance', 'dailyquest', 'comeback', 'messages', 'mineral']) }),
@@ -134,6 +134,7 @@
     clanFaction: Object.freeze({ title: '세력전', group: 'pvp', icon: 'clan' }),
     coup: Object.freeze({ title: '쿠데타', group: 'administration', icon: 'swords' }),
     territory: Object.freeze({ title: '영토전', group: 'pvp', icon: 'swords' }),
+    hideoutPlunder: Object.freeze({ title: '은신처 약탈전', group: 'pvp', icon: 'swords' }),
     character: Object.freeze({ title: '장비·칭호·차고', group: 'equipment', icon: 'forge', home: Object.freeze({ title: '장비·칭호·차고', meta: '장비 · 칭호 · 차고 · 아바타', group: 'equipment' }) }),
     equipment: Object.freeze({ title: '장비', group: 'equipment', icon: 'forge' }),
     title: Object.freeze({ title: '칭호', group: 'equipment', icon: 'rank' }),
@@ -584,11 +585,12 @@
   }
 
   function routeButton(route) {
+    if(route==='hideoutPlunder'&&!global.SoopAdventureLobby?.plunderEnabled)return '';
     if(['clan','clanWar','clanFaction'].includes(route)&&!clanFeatureVisible())return '';
     if(route==='avatar'&&global.avatarFeatureVisible?.()!==true)return '';
     if(route==='alchemy'&&global.alchemyFeatureVisible?.()!==true)return '';
     const item = ROUTES[route]; if (!item) return '';
-    return `<button type="button" data-v21-route="${route}"><span>${(route==='citadel'||ROUTE_META[route]?.group==='rewards')&&global.SoopTacticalIcons ? global.SoopTacticalIcons.html(route) : svg(item[2])}</span><b>${esc(item[0])}</b><small>${esc(item[1])}</small></button>`;
+    return `<button type="button" data-v21-route="${route}"><span>${(route==='citadel'||route==='hideoutPlunder'||ROUTE_META[route]?.group==='rewards')&&global.SoopTacticalIcons ? global.SoopTacticalIcons.html(route) : svg(item[2])}</span><b>${esc(item[0])}</b><small>${esc(item[1])}</small></button>`;
   }
 
   function openRouteOverlay(title, routes) {
@@ -631,6 +633,7 @@
         ready();
       });
     }
+    if(route==='hideoutPlunder'&&!global.SoopketmonV21RuntimeRouter)return global.openHideoutPlunder();
     if(route==='petDex'){global.location.assign('/pet-codex/');return Promise.resolve({ok:true,externalPage:true});}
     if(route==='masterStarMine'){global.location.assign('/master-star-mine/');return Promise.resolve({ok:true,externalPage:true});}
     if (route === 'home') {

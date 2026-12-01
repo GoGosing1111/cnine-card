@@ -246,6 +246,30 @@
   const z=data.space.rooms.find(z=>x>=z.start&&x<z.start+z.width)||data.space.rooms[x<0?0:data.space.rooms.length-1];
   p.room=z.code;move((x-z.start-20-pieceWidth(p)/2)/(z.width-pieceWidth(p)-40)*1000,wall(p)?(y-262)/.20:(y-512)/.1024);
  }
+ async function openRaid(accountId,promptJoin=false){
+  if(!accountId||raidView||openingRaid)return;
+  if(dirty){say('배치를 먼저 저장하거나 취소해 주세요.',true);return;}
+  if(busy){say('진행 중인 작업을 마친 뒤 약탈전에 입장해 주세요.',true);return;}
+  const id=epoch;
+  openingRaid=true;
+  try{
+   const {openPlunder}=await import('/js/hideout-plunder-v1.mjs?v=20261201-pvp-invite');
+   if(id!==epoch)return;
+   const accountRequest=(path,body)=>{
+    const user=global.loadUser?.();
+    if(typeof global.loadUser==='function'&&Number(user?.serverUserId||user?.id||user?.userId)!==Number(accountId))
+     throw Object.assign(Error('로그인 계정이 변경되었습니다. 약탈전을 다시 열어 주세요.'),{status:401});
+    return request(path,body);
+   };
+   raidView=openPlunder({request:accountRequest,uid:accountId,promptJoin,onClose:()=>{
+    raidView=null;
+    if(id===epoch&&root?.isConnected)void refresh();
+   }});
+  }catch(e){
+   if(id===epoch&&root)say('약탈전 화면을 열지 못했습니다. 다시 시도하세요.',true);
+   else if(id===epoch)throw e;
+  }finally{if(id===epoch)openingRaid=false;}
+ }
  async function click(event){
   if(targeting&&editing&&!busy&&event.target.closest('[data-ph-world]')&&!event.target.closest('[data-ph-prop]')){
    const p=draft.find(p=>p.id===selected);
@@ -256,15 +280,7 @@
   const b=event.target.closest('[data-ph-action]');if(!b||busy)return;const a=b.dataset.phAction;
   if(a==='raid'){
    if(data?.raidEnabled!==true)return;
-   if(dirty){say('배치를 먼저 저장하거나 취소해 주세요.',true);return;}
-   if(raidView||openingRaid)return;
-   const id=epoch;openingRaid=true;
-   try{
-    const {openPlunder}=await import('/js/hideout-plunder-v1.mjs?v=20261130-raid-test1');
-    if(id===epoch)raidView=openPlunder({request,uid,onClose:()=>{raidView=null;if(id===epoch)void refresh();}});
-   }catch(e){if(id===epoch)say('약탈전 화면을 열지 못했습니다. 다시 시도하세요.',true);}
-   finally{if(id===epoch)openingRaid=false;}
-   return;
+   return openRaid(uid);
   }
   if(a==='refresh')return refresh();if(a==='retry')return mutate();
   if(a==='pan'){const view=viewport();if(view)setCamera(camera+Number(b.dataset.step)*view.clientWidth/scale*.75);return;}
@@ -333,5 +349,5 @@
   },{signal});
   await refresh();
  }
- global.PersonalHideout={view,bind,destroy};
+ global.PersonalHideout={view,bind,destroy,openRaid};
 })(window);

@@ -50,7 +50,8 @@ test('server accepts every shared public menu and standalone destination',()=>{
   const routes=nav.menuGroupOrder.flatMap(id=>Array.from(nav.groups[id].routes));
   const archived=['siege','chicken','goldenAxe'];
   assert.ok(nav.groups.pve.routes.includes('citadel'));
-  assert.deepEqual(new Set(FAVORITE_MENU_ROUTES),new Set([...routes,'mercenaryGrowth','mercenaryEquipment','equipmentForge','seasonPass',...archived]));
+  assert.ok(nav.groups.pvp.routes.includes('hideoutPlunder'));
+  assert.deepEqual(new Set(FAVORITE_MENU_ROUTES),new Set([...routes,'mercenaryGrowth','mercenaryEquipment','equipmentForge','seasonPass','pingduBread',...archived]));
 });
 
 test('failed writes keep confirmed state, and retry adds once',async()=>{

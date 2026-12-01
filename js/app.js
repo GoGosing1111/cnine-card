@@ -682,6 +682,7 @@ function bindPrisonView(){
   window.PrisonHunger?.bind(prisonUiState);
 }
 function renderLockedPrison(prison=null){
+  window.PersonalHideout?.destroy();
   if(prison)applyPrisonStatus(prison);
   if(!isPrisonLocked())return renderShell('battle');
   const user=loadUser();if(!user)return renderLogin();
@@ -995,7 +996,7 @@ function bindFullscreenPlayLink(header){
 }
 
 const FEATURE_RESOURCE_MANIFEST={
-  hideout:{parallelStyles:true,styles:['css/personal-hideout-v1.css?v=20261128-defense-cost','css/hideout-plunder-v2.css?v=20261129-reward-icons'],scripts:['js/personal-hideout-v1.js?v=20261130-raid-test1'],ready:()=>typeof window.PersonalHideout?.view==='function'},
+  hideout:{parallelStyles:true,styles:['css/personal-hideout-v1.css?v=20261128-defense-cost','css/hideout-plunder-v2.css?v=20261129-reward-icons'],scripts:['js/personal-hideout-v1.js?v=20261201-pvp-invite'],ready:()=>typeof window.PersonalHideout?.openRaid==='function'},
   season:{parallelStyles:true,styles:['css/season-s1.css?v=20261107-v3-materials1&s1=shared-five-v1&heir=20261107-paced-v3&screen=20261108-1'],scripts:['js/season-s1.bundle.js?v=20261107-royal-v4&s1=shared-five-v1&heir=20261107-paced-v3&screen=20261108-duo-v1'],ready:()=>typeof window.SeasonS1?.view==='function'},
   sigHunterBox:{
     styles:['css/sig-hunter-box-v1.css?v=20261022-v1'],
@@ -1319,6 +1320,14 @@ function warmFeatureForTab(tab,deckIntent=true){
 function featureRouteLoadingHtml(tab){const label=tab==='season'?'S1 불멸의 왕':tab==='upgrade'?'일괄 강화':tab==='auction'?'경매장':tab==='soopketland'?'리버스랜드':tab==='character'?'장비·칭호':tab==='avatar'?'아바타':tab==='workshop'?'제작소':tab==='alchemy'?'연금 공방':tab==='scrapyard'?'폐차장 원정':'게임 화면';return `<section class="route-feature-loader" aria-live="polite"><span></span><b>${label} 리소스를 준비하는 중...</b><small>현재 화면에 필요한 파일만 불러오고 있습니다.</small></section>`}
 function featureRouteErrorHtml(tab,message){return `<section class="route-feature-loader is-error"><b>${escapeHtml(message||'화면을 불러오지 못했습니다.')}</b><button type="button" class="btn" data-feature-retry="${escapeHtml(tab)}">다시 시도</button></section>`}
 window.ensureFeatureResources=ensureFeatureResources;
+async function openHideoutPlunder(){
+  const token=API_TOKEN,render=shellRenderSeq;
+  if(!token||isPrisonLocked())return;
+  await ensureFeatureResources('hideout');
+  if(token!==API_TOKEN||render!==shellRenderSeq||isPrisonLocked())return;
+  const user=loadUser();
+  if(user)await window.PersonalHideout.openRaid(user.serverUserId||user.id||user.userId,true);
+}
 
 let shellRenderSeq=0,shellRouteStart=null,shellRouteEnd=null;
 function locateShellRouteMarkers(){
@@ -1604,6 +1613,8 @@ async function loadShellSummary(){
   if(!API_MODE)return;
   try{
     const d=await apiRequest('shell/summary',{}, {ttl:30000,timeoutMs:12000});
+    window.hideoutPlunderSchedule={hideoutPlunderEnabled:d.hideoutPlunderEnabled,serverNow:d.serverNow};
+    window.SoopAdventureLobby?.updatePlunder?.(window.hideoutPlunderSchedule);
     const alchemyVisibilityChanged=alchemyFeatureVisible()!==(d.alchemyFeature?.visible===true);
     applyAvatarFeatureState(d.avatarFeature);
     applyAlchemyFeatureState(d.alchemyFeature);
@@ -5540,6 +5551,7 @@ async function detectApi(){
 async function fetchServiceStatus(){const data=await detectApi();return data||{maintenance:{active:false},bypass:false}}
 function maintenanceTime(v){if(!v)return'';return String(v).replace('T',' ').slice(0,16)}
 function renderMaintenance(m={},service={}){
+  window.PersonalHideout?.destroy();
   const period=[maintenanceTime(m.startAt),maintenanceTime(m.endAt)].filter(Boolean).join(' ~ ');
   const local=loadUser();
   const nickname=service.user?.nickname||local?.nickname||'';
@@ -5685,7 +5697,7 @@ async function init(){
   if((hasCatalogSnapshot||packPending)&&cardTask&&packTask)void refreshStartupCatalog(runId,cardTask,packTask);
   if(authenticated)void loadStartupOptionalFeatures(runId);
 }
-function renderLogin(){window.SoopWatchConsent?.close();resetUniqueAdvancementFeatureState();stopPrisonWatch();document.body.classList.remove('prison-locked');if(window.lobbyBgm){try{window.lobbyBgm.stop()}catch(_){}}app.innerHTML=`<div class="login-wrap"><div class="login-box game-panel player-login-box"><img src="assets/ui/brand/reverse-call-20261016/icon-512.png" class="login-logo" alt="리버스콜"><p class="eyebrow">REVERSE CALL COLLECTION GAME</p><h1>리버스콜 로그인</h1><div class="logged-out-notice"><span>로그아웃 상태</span><p>기존 계정은 아래에 개인키를 입력하면 다시 접속할 수 있습니다.</p></div><div class="field key-login-field"><label for="key">기존 계정으로 로그인</label><input id="key" autocomplete="off" autocapitalize="characters" placeholder="CN-XXXX-XXXX-XXXX"></div><button class="btn" id="login">개인키로 로그인</button><p class="login-help">개인키를 분실했다면 운영팀에 재발급을 요청하세요.</p><div class="login-divider"><span>처음 이용하시나요?</span></div><div class="field"><label for="nickname">신규 닉네임</label><input id="nickname" maxlength="20" placeholder="PLAY DK 닉네임 등록"></div><button class="btn secondary" id="start">새 계정 만들기</button></div></div>`;document.getElementById('start').onclick=async()=>{const nickname=document.getElementById('nickname').value.trim();if(!nickname)return alert('닉네임을 입력해주세요.');if(!API_MODE){alert('서버 연결이 없어 계정을 생성할 수 없습니다. 새로고침 후 다시 시도해주세요.');return renderStartupRecovery('서버 연결이 확인되지 않아 계정 생성을 중단했습니다.')}try{const d=await apiRequest('auth/register',{method:'POST',body:JSON.stringify({nickname})});persistPlayerToken(d.token);const user=apiUserToLocal(d.user,d.privateKey);saveUser(user);applyPrisonStatus({incarcerated:false});await refreshCardCatalogForCurrentViewer();await syncUniqueAdvancementFeatureState();renderCreated(user)}catch(e){alert(e.message)}};document.getElementById('login').onclick=async()=>{const key=document.getElementById('key').value.trim();if(!API_MODE){alert('서버 연결이 없어 로그인할 수 없습니다. 새로고침 후 다시 시도해주세요.');return renderStartupRecovery('서버 연결이 확인되지 않아 로그인을 중단했습니다.')}try{const normalizedKey=key.trim().toUpperCase();const d=await apiRequest('auth/login',{method:'POST',body:JSON.stringify({privateKey:normalizedKey})});persistPlayerToken(d.token);saveUser(apiUserToLocal(d.user,normalizedKey));applyPrisonStatus(d.prison||{incarcerated:false});if(isPrisonLocked())return renderLockedPrison();await refreshCardCatalogForCurrentViewer();await syncUniqueAdvancementFeatureState();if(d.maintenance&&!d.bypass)renderMaintenance(d.maintenance,{user:d.user});else{renderShell('buy');void completePendingPlaydkVerification()}}catch(e){alert(e.message)}};document.getElementById('key').onkeydown=e=>{if(e.key==='Enter')document.getElementById('login').click()};document.getElementById('nickname').onkeydown=e=>{if(e.key==='Enter')document.getElementById('start').click()}}
+function renderLogin(){window.PersonalHideout?.destroy();window.SoopWatchConsent?.close();resetUniqueAdvancementFeatureState();stopPrisonWatch();document.body.classList.remove('prison-locked');if(window.lobbyBgm){try{window.lobbyBgm.stop()}catch(_){}}app.innerHTML=`<div class="login-wrap"><div class="login-box game-panel player-login-box"><img src="assets/ui/brand/reverse-call-20261016/icon-512.png" class="login-logo" alt="리버스콜"><p class="eyebrow">REVERSE CALL COLLECTION GAME</p><h1>리버스콜 로그인</h1><div class="logged-out-notice"><span>로그아웃 상태</span><p>기존 계정은 아래에 개인키를 입력하면 다시 접속할 수 있습니다.</p></div><div class="field key-login-field"><label for="key">기존 계정으로 로그인</label><input id="key" autocomplete="off" autocapitalize="characters" placeholder="CN-XXXX-XXXX-XXXX"></div><button class="btn" id="login">개인키로 로그인</button><p class="login-help">개인키를 분실했다면 운영팀에 재발급을 요청하세요.</p><div class="login-divider"><span>처음 이용하시나요?</span></div><div class="field"><label for="nickname">신규 닉네임</label><input id="nickname" maxlength="20" placeholder="PLAY DK 닉네임 등록"></div><button class="btn secondary" id="start">새 계정 만들기</button></div></div>`;document.getElementById('start').onclick=async()=>{const nickname=document.getElementById('nickname').value.trim();if(!nickname)return alert('닉네임을 입력해주세요.');if(!API_MODE){alert('서버 연결이 없어 계정을 생성할 수 없습니다. 새로고침 후 다시 시도해주세요.');return renderStartupRecovery('서버 연결이 확인되지 않아 계정 생성을 중단했습니다.')}try{const d=await apiRequest('auth/register',{method:'POST',body:JSON.stringify({nickname})});persistPlayerToken(d.token);const user=apiUserToLocal(d.user,d.privateKey);saveUser(user);applyPrisonStatus({incarcerated:false});await refreshCardCatalogForCurrentViewer();await syncUniqueAdvancementFeatureState();renderCreated(user)}catch(e){alert(e.message)}};document.getElementById('login').onclick=async()=>{const key=document.getElementById('key').value.trim();if(!API_MODE){alert('서버 연결이 없어 로그인할 수 없습니다. 새로고침 후 다시 시도해주세요.');return renderStartupRecovery('서버 연결이 확인되지 않아 로그인을 중단했습니다.')}try{const normalizedKey=key.trim().toUpperCase();const d=await apiRequest('auth/login',{method:'POST',body:JSON.stringify({privateKey:normalizedKey})});persistPlayerToken(d.token);saveUser(apiUserToLocal(d.user,normalizedKey));applyPrisonStatus(d.prison||{incarcerated:false});if(isPrisonLocked())return renderLockedPrison();await refreshCardCatalogForCurrentViewer();await syncUniqueAdvancementFeatureState();if(d.maintenance&&!d.bypass)renderMaintenance(d.maintenance,{user:d.user});else{renderShell('buy');void completePendingPlaydkVerification()}}catch(e){alert(e.message)}};document.getElementById('key').onkeydown=e=>{if(e.key==='Enter')document.getElementById('login').click()};document.getElementById('nickname').onkeydown=e=>{if(e.key==='Enter')document.getElementById('start').click()}}
 let attendanceClaimInFlight = false;
 
 function attendanceFeedback(id, text, error = false) {

@@ -17,10 +17,90 @@
   const fallbackArt='/assets/responsive/ui/chief-supreme-commander-lobby-v1-1024.webp';
   const safeArt=value=>{try{const url=new URL(String(value||fallbackArt).replace(/\\/g,'/'),location.origin);return url.origin===location.origin&&/^\/(assets|preview)\//.test(url.pathname)?url.href:fallbackArt;}catch{return fallbackArt;}};
   const compact=n=>{if(Number(n)<0)return '−'+compact(-Number(n));const v=Math.max(0,Number(n)||0);return v>=1e12?(v/1e12).toLocaleString('ko-KR',{maximumFractionDigits:1})+'조':v>=1e8?(v/1e8).toLocaleString('ko-KR',{maximumFractionDigits:1})+'억':v>=1e4?(v/1e4).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만':v.toLocaleString('ko-KR');};
+  let plunderEnabled=false,serverStamp=0,serverOffset=0;
+  const plunderSeen=new Map();
+  const plunderKey=id=>'cnine:hideout-plunder-invite:'+id;
+  const serverTime=()=>Date.now()+serverOffset;
+  function updatePlunder(summary){
+    const stamp=Date.parse(summary.serverNow);
+    if(!Number.isFinite(stamp)||stamp<=serverStamp)return;
+    serverStamp=stamp;serverOffset=stamp-Date.now();
+    plunderEnabled=summary.hideoutPlunderEnabled===true;
+    global.dispatchEvent(new Event('cnine:plunder-schedule'));
+  }
+  function seenPlunder(id,day){
+    if(plunderSeen.get(id)===day)return true;
+    try{return localStorage.getItem(plunderKey(id))===day;}catch{return false;}
+  }
+  function bindPlunderInvite(host,getUser,navigate,signal){
+    const root=host.shadowRoot,dialog=root.getElementById('plunder-invite');
+    let timer,checking=false,invitation;
+    const userId=()=>{const u=getUser();return Number(u?.serverUserId||u?.id||u?.userId||0);};
+    const blocked=()=>document.hidden||document.body.classList.contains('prison-locked')||
+      root.querySelector('dialog[open]:not(#menu-dialog)')||document.querySelector('dialog[open],#modal.show,.modal.open,.battle-running');
+    const later=delay=>{clearTimeout(timer);if(!signal.aborted&&!document.hidden)timer=setTimeout(check,Math.max(100,delay));};
+    const close=()=>{if(dialog.open)dialog.close();invitation=null;};
+    async function check(){
+      clearTimeout(timer);
+      const id=userId();
+      if(invitation){
+        if(invitation.id!==id||!plunderEnabled||serverTime()>=invitation.endsAt)close();
+        else if(dialog.open){later(invitation.endsAt-serverTime());return;}
+      }
+      if(signal.aborted||checking||!plunderEnabled||!id||document.hidden)return;
+      checking=true;
+      try{
+        const {plunderWindow}=await import('/shared/hideout-plunder-v1.mjs');
+        const now=serverTime(),win=plunderWindow(now);
+        if(signal.aborted)return;
+        if(!win.open){later(win.nextStart-now);return;}
+        if(seenPlunder(id,win.day)){later(win.endsAt-now);return;}
+        if(blocked()){later(4000);return;}
+        const show=async()=>{
+          const ready=()=>!signal.aborted&&plunderEnabled&&userId()===id&&!blocked()&&
+            serverTime()<win.endsAt&&!seenPlunder(id,win.day);
+          if(!ready())return;
+          const token=localStorage.getItem('cnine_card_api_token')||sessionStorage.getItem('cnine_card_api_token');
+          if(!token)return;
+          const timeout=AbortSignal.timeout(12000);
+          const response=await fetch('/api/hideout/raid',{cache:'no-store',headers:{authorization:'Bearer '+token},signal:AbortSignal.any?AbortSignal.any([signal,timeout]):timeout});
+          if(!response.ok)return;
+          const state=await response.json();
+          if(!ready()||state.window?.day!==win.day||!state.window.open||state.now>=state.window.endsAt)return;
+          if(state.mine||!state.level||!state.durability){plunderSeen.set(id,win.day);return;}
+          const end=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(state.window.endsAt);
+          root.getElementById('plunder-invite-detail').textContent='한국시간 '+end+'까지 참가할 수 있습니다.'+(state.rules?.rewardsEnabled===false?' 이번 회차는 무보상 테스트입니다.':'');
+          dialog.showModal();
+          invitation={id,endsAt:state.window.endsAt};
+          plunderSeen.set(id,win.day);
+          try{localStorage.setItem(plunderKey(id),win.day);}catch{}
+        };
+        if(navigator.locks)await navigator.locks.request(plunderKey(id),{signal},show);
+        else await show();
+        later(seenPlunder(id,win.day)?win.endsAt-serverTime():60000);
+      }catch{later(60000);}finally{checking=false;}
+    }
+    dialog.querySelector('[data-plunder-later]').addEventListener('click',close,{signal});
+    dialog.querySelector('[data-plunder-enter]').addEventListener('click',()=>{
+      const active=invitation?.id===userId()&&serverTime()<invitation.endsAt&&plunderEnabled;
+      close();
+      if(active){
+        const menu=root.getElementById('menu-dialog');if(menu.open)menu.close();
+        Promise.resolve(navigate('hideoutPlunder')).catch(error=>global.alert(error.message));
+      }
+    },{signal});
+    dialog.addEventListener('close',()=>{invitation=null;},{signal});
+    global.addEventListener('cnine:plunder-schedule',()=>{host.refreshMenus();void check();},{signal});
+    document.addEventListener('visibilitychange',check,{signal});
+    global.addEventListener('pageshow',check,{signal});
+    signal.addEventListener('abort',()=>{clearTimeout(timer);close();},{once:true});
+    void check();
+  }
   class AdventureLobby extends HTMLElement{
     constructor(){super();this.attachShadow({mode:'open'});this.shadowRoot.innerHTML=template;this.model={};}
     connectedCallback(){
       ensureCodexFont();
+      if(global.hideoutPlunderSchedule)updatePlunder(global.hideoutPlunderSchedule);
       this.seasonPassVisible=false;
       const root=this.shadowRoot,scroller=root.querySelector('.lobby-body');this.lifecycle=new AbortController();
       const settings=this.navigationOptions||{},getUser=settings.getUser||(()=>global.loadUser?.()||{}),user=getUser();
@@ -40,6 +120,7 @@
         openSeasonPass:opener=>this.supportNavigation?.openSeasonPass(opener)
       });
       const supportSignal=this.lifecycle.signal;
+      bindPlunderInvite(this,getUser,settings.navigate||(id=>global.SoopketmonV21ExactShell.navigate(id)),supportSignal);
       void import('/js/server-support-v1.mjs?v=20261121-package-stars-v1').then(({mountServerSupportNavigation})=>{
         if(!supportSignal.aborted)this.supportNavigation=mountServerSupportNavigation({root,getUser,signal:supportSignal,onOpenMessages:()=>settings.navigate?settings.navigate('messages'):global.SoopketmonV21ExactShell.navigate('messages'),onSeasonPassVisibilityChange:visible=>{this.seasonPassVisible=visible;this.controls?.refreshMenus();}});
       }).catch(()=>{});
@@ -136,5 +217,5 @@
     disconnectedCallback(){this.lifecycle?.abort();this.layoutObserver?.disconnect();this.controls?.destroy();this.controls=null;}
   }
   customElements.define('soop-adventure-lobby',AdventureLobby);
-  global.SoopAdventureLobby=Object.freeze({create(options={}){const element=global.document.createElement('soop-adventure-lobby');element.navigationOptions=options;return element;}});
+  global.SoopAdventureLobby=Object.freeze({updatePlunder,get plunderEnabled(){return plunderEnabled;},create(options={}){const element=global.document.createElement('soop-adventure-lobby');element.navigationOptions=options;return element;}});
 })(window);

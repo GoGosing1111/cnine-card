@@ -1,4 +1,13 @@
 /* Live data bindings and shared navigation around the approved lobby. */
+.plunder-invite{position:fixed;inset:0;width:min(400px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:0;overflow:auto;border:1px solid #51677b;border-radius:5px;background:#14283c;color:#f0f5fa;font-family:var(--lobby-font);box-shadow:0 16px 60px #03081099}
+.plunder-invite::backdrop{background:#050f1bd1}
+.plunder-invite-art{height:102px;background:#1c3248 url('/assets/ui/personal-hideout-20261116/raid-entry-v2.webp') center 38%/cover no-repeat}
+.plunder-invite-body{padding:20px}
+.plunder-invite h2{margin:0;font-size:clamp(19px,4vw,24px);line-height:1.3;word-break:keep-all}
+.plunder-invite p{margin:10px 0 20px;color:#c4d3de;line-height:1.6;word-break:keep-all}
+.plunder-invite-actions{display:flex;justify-content:flex-end;gap:8px}
+.plunder-invite-actions button{min-height:44px;padding:8px 18px;border:1px solid #556d80;border-radius:3px;background:#21384d;color:#e4edf5;font-weight:700}
+.plunder-invite-actions [data-plunder-enter]{background:#cbea94;border-color:#cbea94;color:#19241a}
 :host{font-family:var(--lobby-font);color:var(--ink);background:#09131b}
 .lobby-body{height:100%;width:100%;overflow:auto;background:transparent}
 .lobby{height:100%;min-height:760px}

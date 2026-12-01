@@ -38,7 +38,7 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   if(testMode)await db.p('INSERT INTO app_meta(key,value) VALUES(?,?)',HIDEOUT_PLUNDER_MODE_KEY,'TEST').run();
   else db.env.HIDEOUT_PLUNDER_ENABLED='1';
   await prepareRaidWallet(db);
-  let now=opening,dropReply=true;const attacks=[],consoleErrors=[];
+  let now=opening,dropReply=true,joinRequests=0;const attacks=[],consoleErrors=[];
   const deps={...db.deps,now:()=>now,pvpDeckSnapshot:async(_env,id)=>cards.map(c=>({...c,base_power:id===7?2000000:100000})),battleSettings:async()=>({}),cardBattlePower:c=>c.base_power,
     loadPetBattleSnapshot:async()=>null,releasedMercenarySnapshot:async()=>null,createPvpBattleV2};
   for(const id of [7,8]){
@@ -55,6 +55,8 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-unsafe-swiftshader']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:width>800?960:844},isMobile:width<800,hasTouch:width<800,serviceWorkers:'block'});
+  now=opening-300000;
+  await page.clock.install({time:new Date(now)});
   page.setDefaultTimeout(22000);
   page.on('pageerror',e=>consoleErrors.push(e.message));
   page.on('dialog',d=>d.accept());
@@ -66,6 +68,8 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
     const req=route.request(),url=new URL(req.url());if(url.origin!==origin)return route.abort();
     if(url.pathname.startsWith('/api/')){
       const endpoint=url.pathname.slice(5);
+      if(endpoint==='shell/summary')return route.fulfill({json:{...shells[endpoint],hideoutPlunderEnabled:true,serverNow:new Date(now).toISOString()}});
+      if(endpoint==='hideout/raid/join')joinRequests++;
       if(!endpoint.startsWith('hideout'))return route.fulfill({json:shells[endpoint]||{visible:false,enabled:false,items:[],profiles:[],cards:[],loadouts:[],settings:{}}});
       const request=new Request(url,{method:req.method(),headers:{...req.headers(),origin},...(req.postData()?{body:req.postData()}:{})});
       const response=await (endpoint.startsWith('hideout/raid')?handleHideoutPlunder:handlePersonalHideout)({path:endpoint,env:db.env,deps,request});
@@ -98,7 +102,16 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   assert(icons.every(i=>i.icon===i.route&&i.fits&&i.loaded));assert.equal(new Set(icons.map(i=>i.icon)).size,icons.length);
   const iconOutput=process.env.HIDEOUT_ICON_QA_OUTPUT;
   if(iconOutput){await mkdir(iconOutput,{recursive:true});await menu.screenshot({path:path.join(iconOutput,'보상-메뉴-'+width+'.png')});}
-  await lobby.locator('#close-menu').click();
+  await lobby.locator('#menu-categories [data-category="pvp"]').click();
+  const pvpEntry=menu.locator('.menu-result[data-route="hideoutPlunder"]');
+  await pvpEntry.getByText('은신처 약탈전',{exact:true}).waitFor();
+  await pvpEntry.locator('img[data-tactical-icon="hideoutPlunder"]').evaluate(img=>img.decode());
+  if(iconOutput)await menu.screenshot({path:path.join(iconOutput,'PvP-메뉴-'+width+'.png')});
+  await pvpEntry.click();
+  const dialog=page.locator('.ph-raid-dialog[open]'),button=name=>dialog.locator('[data-raid="'+name+'"]');
+  await dialog.getByText('개시 전',{exact:true}).waitFor();
+  assert.equal(await page.locator('#plunder-invite[open]').count(),0);
+  await button('close').click();
   await lobby.locator('.hideout-shortcut img[data-tactical-icon="hideout"]').waitFor();
   await lobby.locator('.hideout-shortcut').click();
   await entry.locator('img').evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Missing raid icon');});
@@ -111,7 +124,6 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await page.locator('.ph-defense-sources summary').click();
   assert.match(await page.locator('.ph-defense-sources dl').innerText(),/1\.75%/);
   await entry.click();
-  const dialog=page.locator('.ph-raid-dialog[open]'),button=name=>dialog.locator('[data-raid="'+name+'"]');
   if(testMode){
     await dialog.getByRole('heading',{name:'무보상 테스트'}).waitFor();
     assert.equal(await dialog.locator('.raid-reward-preview .ph-raid-goods').count(),0);
@@ -119,11 +131,30 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await button('rules').click();await dialog.getByText('진영 배정',{exact:true}).waitFor();
   if(testMode)assert.match(await dialog.locator('.ph-raid-rules').innerText(),/창고 부품이 이동하지 않습니다/);
   await button('rules').click();
-  await button('join').click();
+  await button('close').click();
+  now=opening;
+  await page.clock.fastForward(300050);
+  const invite=lobby.locator('#plunder-invite[open]');
+  await invite.waitFor();
+  assert.equal(joinRequests,0);
+  assert.equal(await invite.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  if(testMode)assert.match(await invite.innerText(),/무보상 테스트/);
+  if(iconOutput)await invite.screenshot({path:path.join(iconOutput,'시작-팝업-'+width+'.png')});
+  if(width<800)await invite.getByRole('button',{name:'참가하기'}).click();
+  else{
+    await invite.getByRole('button',{name:'나중에'}).click();
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await nav.locator('[data-category="all"]').click();
+    await lobby.locator('#menu-categories [data-category="pvp"]').click();
+    await pvpEntry.click();
+    assert.equal(await invite.count(),0);
+  }
   if(testMode)await dialog.getByText(/창고 부품은 그대로 보관됩니다/).waitFor();
   await button('cancel-join').click();
+  assert.equal(joinRequests,0);
   await button('join').click();await button('confirm-join').click();
   const attack=button('attack');await attack.waitFor();
+  assert.equal(joinRequests,1);
   await dialog.getByLabel('청팀 1명 0점').waitFor();await dialog.getByLabel('홍팀 1명 0점').waitFor();
   assert.equal(await dialog.locator('[data-scout-piece]').count(),3);
   assert.equal(await dialog.locator('[data-scout-piece="turret"] > span').evaluate(el=>el.style.transform),width>800?'scaleX(-1)':'scaleX(1)');
@@ -195,4 +226,45 @@ for(const width of [1440,390])test('lobby to raid, recorded battle, recovered lo
   await entry.waitFor({state:'detached'});
   await page.locator('[data-ph-action="edit"]').waitFor();
   assert.deepEqual(consoleErrors.filter(e=>/hideout|plunder|DefenderFurniture/i.test(e)),[]);
+});
+
+test('standalone navigation respects raid availability, dismissal, account and end time',async t=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block'});
+  page.setDefaultTimeout(8000);
+  const endsAt=opening+90*60000;
+  let enabled=false,level=1,mine=null,reads=0,now=opening+10000;
+  await page.clock.install({time:new Date(now)});
+  await page.addInitScript(()=>{localStorage.setItem('cnine_card_api_token','local-account');if(!localStorage.getItem('cnine_card_user_v10'))localStorage.setItem('cnine_card_user_v10',JSON.stringify({serverUserId:7}));});
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin)return route.abort();
+    if(url.pathname==='/invite-check')return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html lang="ko"><meta charset="utf-8"><main></main><script defer src="/js/soopketmon-v21-exact-shell-adapter.js" data-enabled="false"></script><script defer src="/js/adventure-lobby-v2107.js"></script><script defer src="/js/adventure-navigation-standalone.js" data-route="inventory"></script></html>'});
+    if(url.pathname==='/api/shell/summary')return route.fulfill({json:{hideoutPlunderEnabled:enabled,serverNow:new Date(now).toISOString()}});
+    if(url.pathname==='/api/hideout/raid'){
+      reads++;
+      return route.fulfill({json:{now,window:{day,open:true,endsAt},level,durability:100,mine,rules:{rewardsEnabled:false}}});
+    }
+    if(url.pathname.startsWith('/api/'))return route.fulfill({json:{}});
+    const file=url.pathname.slice(1),body=await staticFile(file);
+    return route.fulfill({status:body?200:404,body:body||'',contentType:mime[path.extname(file)]||'application/octet-stream'});
+  });
+  const invite=page.locator('#plunder-invite[open]');
+  const load=async()=>{await page.goto(origin+'/invite-check',{waitUntil:'networkidle'});};
+  await load();
+  assert.equal(reads,0);
+  enabled=true;level=0;
+  await load();assert.equal(reads,1);assert.equal(await invite.count(),0);
+  level=1;mine={id:7};
+  await load();assert.equal(reads,2);assert.equal(await invite.count(),0);
+  mine=null;
+  await load();await invite.waitFor();await invite.getByRole('button',{name:'나중에'}).click();
+  await load();assert.equal(reads,3);assert.equal(await invite.count(),0);
+  await page.evaluate(()=>localStorage.setItem('cnine_card_user_v10',JSON.stringify({serverUserId:8})));
+  now=endsAt-60000;
+  await load();await invite.waitFor();assert.equal(reads,4);
+  await page.clock.fastForward(60050);
+  await invite.waitFor({state:'detached'});
+  assert.equal(reads,4);
 });
