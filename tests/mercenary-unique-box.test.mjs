@@ -4,6 +4,9 @@ import {MERCENARY_UNIQUE_TIER1_BOX as box} from '../shared/mercenary-unique-box-
 import {UNIQUE_MERCENARY_EQUIPMENT} from '../shared/mercenary-unique-equipment-v1.mjs';
 import {ensureMercenaryUniqueBoxCatalog, grantMercenaryUniqueBox, openMercenaryUniqueBox} from '../functions/_mercenary_unique_box.js';
 import {cnineStreamerBoxFixture} from './helpers/cnine-streamer-box-fixture.mjs';
+import {auctionLiveFixture} from './helpers/auction-live-fixture-20261103.mjs';
+import {auctionAssetDebit} from '../functions/_auction_user_assets.js';
+import {cacheRuntimeData} from '../functions/_runtime_data_cache.js';
 
 async function fixture(t) {
   const f = await cnineStreamerBoxFixture(t);
@@ -77,6 +80,54 @@ test('two requests for the final box create one instance, and another account ca
   await assert.rejects(openMercenaryUniqueBox(f.env, {id:2}, {requestId:receipt.requestId}), {code:'JOINT_REQUEST_CONFLICT'});
   assert.deepEqual(await f.awarded(), [receipt.reward.code]);
   assert.equal(await f.quantity(box.code), 0);
+});
+
+test('PostgreSQL rejects auction escrow for an actual box reward regardless of the submitted provenance', async t => {
+  const f = await fixture(t);
+  await f.grant(1);
+  const {requestId} = await f.open(crypto.randomUUID(), () => 0);
+  const instance = await f.one('SELECT id,source_type,source_id FROM user_equipment_instances WHERE user_id=1');
+  assert.equal(instance.source_id, box.code);
+  const listing = {kind:'EQUIPMENT', ref:String(instance.id), tradeable:true, provenance:{source_type:'ADMIN'}};
+  await assert.rejects(auctionAssetDebit(f.env, 1, listing, 1, requestId), {status:409});
+  assert.equal((await f.one('SELECT COUNT(*) n FROM user_equipment_instances WHERE user_id=1')).n, 1);
+});
+
+test('auction catalog and registration use the origin of each copy, including older eligible duplicates', async t => {
+  const f = await auctionLiveFixture(t), seller = 2, piece = box.equipment[0];
+  delete f.deps.catalog;
+  delete f.deps.hostGuards;
+  cacheRuntimeData(f.env, 'auction-companion-catalog-v1', {mercenaries:[], pets:[]});
+  f.sql.exec(`CREATE TABLE character_equipment_items(id INTEGER PRIMARY KEY,code TEXT,name TEXT,rarity TEXT,image_url TEXT,is_active INTEGER,is_public INTEGER);
+    CREATE TABLE cards_effective_v1210(id TEXT,title TEXT,rarity TEXT,image_url TEXT,is_active INTEGER,card_status TEXT);
+    CREATE TABLE character_garage_items(id INTEGER,code TEXT,name TEXT,rarity TEXT,image_url TEXT,is_active INTEGER,is_public INTEGER);
+    ALTER TABLE inventory_items ADD COLUMN image_url TEXT;
+    ALTER TABLE inventory_items ADD COLUMN sort_order INTEGER;`);
+  f.sql.prepare('INSERT INTO character_equipment_items VALUES(40,?,?,?,?,1,1)').run(piece.code,piece.name,'UNIQUE',piece.image);
+  const insert = f.sql.prepare('INSERT INTO user_equipment_instances(id,user_id,equipment_id,source_type,source_id) VALUES(?,2,40,?,?)');
+  insert.run(2001, 'ADMIN', null);
+  insert.run(2002, 'SUPPLY_BOX', box.code);
+  const visible = async () => {
+    const result = await f.route(seller,'catalog');
+    assert.equal(result.status,200);
+    return result.body.assets.filter(a => a.kind === 'EQUIPMENT').map(a => a.ref);
+  };
+  const host = id => f.route(seller,'host',{kind:'EQUIPMENT',ref:String(id),quantity:1,startPrice:1,requestId:f.requestId()});
+  const tickets = () => f.row("SELECT quantity FROM cnine_user_inventory WHERE user_id=2 AND item_code='AUCTION_HOST_TICKET'").quantity;
+  assert.deepEqual(await visible(), ['2001']);
+  assert.equal((await host(2002)).status, 409);
+  assert.equal(tickets(),10);
+  assert.equal((await host(2001)).status, 200);
+  assert.equal(tickets(),9);
+  assert.deepEqual(await visible(), []);
+  assert.equal(f.row('SELECT COUNT(*) n FROM user_equipment_instances WHERE id=2002').n,1);
+  insert.run(2003,'SUPPLY_BOX','OTHER_BOX');
+  assert.deepEqual(await visible(), ['2003']);
+  const debit=await auctionAssetDebit(f.env,seller,{kind:'EQUIPMENT',ref:'2003',tradeable:true},1,f.requestId());
+  f.sql.prepare('UPDATE user_equipment_instances SET source_id=? WHERE id=2003').run(box.code);
+  await assert.rejects(f.env.DB.batch(debit.statements));
+  assert.equal(f.row('SELECT COUNT(*) n FROM user_equipment_instances WHERE id=2003').n,1);
+  assert.deepEqual(await visible(), []);
 });
 
 test('the mercenary equipment room lists the new +0 item and can equip it', async t => {

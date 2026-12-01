@@ -17,7 +17,7 @@ export function openMercenaryUniqueBox({host, userId, token, apiRequest, ownedQu
       <p>새벽별 장비 ${box.equipment.length}종 중 <strong>1개</strong> 획득 · 각 ${odds}</p>
       <ul class="gear-box-pool">${box.equipment.map(piece =>
         `<li><img src="${piece.image}" alt=""><span>${piece.name}</span></li>`).join('')}</ul>
-      <small>보유 ${Number(ownedQuantity).toLocaleString('ko-KR')}개</small>
+      <small>보유 ${Number(ownedQuantity).toLocaleString('ko-KR')}개 · 획득 장비는 경매 등록 불가</small>
     </section><p class="gear-box-status" role="status" aria-live="polite"></p>
     <button type="button" class="cn-ui-button primary" data-box-open>${pending ? '이전 개봉 결과 확인' : '상자 1개 열기'}</button></div></div>`;
   const button = dialog.querySelector('[data-box-open]');

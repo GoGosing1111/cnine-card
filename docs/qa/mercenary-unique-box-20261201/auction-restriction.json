@@ -1,0 +1,16 @@
+{
+  "base": "7cd1def107ed2cb724daace98184d8445f610434",
+  "scope": "상자에서 개봉한 개별 장비의 경매 등록 제한과 개봉 전 안내",
+  "tests": [
+    "tests/mercenary-unique-box.test.mjs",
+    "tests/auction-user-20261103.test.mjs",
+    "tests/auction-user-postgres-20261103.test.mjs",
+    "tests/auction-live-20261103.test.mjs"
+  ],
+  "verified": [
+    "동일한 장비를 여러 개 보유할 때 경매에 등록 가능한 획득처의 장비를 표시",
+    "개봉 보상 등록 거부 시 개최 티켓과 장비 수량 보존",
+    "등록 직전 획득처가 달라진 장비의 차감 롤백",
+    "PC 웹, 모바일 웹, 원스토어 H5에서 개봉 전 경매 등록 제한 문구 확인"
+  ]
+}

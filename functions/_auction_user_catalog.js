@@ -8,7 +8,7 @@ import {readJokroPackOwners} from './_mercenary_jokro_access.js';
 import {JINMU_CODE,jinmuAccountAllowed} from '../shared/mercenary-jinmu-v1.mjs';
 import {JOKRO_CODE,jokroAccountAllowed} from '../shared/mercenary-jokro-v1.mjs';
 import {RANKED_SERIES_RULES} from '../shared/ranked-series-v1.mjs';
-import {auctionMetaSelectionContains,auctionMercenarySelected} from './_auction_user_assets.js';
+import {auctionEquipmentSourceAllowedSql,auctionMetaSelectionContains,auctionMercenarySelected} from './_auction_user_assets.js';
 import {readAuctionPolicy,auctionAssetBlocked} from './_auction_user_policy.js';
 import {isEvolutionOutput} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {AUCTION_TICKET} from '../shared/auction-user-policy-v1.mjs';
@@ -55,7 +55,13 @@ export async function auctionOwnedCatalog(env,user,{includeBlocked=false}={}){
  const defs=new Map(catalog.map(d=>[d.kind+':'+d.ref,d])),meta=new Map(metas.map(m=>[m.key,parse(m.value)])),out=[];
  const v2=meta.get(`mercenary_equipment_v2:${uid}`);
  const excluded=[...new Set((v2?Object.values(v2.loadouts).flatMap(modes=>Object.values(modes).flatMap(slots=>Object.values(slots))):['PVE','PVP'].flatMap(mode=>Object.values(meta.get(`mercenary_equipment_v1:${uid}:${mode}`)?.slots||{}))).filter(Boolean).map(String))];
- const gear=await result(p(`SELECT e.* FROM character_equipment_items c JOIN user_equipment_instances e ON e.id=(SELECT b.id FROM user_equipment_instances b WHERE b.user_id=? AND b.equipment_id=c.id AND NOT EXISTS(SELECT 1 FROM equipment_forge_states_v1 f WHERE f.instance_id=b.id) AND NOT EXISTS(SELECT 1 FROM user_equipment_loadout l WHERE l.instance_id=b.id) AND NOT EXISTS(SELECT 1 FROM app_meta m WHERE m.key=('equipment_polish_instance_v1:' || CAST(b.user_id AS TEXT) || ':' || CAST(b.id AS TEXT))) ${excluded.length?'AND CAST(b.id AS TEXT) NOT IN ('+excluded.map(()=>'?').join(',')+')':''} ORDER BY b.id DESC LIMIT 1) WHERE c.is_active=1 AND c.is_public=1`,uid,...excluded).all());
+ const gear=await result(p(`SELECT e.* FROM character_equipment_items c JOIN user_equipment_instances e ON e.id=(
+   SELECT b.id FROM user_equipment_instances b WHERE b.user_id=? AND b.equipment_id=c.id AND ${auctionEquipmentSourceAllowedSql}
+   AND NOT EXISTS(SELECT 1 FROM equipment_forge_states_v1 f WHERE f.instance_id=b.id)
+   AND NOT EXISTS(SELECT 1 FROM user_equipment_loadout l WHERE l.instance_id=b.id)
+   AND NOT EXISTS(SELECT 1 FROM app_meta m WHERE m.key=('equipment_polish_instance_v1:' || CAST(b.user_id AS TEXT) || ':' || CAST(b.id AS TEXT)))
+   ${excluded.length?'AND CAST(b.id AS TEXT) NOT IN ('+excluded.map(()=>'?').join(',')+')':''}
+   ORDER BY b.id DESC LIMIT 1) WHERE c.is_active=1 AND c.is_public=1`,uid,...excluded).all());
  const inMeta=(kind,ref)=>keys.some(key=>v2&&key.startsWith('mercenary_equipment_v1:')?false:key.includes('loadout')||key.includes('roster')||key.startsWith('mercenary_equipment')?auctionMetaSelectionContains(kind,key,meta.get(key),ref):false);
  const add=(kind,ref,quantity,extra={})=>{const d=defs.get(kind+':'+ref);if(!d)return;const a={...d,quantity:safeQuantity(quantity),...extra};if(auctionAssetBlocked(policy,a)){a.tradeable=false;a.blockedReason||='운영자 지정 경매 금지 품목';}if(a.quantity>0&&(includeBlocked||a.tradeable))out.push(a);};
  for(const c of cards)add('CARD',c.card_id,Number(c.quantity)-(decks.some(d=>selected(parse(d.card_ids),c.card_id))?1:0));

@@ -3,6 +3,7 @@ import {garageOwnershipRemoval} from './_garage_tuning.js';
 import {jointInventoryChange} from './_joint_transactions.js';
 import {isEvolutionOutput} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {AUCTION_TICKET,AUCTION_ASSET_TYPES} from '../shared/auction-user-policy-v1.mjs';
+import {MERCENARY_UNIQUE_TIER1_BOX} from '../shared/mercenary-unique-box-v1.mjs';
 import {RANKED_SERIES_RULES} from '../shared/ranked-series-v1.mjs';
 import {COMPANION_RELEASE} from '../shared/companion-loadout-v2.mjs';
 import {mercenaryModeAllowed} from '../shared/mercenary-eunseol-v1.mjs';
@@ -27,6 +28,8 @@ export function auctionMercenarySelected(legacy,pvp,dual,ranked,ref){
  })||contains(ranked?.codes||[],ref);
 }
 const p=(DB,sql,...args)=>DB.prepare(sql).bind(...args);
+// Evaluated on a single owned instance, including when choosing a representative of several identical pieces.
+export const auctionEquipmentSourceAllowedSql = `(COALESCE(source_type,'') <> 'SUPPLY_BOX' OR COALESCE(source_id,'') <> '${MERCENARY_UNIQUE_TIER1_BOX.code}')`;
 export const auctionRowLock=(DB,sql,...args)=>DB.dialect==='postgres'?[p(DB,sql+' FOR UPDATE',...args)]:[];
 function metaGuard(DB,key,raw){const token=crypto.randomUUID();return [jointGuard(DB,token,raw===null?'NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)':'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',raw===null?[key]:[key,raw]),jointGuardEnd(DB,token)];}
 function guarded(DB,predicate,args,statements){const token=crypto.randomUUID();return [jointGuard(DB,token,predicate,args),...statements,jointGuardEnd(DB,token)];}
@@ -116,9 +119,13 @@ export async function auctionAssetDebit(env,userId,definition,quantity,reference
     statements.push(...await petChange(DB,userId,ref,-quantity));
   }else if(kind==='EQUIPMENT'){
     if(quantity!==1)fail('장비는 한 번에 1개씩 등록하세요.');
-    const row=await p(DB,'SELECT * FROM user_equipment_instances WHERE user_id=? AND id=?',userId,ref).first();if(!row)fail('보유 장비를 찾을 수 없습니다.');
+    const eligible = `SELECT * FROM user_equipment_instances WHERE user_id=? AND id=? AND ${auctionEquipmentSourceAllowedSql}`;
+    const row = await p(DB,eligible,userId,ref).first();
+    if (!row) fail('경매에 등록할 수 있는 보유 장비가 아닙니다.');
     const token=crypto.randomUUID();statements.push(...await protectedLoadouts(DB,userId,kind,ref));
-    statements.push(jointGuard(DB,token,`EXISTS(SELECT 1 FROM user_equipment_instances WHERE user_id=? AND id=?) AND NOT EXISTS(SELECT 1 FROM user_equipment_loadout WHERE instance_id=?) AND NOT EXISTS(SELECT 1 FROM equipment_forge_states_v1 WHERE instance_id=?) AND NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)`,[userId,ref,ref,ref,`equipment_polish_instance_v1:${userId}:${ref}`]),p(DB,'DELETE FROM user_equipment_instances WHERE user_id=? AND id=?',userId,ref),jointGuardEnd(DB,token));
+    statements.push(...auctionRowLock(DB,'SELECT id FROM user_equipment_instances WHERE user_id=? AND id=?',userId,ref),
+      jointGuard(DB,token,`EXISTS(${eligible}) AND NOT EXISTS(SELECT 1 FROM user_equipment_loadout WHERE instance_id=?) AND NOT EXISTS(SELECT 1 FROM equipment_forge_states_v1 WHERE instance_id=?) AND NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)`,[userId,ref,ref,ref,`equipment_polish_instance_v1:${userId}:${ref}`]),
+      p(DB,'DELETE FROM user_equipment_instances WHERE user_id=? AND id=?',userId,ref),jointGuardEnd(DB,token));
     asset.instance=row;
   }else if(kind==='VEHICLE'){
     if(quantity!==1)fail('이동수단은 한 번에 1개씩 등록하세요.');
