@@ -1,7 +1,7 @@
 import {readPackageCoinAccounting,packageCoinGuardStatements} from './_package_coin_accounting.js';
 import {planPackageGuaranteeNotice,packageGuaranteeNoticeStatements} from './_support_package_guarantee_notice.js';
 import {supportPackageOffersAt,LIMITED_SHARD,supportPackageOrderOffer,supportPackageOrderProduct,supportPackageQuantityValid,supportPackageClientAllowed,supportPackageSummary,supportPackageEventDeadline,supportPackageSalesOpen} from '../shared/support-package-v1.mjs';
-import {SUPPORT_PACKAGE_BONUS_CODE,supportPackageBonusKey,supportPackageBonusState,supportPackageWithBonus,supportPackageHasBonus,supportPackageAdvanceBonus} from '../shared/support-package-v1.mjs';
+import {SUPPORT_PACKAGE_BONUS_CODE,SUPPORT_PACKAGE_CUBE_500,supportPackageBonusKey,supportPackageBonusState,supportPackageWithBonus,supportPackageHasBonus,supportPackageAdvanceBonus} from '../shared/support-package-v1.mjs';
 import {supportAccountEligible,supportBenefits,canManageSupport} from '../shared/server-support-v1.mjs';
 import {passSubscription} from '../shared/supporter-season-pass-v1.mjs';
 import {readSupportRecord} from './_supporter_benefits.js';
@@ -61,6 +61,7 @@ export async function issuePackage(env,user,body,now=Date.now()){
  // Keep the original request signature for retries from clients predating product selection.
  const signature=body.productCode===undefined?(quantity===1?[id]:[id,quantity]):[id,quantity,body.productCode];
  if(body.eventCode!==undefined)signature.push(body.eventCode);
+ if(body.quotedPriceWon!==undefined)signature.push(body.quotedPriceWon);
  const payload=JSON.stringify(signature);
  const previous=await receipt(env,key,payload);if(previous)return applicationResult(env,id,previous,now);
  if(!supportPackageSalesOpen(now))fail('CLOSED','패키지 판매가 종료되었습니다. 기존 신청은 운영자가 확인 후 처리합니다.',410);
@@ -71,6 +72,9 @@ export async function issuePackage(env,user,body,now=Date.now()){
  const selected=old?supportPackageOrderOffer(old.order):offers.find(offer=>offer.code===(body.productCode??offers[0].code));
  if(!selected)fail('PRODUCT','구매할 패키지를 다시 선택해 주세요.');
  if(body.eventCode!==undefined&&body.eventCode!==selected.eventCode)fail('OFFER_CHANGED','이벤트 구성이 변경되었습니다. 현재 구성을 확인한 뒤 다시 신청해 주세요.',409);
+ // Older screens show a single unit price for bulk orders of an unknown product.
+ if(!old&&(selected.code===SUPPORT_PACKAGE_CUBE_500.code||body.quotedPriceWon!==undefined)&&body.quotedPriceWon!==selected.priceWon*quantity)
+   fail('OFFER_CHANGED','게임을 새로고침한 뒤 패키지의 금액과 수량을 확인해 주세요.',409);
  await deleteExpiredSupportMessages(env,now,id);await ensureJointAtomicSchema(env);
  const order=old?.order||{version:1,quantity,id:id+'_'+body.requestId,userId:id,nickname:account.nickname,product:selected,status:'PENDING',revision:0,createdAt:now,eligibleUntil:support.state.endsAt};
  const product=await quotePackage(env,order);if(!product)fail('PRODUCT','신청 시점의 상품 구성을 확인해야 합니다.',409);
@@ -110,7 +114,7 @@ export async function processPackage(env,admin,body,now=Date.now()){
  const target=await env.DB.prepare('SELECT id,nickname,status FROM users WHERE id=?').bind(order.userId).first();if(!target||grant&&target.status!=='ACTIVE')fail('TARGET','현재 지급할 수 없는 계정입니다.',409);
  if(grant){await ensureLimitedShardCatalog(env);if(product.items.some(item=>item.code==='EMPEROR_ENERGY'))await ensureEmperorEnergyCatalog(env);if(product.items.some(item=>item.code==='WEAPON_ENHANCEMENT_SCROLL'))await ensureForgeScrollCatalog(env);}
  await ensureJointAtomicSchema(env);
- const coinAccounting=grant?await readPackageCoinAccounting(env,order.userId):null;
+ const coinAccounting=grant&&BigInt(product.coins)>0n?await readPackageCoinAccounting(env,order.userId):null;
  const guaranteeNotice=nextBonus?await planPackageGuaranteeNotice(env,{userId:order.userId,productCode:product.code,paidPurchases:nextBonus.paidPurchases,orderId:order.id,now}):null;
  const next={...order,...(grant?{fulfillment:product}:{}),status:grant?'FULFILLED':'REJECTED',revision:order.revision+1,processedAt:now,processedBy:Number(admin.id),note:body.note.trim()},result={ok:true,order:next,replayed:false};
  const DB=env.DB,token=crypto.randomUUID(),tokens=[],p=(sql,...a)=>DB.prepare(sql).bind(...a),guard=(test,args)=>{const t=token+tokens.length;tokens.push(t);return jointGuard(DB,t,test,args);};
@@ -123,10 +127,12 @@ export async function processPackage(env,admin,body,now=Date.now()){
     bonusProgress.raw===null?guard('NOT EXISTS(SELECT 1 FROM app_meta WHERE key=?)',[bonusProgress.key]):guard('EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',[bonusProgress.key,bonusProgress.raw]),
     p('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP',bonusProgress.key,JSON.stringify(nextBonus))
    ]:[]),
-   ...packageCoinGuardStatements(env,order.userId,coinAccounting,{grant:product.coins,orderId:order.id}),
-   guard('EXISTS(SELECT 1 FROM users WHERE id=? AND status=? AND coin>=0 AND coin<=CAST(? AS BIGINT))',[order.userId,'ACTIVE',(9223372036854775807n-BigInt(product.coins)).toString()]),
-   p('UPDATE users SET coin=coin+CAST(? AS BIGINT) WHERE id=?',String(product.coins),order.userId),
-   p('INSERT INTO coin_logs(user_id,change_amount,balance_after,reason) SELECT id,?,coin,? FROM users WHERE id=?',product.coins,'시즌패스 패키지 구매 '+order.id,order.userId),
+   ...(coinAccounting?[
+    ...packageCoinGuardStatements(env,order.userId,coinAccounting,{grant:product.coins,orderId:order.id}),
+    guard('EXISTS(SELECT 1 FROM users WHERE id=? AND status=? AND coin>=0 AND coin<=CAST(? AS BIGINT))',[order.userId,'ACTIVE',(9223372036854775807n-BigInt(product.coins)).toString()]),
+    p('UPDATE users SET coin=coin+CAST(? AS BIGINT) WHERE id=?',String(product.coins),order.userId),
+    p('INSERT INTO coin_logs(user_id,change_amount,balance_after,reason) SELECT id,?,coin,? FROM users WHERE id=?',product.coins,'시즌패스 패키지 구매 '+order.id,order.userId)
+   ]:[guard('EXISTS(SELECT 1 FROM users WHERE id=? AND status=?)',[order.userId,'ACTIVE'])]),
    ...product.items.flatMap(item=>[
     guard('EXISTS(SELECT 1 FROM inventory_items WHERE code=? AND is_active=1) AND NOT EXISTS(SELECT 1 FROM cnine_user_inventory WHERE user_id=? AND item_code=? AND (quantity<0 OR quantity>? OR unseen_quantity>?))',[item.code,order.userId,item.code,Number.MAX_SAFE_INTEGER-item.quantity,Number.MAX_SAFE_INTEGER-item.quantity]),
     p('INSERT INTO cnine_user_inventory(user_id,item_code,quantity,unseen_quantity,created_at,updated_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(user_id,item_code) DO UPDATE SET quantity=cnine_user_inventory.quantity+excluded.quantity,unseen_quantity=COALESCE(cnine_user_inventory.unseen_quantity,0)+excluded.unseen_quantity,updated_at=CURRENT_TIMESTAMP',order.userId,item.code,item.quantity,item.quantity),
@@ -178,7 +184,7 @@ export async function handleSupportPackage({path,request,env,user,deps,now=Date.
    return {product:pending?supportPackageOrderOffer(pending.order):offers[0],products:offers,pending:pending?.order??null,bonusProgress:pending&&supportPackageHasBonus(pending.order.product)&&pending.order.product.bonusPolicy!==SUPPORT_PACKAGE_BONUS_CODE?(await readBonusProgress(env,user.id,pending.order.product.bonusPolicy)).state:bonus.state,recent:recent.results.map(r=>JSON.parse(r.value)),salesOpen:supportPackageSalesOpen(now),serverNow:now};
   }
   if(path==='server-support/package/apply'&&request.method==='POST'){
-   const body=await readJointBody(request,{fields:['requestId','quantity','productCode','eventCode']});await deps.ensureMessages?.(env);
+   const body=await readJointBody(request,{fields:['requestId','quantity','productCode','eventCode','quotedPriceWon']});await deps.ensureMessages?.(env);
    return deps.withUserMutationLock(env,user.id,path,()=>issuePackage(env,user,body,(deps.now||Date.now)()));
   }
  }

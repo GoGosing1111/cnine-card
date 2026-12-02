@@ -9,6 +9,7 @@ const november15BonusTiers=bonusTiers([[1,1000,5],[2,2000,10],[3,3000,15],[4,600
 const masterStarsByPurchase={1:5_000_000_000,2:10_000_000_000,3:20_000_000_000,4:40_000_000_000,5:80_000_000_000,10:100_000_000_000};
 export const SUPPORT_PACKAGE_BONUS_TIERS=Object.freeze(november15BonusTiers.map(tier=>Object.freeze({...tier,masterStars:masterStarsByPurchase[tier.purchases]})));
 export const SUPPORT_PACKAGE_CUBE=Object.freeze({code:'SSS_MIRACLE_CUBE',name:'SSS 미라클큐브',image:'assets/ui/sss-miracle-cube-20261021/cube-768.webp'});
+const packageMasterStar=Object.freeze({code:'MASTER_STAR',name:'마스터의 별',quantity:1_000_000_000,image:'assets/ui/icon-fusion-20261004/master-star.webp'});
 const policies=new Map([
   [SUPPORT_PACKAGE_BONUS_CODE,{tiers:SUPPORT_PACKAGE_BONUS_TIERS,key:'support_package_bonus_20261121_v1:',repeats:true}],
   [SUPPORT_PACKAGE_NOVEMBER15_BONUS_CODE,{tiers:november15BonusTiers,key:'support_package_bonus_20261115_v1:',repeats:true}],
@@ -77,9 +78,13 @@ export function supportPackageWithBonus(product,progress=0){
       ...(repeats?{cycleBefore:calculated.cycleBefore+prior,cycleAfter:calculated.cycleAfter+prior,milestones:calculated.milestones.map(t=>({...t,cycle:t.cycle+prior})),totalEarnedCubes:(state.totalBonusCubes??0)+calculated.cubes}:{})};
     if(!validCount(purchaseBonus.paidPurchasesAfter))throw Error('Invalid package purchase count');
   }
-  const items=product.items.map(item=>item.code==='MASTER_STAR'&&purchaseBonus.masterStars
-    ?{...item,quantity:item.quantity+purchaseBonus.masterStars}:item);
-  if(purchaseBonus.cubes)items.push({...SUPPORT_PACKAGE_CUBE,quantity:purchaseBonus.cubes});
+  const items=[...product.items];
+  for(const [reward,quantity] of [[packageMasterStar,purchaseBonus.masterStars],[SUPPORT_PACKAGE_CUBE,purchaseBonus.cubes]]){
+    if(!quantity)continue;
+    const index=items.findIndex(item=>item.code===reward.code);
+    if(index===-1)items.push({...reward,quantity});
+    else items[index]={...items[index],quantity:items[index].quantity+quantity};
+  }
   return {...product,items,baseCoins:product.coins,coins:packageCoinValue(BigInt(product.coins)+BigInt(purchaseBonus.coins)),purchaseBonus};
 }
 export function supportPackageAdvanceBonus(value,bonus,{orderId,now}){
@@ -128,7 +133,7 @@ export const SUPPORT_PACKAGE_500T_BOGO=Object.freeze({...SUPPORT_PACKAGE_CURRENT
 export const SUPPORT_PACKAGE_NOVEMBER6=Object.freeze({...SUPPORT_PACKAGE_UNIT,
   code:'SEASON_PASS_PACKAGE_20261106',packageQuantity:2,eventCode:'SUPPORT_PACKAGE_BOGO_20261106',eventLabel:'1+1 이벤트',
   coins:500000000000000,bonusPolicy:SUPPORT_PACKAGE_LEGACY_BONUS_CODE,items:Object.freeze([
-    Object.freeze({code:'MASTER_STAR',name:'마스터의 별',quantity:1000000000,image:'assets/ui/icon-fusion-20261004/master-star.webp'}),
+    packageMasterStar,
     Object.freeze({code:'SUIT_CORE_7',name:'슈트 코어 7',quantity:10,image:'assets/items/suit-core-7-20261006.png'}),
     ...FORGE_SCROLL_ITEMS.map(({code,name,image})=>Object.freeze({code,name,quantity:5,image})),
     Object.freeze({code:LIMITED_SHARD.code,name:LIMITED_SHARD.name,quantity:10,image:LIMITED_SHARD.image})
@@ -137,7 +142,7 @@ export const SUPPORT_PACKAGE_NOVEMBER6=Object.freeze({...SUPPORT_PACKAGE_UNIT,
 // New applications use the revised materials. Existing order snapshots stay valid.
 export const SUPPORT_PACKAGE_NOVEMBER15=Object.freeze({...SUPPORT_PACKAGE_NOVEMBER6,
   code:'SEASON_PASS_PACKAGE_20261115',eventCode:'SUPPORT_PACKAGE_BOGO_20261115',bonusPolicy:SUPPORT_PACKAGE_NOVEMBER15_BONUS_CODE,items:Object.freeze([
-    Object.freeze({code:'MASTER_STAR',name:'마스터의 별',quantity:1000000000,image:'assets/ui/icon-fusion-20261004/master-star.webp'}),
+    packageMasterStar,
     Object.freeze({code:'ARDEN_ENERGY',name:'아르덴 에너지',quantity:50,image:'assets/items/arden-energy-v1.webp'}),
     ...FORGE_SCROLL_ITEMS.map(({code,name,image})=>Object.freeze({code,name,quantity:10,image})),
     Object.freeze({code:LIMITED_SHARD.code,name:LIMITED_SHARD.name,quantity:25,image:LIMITED_SHARD.image})
@@ -162,20 +167,28 @@ export const SUPPORT_PACKAGE_CURRENCY=Object.freeze({...SUPPORT_PACKAGE,
   items:Object.freeze(SUPPORT_PACKAGE.items.filter(item=>Object.hasOwn(currencyPackageQuantities,item.code))
     .map(item=>Object.freeze({...item,quantity:currencyPackageQuantities[item.code]})))
 });
-export const SUPPORT_PACKAGE_OFFERS=Object.freeze([SUPPORT_PACKAGE,SUPPORT_PACKAGE_CURRENCY]);
+export const SUPPORT_PACKAGE_CUBE_500=Object.freeze({...SUPPORT_PACKAGE,
+  code:'SEASON_PASS_PACKAGE_20261203_CUBE_500',name:'SSS 미라클큐브 패키지',coins:0,
+  packageQuantity:1,eventCode:'SUPPORT_PACKAGE_CUBE_500_20261203',eventLabel:'1+1 미적용',
+  items:Object.freeze([Object.freeze({...SUPPORT_PACKAGE_CUBE,quantity:500})])
+});
+const doubleOffers=Object.freeze([SUPPORT_PACKAGE,SUPPORT_PACKAGE_CURRENCY]);
+export const SUPPORT_PACKAGE_OFFERS=Object.freeze([...doubleOffers,SUPPORT_PACKAGE_CUBE_500]);
 export const SUPPORT_PACKAGE_TRIPLE_EVENT=Object.freeze({
   eventCode:'SUPPORT_PACKAGE_1PLUS2_20261130',startsAt:'2026-11-30T00:00:00+09:00',endsAt:'2026-12-03T00:00:00+09:00',
   label:'11월 30일 ~ 12월 2일 23:59',detail:'한국시간 · 12월 3일 00:00부터 1+1 적용',
   notice:'49,800원 1+2 이벤트 · 11월 30일부터 12월 2일 23:59까지 (한국시간)'
 });
 const tripleStart=Date.parse(SUPPORT_PACKAGE_TRIPLE_EVENT.startsAt),tripleEnd=Date.parse(SUPPORT_PACKAGE_TRIPLE_EVENT.endsAt);
-const tripleOffers=Object.freeze(SUPPORT_PACKAGE_OFFERS.map(base=>Object.freeze({
+const tripleOffers=Object.freeze(doubleOffers.map(base=>Object.freeze({
   ...base,packageQuantity:3,eventCode:SUPPORT_PACKAGE_TRIPLE_EVENT.eventCode,eventLabel:'1+2 이벤트',
   coins:base.coins+base.coins/2,
   items:Object.freeze(base.items.map(item=>Object.freeze({...item,quantity:item.quantity+Math.ceil(item.quantity/2)})))
 })));
 export function supportPackageOffersAt(now){
-  return now>=tripleStart&&now<tripleEnd?tripleOffers:SUPPORT_PACKAGE_OFFERS;
+  if(now<tripleStart)return doubleOffers;
+  if(now<tripleEnd)return tripleOffers;
+  return SUPPORT_PACKAGE_OFFERS;
 }
 // Display metadata stays outside immutable order/fulfillment products.
 const NOVEMBER_LEGACY_DEADLINE=Object.freeze({
@@ -196,7 +209,10 @@ const NOVEMBER15_DEADLINE=Object.freeze({
 export const SUPPORT_PACKAGE_EVENT_DEADLINE=Object.freeze({
   eventCode:SUPPORT_PACKAGE.eventCode,endsAt:null,label:'상시 판매',notice:'49,800원 1+1 패키지 상시 판매'
 });
-export const supportPackageEventDeadline=product=>[SUPPORT_PACKAGE_TRIPLE_EVENT,SUPPORT_PACKAGE_EVENT_DEADLINE,NOVEMBER15_DEADLINE,NOVEMBER6_DEADLINE,NOVEMBER_LEGACY_DEADLINE].find(d=>d.eventCode===product?.eventCode)||null;
+const cubePackageSale=Object.freeze({
+  eventCode:SUPPORT_PACKAGE_CUBE_500.eventCode,endsAt:null,label:'상시 판매',notice:'SSS 미라클큐브 패키지 상시 판매'
+});
+export const supportPackageEventDeadline=product=>[SUPPORT_PACKAGE_TRIPLE_EVENT,SUPPORT_PACKAGE_EVENT_DEADLINE,cubePackageSale,NOVEMBER15_DEADLINE,NOVEMBER6_DEADLINE,NOVEMBER_LEGACY_DEADLINE].find(d=>d.eventCode===product?.eventCode)||null;
 export const SUPPORT_PACKAGE_SALES_ENDS_AT=null;
 export const supportPackageSalesOpen=(now=Date.now())=>Number.isFinite(now);
 const novemberProducts=[SUPPORT_PACKAGE_500T_BOGO,SUPPORT_PACKAGE_NOVEMBER_BOGO,SUPPORT_PACKAGE_SCROLLS_400_BOGO];
@@ -210,7 +226,7 @@ export const supportPackageQuantityValid=n=>Number.isInteger(n)&&n>=1&&n<=SUPPOR
 // An application accepted during the promotion keeps its terms when payment is confirmed later.
 export function supportPackageOrderOffer(order){
   const product=supportPackageFulfillment(order?.product);
-  if(order?.status==='PENDING'&&SUPPORT_PACKAGE_OFFERS.includes(product)){
+  if(order?.status==='PENDING'&&doubleOffers.includes(product)){
     return supportPackageOffersAt(order.createdAt).find(offer=>offer.code===product.code);
   }
   return product;
@@ -235,4 +251,13 @@ export function supportPackageClientAllowed(request){
   try{if(new URL(request.headers.get('referer')).pathname.match(/^\/onestore(?:\/|$)/))return false;}catch{}
   return true;
 }
-export const supportPackageSummary=product=>`${product.bonusPolicy===SUPPORT_PACKAGE_BONUS_CODE?product.name+' · ':''}${BigInt(product.coins)/1000000000000n}조 코인${product.purchaseBonus?` (기본 ${product.baseCoins/1000000000000}조 + 보너스 ${BigInt(product.purchaseBonus.coins)/1000000000000n}조)` : ''} · ${product.items.map(item=>`${item.name} ${product.bonusPolicy?supportPackageItemQuantity(item.quantity):item.quantity}개`).join(' · ')}${product.purchaseBonus?' · '+supportPackageBonusSummary(product.purchaseBonus):''}`;
+export function supportPackageSummary(product){
+  if(product.code===SUPPORT_PACKAGE_CUBE_500.code){
+    const base=SUPPORT_PACKAGE_CUBE_500.items[0].quantity*(product.purchaseQuantity??1);
+    const description=`${product.name} · 기본 ${supportPackageItemQuantity(base)}개`;
+    if(!product.purchaseBonus)return description;
+    const total=base+product.purchaseBonus.cubes;
+    return `${description} · ${supportPackageBonusSummary(product.purchaseBonus)} · 큐브 총 ${supportPackageItemQuantity(total)}개`;
+  }
+  return `${product.bonusPolicy===SUPPORT_PACKAGE_BONUS_CODE?product.name+' · ':''}${BigInt(product.coins)/1000000000000n}조 코인${product.purchaseBonus?` (기본 ${product.baseCoins/1000000000000}조 + 보너스 ${BigInt(product.purchaseBonus.coins)/1000000000000n}조)` : ''} · ${product.items.map(item=>`${item.name} ${product.bonusPolicy?supportPackageItemQuantity(item.quantity):item.quantity}개`).join(' · ')}${product.purchaseBonus?' · '+supportPackageBonusSummary(product.purchaseBonus):''}`;
+}

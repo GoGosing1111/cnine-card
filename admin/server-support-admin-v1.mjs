@@ -1,5 +1,5 @@
 import {mountSupportApplicationAdmin} from './supporter-application-admin-v1.mjs?v=20261114-month2-purchase';
-import {mountSupportPackageAdmin} from './support-package-admin-v1.mjs?v=20261130-package-1plus2-v1';
+import {mountSupportPackageAdmin} from './support-package-admin-v1.mjs?v=20261203-cube500';
 import {mountPackageAlerts} from '../js/support-package-alerts-v1.mjs?v=20261130-package-1plus2-v1';
 import {jointAdminRequest} from '../js/joint-account-transport.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -1,4 +1,4 @@
-import {SUPPORT_PACKAGE,supportPackageSummary,supportPackageEventDeadline} from '../shared/support-package-v1.mjs?v=20261130-package-1plus2-v1';
+import {SUPPORT_PACKAGE,supportPackageSummary,supportPackageEventDeadline} from '../shared/support-package-v1.mjs?v=20261203-cube500';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=value=>new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
 const passKey=order=>'pass2:'+order.id;

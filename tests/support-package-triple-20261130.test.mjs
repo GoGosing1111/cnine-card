@@ -11,7 +11,7 @@ const [bundle,currency]=supportPackageOffersAt(start);
 const quantities=product=>Object.fromEntries(product.items.map(item=>[item.code,item.quantity]));
 
 test('each paid unit receives the approved third copy at both KST boundaries',()=>{
-  assert.deepEqual(supportPackageOffersAt(start-1),SUPPORT_PACKAGE_OFFERS);
+  assert.deepEqual(supportPackageOffersAt(start-1),SUPPORT_PACKAGE_OFFERS.slice(0,2));
   assert.deepEqual(supportPackageOffersAt(end-1),[bundle,currency]);
   assert.deepEqual(supportPackageOffersAt(end),SUPPORT_PACKAGE_OFFERS);
   assert.deepEqual([bundle.coins,currency.coins],[750_000_000_000_000,2_250_000_000_000_000]);

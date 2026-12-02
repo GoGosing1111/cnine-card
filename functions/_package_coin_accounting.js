@@ -60,7 +60,11 @@ export async function readPackageCoinAccounting(env,userId){
  if(!tracked){
   // Recover a package fulfilled by the preceding release without changing its grant.
   const orders=await env.DB.prepare("SELECT value FROM app_meta WHERE key LIKE ? ESCAPE '!'").bind('support_package_order_v1:'+Number(userId)+'!_%').all();
-  tracked=orders.results.some(r=>JSON.parse(r.value).status==='FULFILLED');
+  tracked=orders.results.some(row=>{
+   const order=JSON.parse(row.value);
+   // Older receipts may omit amounts; they still require their original coin proof.
+   return order.status==='FULFILLED'&&String(order.fulfillment?.coins??order.product?.coins)!=='0';
+  });
   if(tracked){const first=await env.DB.prepare('SELECT MIN(id) AS id FROM coin_logs WHERE user_id=? AND reason LIKE ?').bind(userId,GRANT+'%').first();if(!first?.id)throw Error('Package grant proof missing');state.cursor=Number(first.id)-1;}
  }
  if(tracked){

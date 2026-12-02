@@ -458,7 +458,7 @@ delete window.__TACTICAL_OPERATIONS_CSS__;
       });
       const supportSignal=this.lifecycle.signal;
       bindPlunderInvite(this,getUser,settings.navigate||(id=>global.SoopketmonV21ExactShell.navigate(id)),supportSignal);
-      void import('/js/server-support-v1.mjs?v=20261121-package-stars-v1').then(({mountServerSupportNavigation})=>{
+      void import('/js/server-support-v1.mjs?v=20261203-cube500').then(({mountServerSupportNavigation})=>{
         if(!supportSignal.aborted)this.supportNavigation=mountServerSupportNavigation({root,getUser,signal:supportSignal,onOpenMessages:()=>settings.navigate?settings.navigate('messages'):global.SoopketmonV21ExactShell.navigate('messages'),onSeasonPassVisibilityChange:visible=>{this.seasonPassVisible=visible;this.controls?.refreshMenus();}});
       }).catch(()=>{});
       const listen=(target,event,handler)=>target.addEventListener(event,handler,{signal:this.lifecycle.signal});

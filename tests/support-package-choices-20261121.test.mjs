@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {packageFixture} from './helpers/support-package-fixture.mjs';
 import {
-  SUPPORT_PACKAGE as bundle, SUPPORT_PACKAGE_CURRENCY as currency, SUPPORT_PACKAGE_NOVEMBER15_PETS as former,
+  SUPPORT_PACKAGE as bundle, SUPPORT_PACKAGE_CURRENCY as currency, SUPPORT_PACKAGE_CUBE_500 as cubePack, SUPPORT_PACKAGE_NOVEMBER15_PETS as former,
   supportPackageOrderProduct, supportPackageWithBonus, supportPackageBonusKey, supportPackageEventDeadline
 } from '../shared/support-package-v1.mjs';
 
@@ -41,7 +41,7 @@ test('selection, bank and CMS quote, campaign reset, mixed orders, retry and rol
     await f.run('INSERT INTO app_meta(key,value) VALUES(?,?)',oldKey,previous);
     const read=async key=>(await f.one('SELECT value FROM app_meta WHERE key=?',key))?.value;
     const info=(await f.call('server-support/package',{user:2})).body;
-    assert.deepEqual(info.products,[bundle,currency]);assert.equal(info.bonusProgress.paidPurchases,0);assert.equal(info.salesOpen,true);
+    assert.deepEqual(info.products,[bundle,currency,cubePack]);assert.equal(info.bonusProgress.paidPurchases,0);assert.equal(info.salesOpen,true);
     assert.equal((await apply(f,{code:former.code})).status,400);
     assert.equal((await apply(f,{code:'unknown'})).status,400);assert.equal(await read(newKey),undefined);
     const requestId=crypto.randomUUID(),applied=await apply(f,currency,1,requestId);

@@ -32,9 +32,12 @@ test('package menu keeps the typing cursor and submits the quoted paid count on 
     await f.activate();
     const profiles=[
       {width:1440,height:900,mobile:false,offerIndex:0,quantity:30,before:0,price:'1,494,000',afterWon:'1,494,000원'},
-      {width:390,height:844,mobile:true,offerIndex:1,quantity:50,before:30,price:'2,490,000',afterWon:'3,984,000원'}
+      {width:390,height:844,mobile:true,offerIndex:1,quantity:50,before:30,price:'2,490,000',afterWon:'3,984,000원'},
+      {width:1440,height:900,mobile:false,offerIndex:2,quantity:1,before:80,price:'49,800',afterWon:'4,033,800원',totalCubes:505},
+      {width:390,height:844,mobile:true,offerIndex:2,quantity:2,before:81,price:'99,600',afterWon:'4,133,400원',totalCubes:1025}
     ];
-    for(const {width,height,mobile,offerIndex,quantity,before,price,afterWon} of profiles){
+    for(const {width,height,mobile,offerIndex,quantity,before,price,afterWon,totalCubes} of profiles){
+      if(totalCubes)f.clock.now=Date.parse('2026-12-03T12:00:00+09:00');
       const context=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
       const page=await context.newPage(),errors=[],orders=[];
       page.on('pageerror',error=>errors.push(error.message));
@@ -53,8 +56,11 @@ test('package menu keeps the typing cursor and submits the quoted paid count on 
       });
       await page.goto(origin);
       await page.getByRole('button',{name:'서버 안내',exact:true}).click();
-      await page.getByRole('button',{name:'패키지 구매',exact:true}).click();
-      await page.locator('[data-package-product]').nth(offerIndex).click();
+      const entry=page.getByRole('button',{name:'패키지 구매',exact:true});
+      if(totalCubes)assert.match(await entry.innerText(),/SSS 미라클큐브 패키지/);
+      await entry.click();
+      if(totalCubes)await page.getByRole('button',{name:'SSS 미라클큐브 패키지',exact:true}).click();
+      else await page.locator('[data-package-product]').nth(offerIndex).click();
       const input=page.getByRole('spinbutton',{name:'신청 횟수'}),apply=page.locator('[data-package-apply]');
       for(const preset of [30,50]){
         const button=page.getByRole('button',{name:preset+'회',exact:true});
@@ -78,7 +84,13 @@ test('package menu keeps the typing cursor and submits the quoted paid count on 
         assert.equal(await page.locator('[data-package-price]').innerText(),(typed*49800).toLocaleString('ko-KR'));
       }
       assert.equal(await page.locator('[data-package-price]').innerText(),price);
-      assert.equal(await page.locator('[data-package-total-count]').innerText(),String(quantity*3));
+      assert.equal(await page.locator('[data-package-total-count]').innerText(),String(totalCubes?quantity:quantity*3));
+      if(totalCubes){
+        assert.match(await page.locator('.spkg-event').innerText(),/1\+1 미적용/);
+        assert.equal(await page.locator('.spkg-rewards article').count(),1);
+        assert.equal(await page.locator('.spkg-rewards b').innerText(),(quantity*500).toLocaleString('ko-KR')+'개');
+        assert.equal(await page.locator('[data-package-total-cubes]').innerText(),'SSS 미라클큐브 '+totalCubes.toLocaleString('ko-KR')+'개');
+      }
       assert.equal(await page.locator('[data-package-paid-before]').innerText(),before+'회');
       assert.equal(await page.locator('[data-package-paid-after]').innerText(),(before+quantity)+'회');
       assert.equal(await page.locator('[data-package-paid-won]').innerText(),afterWon);
@@ -88,7 +100,9 @@ test('package menu keeps the typing cursor and submits the quoted paid count on 
       assert.equal(orders.length,1);
       assert.equal(orders[0].quantity,quantity);
       assert.equal(await input.isDisabled(),true);
-      assert.equal((await f.process(orders[0])).status,200);
+      const paid=await f.process(orders[0]);
+      assert.equal(paid.status,200);
+      if(totalCubes)assert.equal(paid.body.order.fulfillment.items.find(item=>item.code==='SSS_MIRACLE_CUBE').quantity,totalCubes);
       assert.deepEqual(errors,[]);
       await context.close();
     }
