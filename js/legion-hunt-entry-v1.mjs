@@ -1,5 +1,5 @@
 import {COW_AREA,COW_TICKET_ONE_IN_PER_KIND,cowTicketDropMultiplier} from '../shared/legion-cow-room.mjs?ticketRate=20261203';
-import {legionHuntEnergyText,legionHuntEnergyView,legionRechargeLabel,legionRechargeMs} from '../shared/legion-hunt-energy-v1.mjs?v=20261129-recovery';
+import {legionHuntEnergyText,legionHuntEnergyView,legionRechargeLabel,legionRechargeMs} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-recovery';
 import {CONTENT_ENERGY_RECHARGE_MS as LEGION_BASE} from '../shared/content-energy-v1.mjs';
 import {jointAccountRequest} from './joint-account-transport.mjs';
 import {equipmentEffectText} from '../shared/equipment-growth-text-v1.mjs';

@@ -4,13 +4,18 @@ const november25Event=Object.freeze({
   endsAt:Date.parse('2026-11-26T00:00:00+09:00'),
   label:'회복시간 50% 단축 · 11월 25일 23:59까지'
 });
-export const LEGION_RECOVERY_EVENT=Object.freeze({
+const november29Event=Object.freeze({
   startsAt:Date.parse('2026-11-27T18:20:00+09:00'),
   endsAt:Date.parse('2026-11-30T00:00:00+09:00'),
   label:'회복시간 50% 단축 · 11월 29일 23:59까지'
 });
+export const LEGION_RECOVERY_EVENT=Object.freeze({
+  startsAt:Date.parse('2026-12-02T13:10:00+09:00'),
+  endsAt:Date.parse('2026-12-04T18:00:00+09:00'),
+  label:'회복시간 50% 단축 · 12월 4일 오후 6시까지'
+});
 // Chronological, non-overlapping windows. Stored progress can span the gap.
-const recoveryEvents=[november25Event,LEGION_RECOVERY_EVENT];
+const recoveryEvents=[november25Event,november29Event,LEGION_RECOVERY_EVENT];
 export const LEGION_PARTY_BASE_RECHARGE_MS=6*60*60*1000;
 export const legionRecoveryEventAt=at=>recoveryEvents.find(event=>at>=event.startsAt&&at<event.endsAt)??null;
 export const legionRecoveryActive=at=>legionRecoveryEventAt(at)!==null;

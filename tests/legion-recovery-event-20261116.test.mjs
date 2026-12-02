@@ -6,28 +6,33 @@ import {legionHuntEnergy,restoreExtremeLegionEnergy} from '../functions/_legion_
 import {citadelFixture} from './helpers/legion-citadel-fixture.mjs';
 const H=3600000,S=EVENT.startsAt,E=EVENT.endsAt,record=(at,current=0)=>({version:1,current,maximum:10,updatedAt:at});
 
-test('November 29 is inclusive in Korea; only the two legion recovery rates change',()=>{
- assert.equal(new Date(E).toISOString(),'2026-11-29T15:00:00.000Z');
- for(const [at,rate] of [[S-1,1],[S,2],[Date.parse('2026-11-28T00:00:00+09:00'),2],[E-1,2],[E,1]]){
+test('December 4 at 18:00 KST ends half-time recovery for both legion modes',()=>{
+ assert.equal(S,Date.parse('2026-12-02T13:10:00+09:00'));
+ assert.equal(new Date(E).toISOString(),'2026-12-04T09:00:00.000Z');
+ for(const [at,rate] of [[S-1,1],[S,2],[Date.parse('2026-12-03T00:00:00+09:00'),2],[E-1,2],[E,1]]){
   assert.equal(legionRechargeMs(3*H,at),3*H/rate);assert.equal(legionRechargeMs(6*H,at),6*H/rate);
  }
  assert.equal(contentEnergyView(record(S),{at:S+1.5*H,maximum:3}).current,0,'cooperative battleground remains three hours');
- assert.match(legionHuntEnergyText(record(S),S),/1시간 30분마다 1회.*11월 29일 23:59까지/);
+ assert.match(legionHuntEnergyText(record(S),S),/1시간 30분마다 1회.*12월 4일 오후 6시까지/);
  assert.match(legionHuntEnergyText(record(E),E),/3시간마다 1회/);assert.doesNotMatch(legionHuntEnergyText(record(E),E),/50%/);
 });
 
-test('offline progress retains the November 25 event and earns ordinary credit until the restart',()=>{
+test('offline progress retains both November events and ordinary credit between runs',()=>{
  const previousStart=Date.parse('2026-11-16T11:16:00+09:00');
  const previousEnd=Date.parse('2026-11-26T00:00:00+09:00');
- assert.equal(S,Date.parse('2026-11-27T18:20:00+09:00'));
+ const novemberRestart=Date.parse('2026-11-27T18:20:00+09:00');
+ const novemberEnd=Date.parse('2026-11-30T00:00:00+09:00');
  assert.equal(legionRechargeMs(3*H,previousStart-1),3*H);
  assert.equal(legionHuntEnergyView(record(previousStart),{at:previousStart,maximum:10}).recoveryEvent.endsAt,previousEnd);
  assert.match(legionHuntEnergyText(record(previousEnd-1),previousEnd-1),/11월 25일 23:59까지/);
  assert.equal(legionHuntEnergyView(record(previousEnd),{at:previousEnd,maximum:10}).recoveryEvent,null);
  assert.equal(legionHuntEnergyView(record(S),{at:S,maximum:10}).recoveryEvent,EVENT);
- assert.equal(legionRechargeWork(previousEnd,S),S-previousEnd);
+ assert.equal(legionRechargeWork(previousEnd,novemberRestart),novemberRestart-previousEnd);
+ assert.equal(legionRechargeWork(novemberRestart,novemberEnd),2*(novemberEnd-novemberRestart));
+ assert.match(legionHuntEnergyText(record(novemberEnd-1),novemberEnd-1),/11월 29일 23:59까지/);
+ assert.equal(legionRechargeWork(novemberEnd,S),S-novemberEnd);
  const from=previousEnd-H,to=S+H;
- const work=(S-previousEnd)+4*H;
+ const work=(S-previousEnd)+(novemberEnd-novemberRestart)+4*H;
  assert.equal(legionRechargeWork(from,to),work);
  assert.equal(legionRechargeAt(from,work),to);
  assert.equal(legionRechargeAt(from,6*H),previousEnd+4*H);
@@ -48,7 +53,11 @@ test('capacity, daily refill, debit/refund anchors and Extreme Burning pulses re
  assert.equal(full.current,13);assert.equal(full.updatedAt,S);
  const spent=legionHuntEnergyBalance({...full,current:12},{at:S,maximum:13});assert.equal(legionHuntEnergyView(spent,{at:S+1.5*H-1,maximum:13}).current,12);
  assert.equal(legionHuntEnergyView(spent,{at:S+1.5*H,maximum:13}).current,13);
- assert.equal(legionHuntEnergyView(record(E-1),{at:E,maximum:10}).current,10,'daily midnight refill remains full');
+ const midnight=Date.parse('2026-12-03T00:00:00+09:00');
+ assert.equal(legionHuntEnergyView(record(midnight-1),{at:midnight,maximum:10}).current,10,'daily midnight refill remains full');
+ const closing=legionHuntEnergyView(record(E-H),{at:E,maximum:10});
+ assert.equal(closing.current,0);
+ assert.equal(closing.nextRechargeAt,E+H,'the 18:00 close preserves two hours of earned recovery');
  const run={energy:record(S)},pulses=[{generation:1,at:S+H}];
  const restored=restoreExtremeLegionEnergy(run,pulses,S+H,null,{role:'USER'});assert.equal(restored.energy.current,1);
  assert.deepEqual(restoreExtremeLegionEnergy(restored,pulses,S+H,null,{role:'USER'}),restored);
