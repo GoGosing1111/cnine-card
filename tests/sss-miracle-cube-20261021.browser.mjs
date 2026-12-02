@@ -42,7 +42,13 @@ test('SSS cube CMS, opening, receipt recovery and art layout on desktop/mobile',
    try{
     if(u.pathname==='/api/admin/sss-miracle-cube')return route.fulfill({json:req.method()==='GET'?await sssCubeState(f.env,f.user):await saveSssCubePolicy(f.env,f.user,req.postDataJSON())});
     if(u.pathname==='/api/sss-miracle-cube/state')return route.fulfill({json:await sssCubeState(f.env,f.user)});
-    if(u.pathname==='/api/sss-miracle-cube/open'){opens++;const result=await openSssCube(f.env,f.user,req.postDataJSON(),{randomInt:max=>pickLast?max-1:0});if(loseResponse){loseResponse=false;return route.fulfill({status:503,json:{code:'SSS_CUBE_RETRYABLE',error:'검수용 응답 유실'}});}return route.fulfill({json:result});}
+    if(u.pathname==='/api/sss-miracle-cube/open'){
+     opens++;const body=req.postDataJSON();let roll=0;
+     const randomInt=body.count>=100?max=>roll++%2?max-1:0:max=>pickLast?max-1:0;
+     const result=await openSssCube(f.env,f.user,body,{randomInt});
+     if(loseResponse){loseResponse=false;return route.fulfill({status:503,json:{code:'SSS_CUBE_RETRYABLE',error:'검수용 응답 유실'}});}
+     return route.fulfill({json:result});
+    }
     if(u.pathname==='/api/sss-miracle-cube/receipt')return route.fulfill({json:await sssCubeReceipt(f.env,f.user,u.searchParams.get('requestId'))});
     assert.equal(req.method(),'GET','No unrelated writes');return route.fulfill({json:{items:[],visible:false,enabled:false}});
    }catch(e){console.log(JSON.stringify({width,api:u.pathname,code:e.code,error:e.message}));return route.fulfill({status:e.status||500,json:{code:e.code,error:e.message}});}
@@ -115,9 +121,31 @@ test('SSS cube CMS, opening, receipt recovery and art layout on desktop/mobile',
   const normalCard=page.locator('#pool article').filter({has:page.locator('h3',{hasText:f.document.mercenaries.find(c=>c.code==='V-021').name})});assert.equal(await normalCard.locator('strong').innerText(),'95%');
   assert.equal(await page.locator('#pool strong').filter({hasText:/^5%$/}).count(),1);await validateLayout();await page.screenshot({path:path.join(out,'unlimited-'+width+'.png'),fullPage:true});
   await page.locator('#open-one').click();await page.locator('#result-dialog[open]').waitFor();assert.equal((await sssCubeState(f.env,f.user)).balance,beforeTen-11);await page.locator('#result-confirm').click();
+  assert.ok(await page.locator('#open-hundred').isDisabled());assert.ok(await page.locator('#open-thousand').isDisabled());
+  await f.p("UPDATE cnine_user_inventory SET quantity=1100,unseen_quantity=1100 WHERE user_id=7 AND item_code='SSS_MIRACLE_CUBE'").run();
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#open-thousand').disabled);
+  for(const count of [100,1000]){
+   const recoverBulk=width===390&&count===1000,beforeOpens=opens;
+   loseResponse=recoverBulk;
+   await page.locator(`[data-open-count="${count}"]`).click();
+   if(recoverBulk){
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('응답 유실'));
+    await page.reload();await page.locator('#recover').click();
+   }
+   await page.locator('#result-dialog[open]').waitFor();
+   assert.equal(opens,beforeOpens+1);assert.equal(await page.locator('[data-result]').count(),2);
+   assert.ok((await page.locator('#result-context').innerText()).includes(count.toLocaleString('ko-KR')+'장'));
+   assert.equal(await page.locator('#result-list strong').allTextContents().then(labels=>labels.join(',')),[count/2+'장',count/2+'장'].join(','));
+   await page.locator('[data-result="0"]').click();assert.equal(await page.locator('#result-serial').innerText(),'SSS 일반 용병');
+   await page.locator('[data-result="1"]').click();assert.match(await page.locator('#result-serial').innerText(),/No\. \d+–\d+/);
+   await validateLayout();
+   await page.locator('#result-confirm').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('구성과 확률'));
+   assert.equal((await sssCubeState(f.env,f.user)).balance,count===100?1000:0);
+  }
+  assert.ok(await page.locator('#open-one').isDisabled());assert.ok(await page.locator('#open-thousand').isDisabled());
   await page.goto(origin+'/admin/sss-miracle-cube.html');await page.locator('#cube-form').waitFor();assert.match(await page.locator('#readiness').innerText(),/구성 검증 완료/);assert.equal(await page.locator(`[data-card="${limitedCode}"]`).inputValue(),'5');assert.equal(await page.locator('[data-card="V-021"]').inputValue(),'95');
   await page.goto(origin+'/sss-miracle-cube/?admin=1');await page.locator('#owner-tools').waitFor();await page.locator('#preview-group').selectOption('limited');const beforePreview=(await sssCubeState(f.env,f.user)).balance;await page.locator('#preview').click();await page.locator('#result-dialog[open]').waitFor();assert.equal((await sssCubeState(f.env,f.user)).balance,beforePreview);await validateLayout();
-  assert.deepEqual(errors,[]);reports.push({width,cmsSaved:true,noOverflow:true,cubeImageLoaded:true,previewWithoutGrant:true,unlimitedIssuance:true,tenDrawSerials:true,displayedPercent:95,configuredPercentPreserved:95,errors});await context.close();
+  assert.deepEqual(errors,[]);reports.push({width,cmsSaved:true,noOverflow:true,cubeImageLoaded:true,previewWithoutGrant:true,unlimitedIssuance:true,tenDrawSerials:true,bulkOpenCounts:[100,1000],displayedPercent:95,configuredPercentPreserved:95,errors});await context.close();
  }
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({reports,checkedAt:new Date().toISOString(),scope:'isolated DB and account; no production writes'},null,2)+'\n');console.log(JSON.stringify({out,reports}));
 });

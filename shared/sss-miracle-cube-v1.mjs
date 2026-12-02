@@ -1,4 +1,4 @@
-export const SSS_CUBE=Object.freeze({code:'SSS_MIRACLE_CUBE',name:'SSS 미라클큐브',description:'큐브 1개로 SSS 일반 또는 SSS 리미티드 용병 1장을 획득합니다. 리미티드 용병은 발행 수량 제한이 없습니다.',image:'/assets/ui/sss-miracle-cube-20261021/cube-768.webp',counts:[1,10],version:'20261021-v1',path:'/sss-miracle-cube/'});
+export const SSS_CUBE=Object.freeze({code:'SSS_MIRACLE_CUBE',name:'SSS 미라클큐브',description:'큐브 1개로 SSS 일반 또는 SSS 리미티드 용병 1장을 획득합니다. 리미티드 용병은 발행 수량 제한이 없습니다.',image:'/assets/ui/sss-miracle-cube-20261021/cube-768.webp',counts:[1,10,100,1000],version:'20261021-v1',path:'/sss-miracle-cube/'});
 export const SSS_CUBE_TOTAL=10_000_000_000;
 export const emptySssCubePolicy=()=>({mode:'OFF',cards:{},stockLimits:{},notes:''});
 export function sssCubePercent(units){

@@ -4,7 +4,6 @@ import {expandMercenarySkillCatalog} from '../shared/mercenary-cms-model-v1.mjs'
 import {SSS_CUBE_LIMITED_CODES,SSS_CUBE_STOCK_SCOPE,sssCubeStockCode} from '../shared/sss-miracle-cube-stock-v1.mjs';
 import {limitedDeploymentSnapshot} from '../shared/mercenary-limited-deployment-v1.mjs';
 import {mercenaryAcquisitionEnabled} from '../shared/mercenary-acquisition-release-v1.mjs';
-import {mercenaryCardAcquisitionStatements} from './_mercenary_draw_accounting.js';
 import {limitedPackRandomInt} from './_mercenary_limited_pack.js';
 import {runJointOperation,readJointOperation,jointInventoryChange} from './_joint_transactions.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
@@ -40,7 +39,7 @@ export async function readSssCubeCatalog(env){
   catalog.push({code:c.code,name:c.name,rank:'SSS',limited:true,cubeEligible:true,stockCode,stockScope:SSS_CUBE_STOCK_SCOPE,sourceArt:'/'+c.sourceArt.replace(/^\//,''),
    available:true,stockLimit:null,issued:Number(counter?.issued??0),remaining:null,lockReason:''});
  }
- return {catalog,cmsRevision:Number(cms.revision),drawRevision:Number(draw.revision)};
+ return {catalog,cmsRevision:Number(cms.revision),drawRevision:Number(draw.revision),drawConfig:draw.payload_json};
 }
 export async function sssCubeState(env,user){
  const [raw,data,quantity]=await Promise.all([stored(env),readSssCubeCatalog(env),balance(env,user.id)]);
@@ -76,6 +75,53 @@ export async function saveSssCubePolicy(env,user,body){
  }});
  return {...await sssCubeState(env,user),replayed:result.replayed};
 }
+// Keep each roll fixed across retries. Bulk plans store shared artwork and card data once.
+function storeDraws(draws){
+ if(draws.length<=10)return {draws};
+ const cardsByCode={},drawOrder=[];
+ for(const card of draws){
+  cardsByCode[card.mercenaryCode]=card;
+  drawOrder.push(card.mercenaryCode);
+ }
+ return {cardsByCode,drawOrder};
+}
+function readDraws(plan){
+ return plan.draws??plan.drawOrder.map(code=>plan.cardsByCode[code]);
+}
+const receiptIdList=DB=>DB.dialect==='postgres'?'SELECT jsonb_array_elements_text(CAST(? AS JSONB))':'SELECT value FROM json_each(?)';
+
+// One ownership update per mercenary. Each slot keeps its own acquisition ID,
+// intermediate copy count and (for limited cards) serial inside the same transaction.
+function cardGrantStatements(DB,{userId,requestId,card,indices,time}){
+ const p=(sql,...values)=>DB.prepare(sql).bind(...values);
+ const size=indices.length,slots=JSON.stringify(indices),code=card.mercenaryCode;
+ const postgres=DB.dialect==='postgres';
+ const slotTable=postgres?'jsonb_array_elements_text(CAST(? AS JSONB)) WITH ORDINALITY AS slot(value,ordinal)':'json_each(?) AS slot';
+ const ordinal=postgres?'CAST(slot.ordinal AS INTEGER)':'(CAST(slot.key AS INTEGER)+1)';
+ const acquisitionId="(? || ':' || CAST(slot.value AS TEXT))";
+ const list=[];
+ if(card.limited){
+  list.push(p(`INSERT INTO mercenary_limited_stock_v1(code,stock_limit,issued,revision,last_token) VALUES(?,NULL,?,1,?)
+    ON CONFLICT(code) DO UPDATE SET stock_limit=NULL,issued=mercenary_limited_stock_v1.issued+excluded.issued,
+      revision=mercenary_limited_stock_v1.revision+1,last_token=excluded.last_token`,card.stockCode,size,requestId),
+   p(`INSERT INTO mercenary_limited_issues_v1(acquisition_id,request_id,user_id,code,serial,created_at)
+     SELECT ${acquisitionId},?,?,s.code,s.issued-?+${ordinal},?
+     FROM ${slotTable} CROSS JOIN mercenary_limited_stock_v1 s WHERE s.code=? AND s.last_token=?`,
+    requestId,requestId,userId,size,time,slots,card.stockCode,requestId));
+ }
+ list.push(p(`INSERT INTO user_mercenary_cards_v1(user_id,mercenary_code,total_copies,duplicate_count,first_obtained_at,last_obtained_at)
+   VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,mercenary_code) DO UPDATE SET
+     total_copies=user_mercenary_cards_v1.total_copies+excluded.total_copies,
+     duplicate_count=user_mercenary_cards_v1.duplicate_count+excluded.total_copies,last_obtained_at=excluded.last_obtained_at`,
+  userId,code,size,size-1,time,time),
+  p(`INSERT INTO mercenary_card_acquisitions_v1(acquisition_id,user_id,mercenary_code,is_duplicate,total_copies_after,duplicate_count_after,created_at)
+    SELECT acquisition_id,user_id,mercenary_code,CASE WHEN copies>1 THEN 1 ELSE 0 END,copies,copies-1,?
+    FROM (SELECT ${acquisitionId} AS acquisition_id,c.user_id,c.mercenary_code,c.total_copies-?+${ordinal} AS copies
+      FROM ${slotTable} CROSS JOIN user_mercenary_cards_v1 c WHERE c.user_id=? AND c.mercenary_code=?) AS granted`,
+   time,requestId,size,slots,userId,code));
+ return list;
+}
+
 export async function openSssCube(env,user,body,{randomInt=limitedPackRandomInt}={}){
  const {count,expectedRevision,requestId}=body;
  if(!SSS_CUBE.counts.includes(count)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw fail('INPUT','개봉 횟수와 설정 버전을 확인하세요.',400);
@@ -86,47 +132,44 @@ export async function openSssCube(env,user,body,{randomInt=limitedPackRandomInt}
   if(setting.revision!==expectedRevision)throw fail('POLICY_CHANGED','확률 설정이 변경됐습니다. 새 설정을 확인하세요.');
   const ready=sssCubeReadiness(policy,data.catalog);if(!ready.ready)throw fail('NOT_READY',ready.blockers.join(' '));
   if(await balance(env,user.id)<count)throw fail('BALANCE','보유한 SSS 미라클큐브가 부족합니다.');
-  return {count,raw,revision:setting.revision,cmsRevision:data.cmsRevision,drawRevision:data.drawRevision,draws:pickSssCubeBatch(policy,data.catalog,count,randomInt)};
+  return {count,raw,revision:setting.revision,cmsRevision:data.cmsRevision,drawRevision:data.drawRevision,...storeDraws(pickSssCubeBatch(policy,data.catalog,count,randomInt))};
  },statements:async plan=>{
   if(await stored(env)!==plan.raw)throw terminal('POLICY_CHANGED','개봉 설정이 변경되어 요청을 취소했습니다. 큐브는 소모되지 않았습니다.');
   const data=await readSssCubeCatalog(env);
   if(data.cmsRevision!==plan.cmsRevision||data.drawRevision!==plan.drawRevision)throw terminal('CATALOG_CHANGED','용병 설정이 변경되어 요청을 취소했습니다.');
-  const grouped=new Map();
-  plan.draws.forEach((r,i)=>{
-   const c=data.catalog.find(c=>c.code===r.mercenaryCode&&c.rank==='SSS'&&c.limited===r.limited);
-   if(!c?.available)throw terminal('CATALOG_CHANGED',c?.lockReason||'용병 획득 상태가 변경됐습니다.');
-   if(r.limited){
-    if(r.stockCode!==c.stockCode)throw terminal('STOCK','용병 발행 경로가 변경되었습니다. 다시 개봉하세요.');
-    if(!grouped.has(c.code))grouped.set(c.code,[]);
-    grouped.get(c.code).push(i);
-   }
+  const draws=readDraws(plan),grouped=new Map(),catalogByCode=new Map(data.catalog.map(card=>[card.code,card]));
+  draws.forEach((draw,index)=>{
+   const card=catalogByCode.get(draw.mercenaryCode);
+   if(!card?.available||card.rank!=='SSS'||card.limited!==draw.limited)throw terminal('CATALOG_CHANGED',card?.lockReason||'용병 획득 상태가 변경됐습니다.');
+   if(draw.limited&&draw.stockCode!==card.stockCode)throw terminal('STOCK','용병 발행 경로가 변경되었습니다. 다시 개봉하세요.');
+   if(!grouped.has(card.code))grouped.set(card.code,{card:draw,indices:[]});
+   grouped.get(card.code).indices.push(index);
   });
   const DB=env.DB,p=(sql,...v)=>DB.prepare(sql).bind(...v),token=crypto.randomUUID(),time=new Date().toISOString(),list=[];
   if(DB.dialect==='postgres')list.push(p('SELECT key FROM app_meta WHERE key=? FOR SHARE',SSS_CUBE_KEY),p("SELECT doc_key FROM mercenary_cms_documents_v1 WHERE doc_key='config' FOR SHARE"),p('SELECT id FROM mercenary_draw_config_v1 WHERE id=1 FOR SHARE'));
-  list.push(jointGuard(DB,token,"EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM mercenary_cms_documents_v1 WHERE doc_key='config' AND revision=?) AND EXISTS(SELECT 1 FROM mercenary_draw_config_v1 WHERE id=1 AND revision=?)",[SSS_CUBE_KEY,plan.raw,plan.cmsRevision,plan.drawRevision]));
+  list.push(jointGuard(DB,token,"EXISTS(SELECT 1 FROM users WHERE id=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM mercenary_cms_documents_v1 WHERE doc_key='config' AND revision=?) AND EXISTS(SELECT 1 FROM mercenary_draw_config_v1 WHERE id=1 AND revision=? AND payload_json=?)",[user.id,SSS_CUBE_KEY,plan.raw,plan.cmsRevision,plan.drawRevision,data.drawConfig]));
   list.push(...jointInventoryChange(DB,user.id,SSS_CUBE.code,-plan.count,'SSS 미라클큐브 개봉',requestId));
-  for(const [code,indices] of [...grouped].sort(([a],[b])=>a.localeCompare(b))){
-   const size=indices.length,claim=crypto.randomUUID(),stockCode=sssCubeStockCode(code);
-   // A NULL ceiling and the existing counter keep serials continuous for both old and first-time issues.
-   list.push(p(`INSERT INTO mercenary_limited_stock_v1(code,stock_limit,issued,revision,last_token) VALUES(?,NULL,?,1,?)
-     ON CONFLICT(code) DO UPDATE SET stock_limit=NULL,issued=mercenary_limited_stock_v1.issued+excluded.issued,
-       revision=mercenary_limited_stock_v1.revision+1,last_token=excluded.last_token`,stockCode,size,claim),
-    jointGuard(DB,claim,'EXISTS(SELECT 1 FROM mercenary_limited_stock_v1 WHERE code=? AND last_token=?)',[stockCode,claim]),
-    p('INSERT INTO user_mercenary_cards_v1(user_id,mercenary_code,total_copies,duplicate_count,first_obtained_at,last_obtained_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,mercenary_code) DO UPDATE SET total_copies=user_mercenary_cards_v1.total_copies+excluded.total_copies,duplicate_count=user_mercenary_cards_v1.duplicate_count+excluded.total_copies,last_obtained_at=excluded.last_obtained_at',user.id,code,size,size-1,time,time));
-   indices.forEach((i,j)=>{const aid=requestId+':'+i,offset=size-j-1;
-    list.push(p('INSERT INTO mercenary_limited_issues_v1(acquisition_id,request_id,user_id,code,serial,created_at) SELECT ?,?,?,code,issued-?,? FROM mercenary_limited_stock_v1 WHERE code=? AND last_token=?',aid,requestId,user.id,offset,time,stockCode,claim),
-     p('INSERT INTO mercenary_card_acquisitions_v1(acquisition_id,user_id,mercenary_code,is_duplicate,total_copies_after,duplicate_count_after,created_at) SELECT ?,user_id,mercenary_code,CASE WHEN total_copies-?>1 THEN 1 ELSE 0 END,total_copies-?,total_copies-?-1,? FROM user_mercenary_cards_v1 WHERE user_id=? AND mercenary_code=?',aid,offset,offset,offset,time,user.id,code));
-   });list.push(jointGuardEnd(DB,claim));
+  // All accounts acquire shared issuance counters in the same order.
+  for(const code of [...grouped.keys()].sort()){
+   list.push(...cardGrantStatements(DB,{userId:user.id,requestId,time,...grouped.get(code)}));
   }
-  plan.draws.forEach((r,i)=>{if(!r.limited)list.push(...mercenaryCardAcquisitionStatements(DB,{userId:Number(user.id),mercenaryCode:r.mercenaryCode,acquisitionId:requestId+':'+i}));});
-  list.push(jointGuardEnd(DB,token));return list;
+  const ids=JSON.stringify(draws.map((_,i)=>requestId+':'+i));
+  list.push(p(`UPDATE joint_atomic_guards_v1 SET verified=CASE WHEN
+    (SELECT COUNT(*) FROM mercenary_card_acquisitions_v1 WHERE user_id=? AND acquisition_id IN (${receiptIdList(DB)}))=? AND
+    (SELECT COUNT(*) FROM mercenary_limited_issues_v1 WHERE user_id=? AND request_id=?)=? THEN 1 ELSE 0 END WHERE token=?`,
+   user.id,ids,plan.count,user.id,requestId,draws.filter(card=>card.limited).length,token),jointGuardEnd(DB,token));
+  return list;
  }});
  return sssCubeReceipt(env,user,result.requestId,result.replayed);
 }
 export async function sssCubeReceipt(env,user,requestId,replayed=true){
  const op=await readJointOperation(env,user.id,requestId,SSS_CUBE_KIND);if(op.status!=='COMPLETED')return {requestId,status:'PENDING',retryable:true};
- const ids=op.plan.draws.map((_,i)=>requestId+':'+i),rows=(await env.DB.prepare(`SELECT a.acquisition_id,a.mercenary_code,a.is_duplicate,a.total_copies_after,a.duplicate_count_after,l.serial,l.code AS issue_code FROM mercenary_card_acquisitions_v1 a LEFT JOIN mercenary_limited_issues_v1 l ON l.acquisition_id=a.acquisition_id AND l.user_id=a.user_id AND (l.code=a.mercenary_code OR l.code=('SSS_MIRACLE_CUBE:' || a.mercenary_code)) WHERE a.user_id=? AND a.acquisition_id IN (${ids.map(()=>'?').join(',')})`).bind(user.id,...ids).all()).results;
- const draws=op.plan.draws.map((r,i)=>{const a=rows.find(a=>a.acquisition_id===ids[i]);
+ const planned=readDraws(op.plan),ids=planned.map((_,i)=>requestId+':'+i);
+ const {results}=await env.DB.prepare(`SELECT a.acquisition_id,a.mercenary_code,a.is_duplicate,a.total_copies_after,a.duplicate_count_after,l.serial,l.code AS issue_code
+   FROM mercenary_card_acquisitions_v1 a LEFT JOIN mercenary_limited_issues_v1 l ON l.acquisition_id=a.acquisition_id AND l.user_id=a.user_id AND (l.code=a.mercenary_code OR l.code=('SSS_MIRACLE_CUBE:' || a.mercenary_code))
+   WHERE a.user_id=? AND a.acquisition_id IN (${receiptIdList(env.DB)})`).bind(user.id,JSON.stringify(ids)).all();
+ const byId=new Map(results.map(row=>[row.acquisition_id,row]));
+ const draws=planned.map((r,i)=>{const a=byId.get(ids[i]);
   if(!a||a.mercenary_code!==r.mercenaryCode||r.limited&&(!a.serial||a.issue_code!==(r.stockCode||r.mercenaryCode)))throw fail('RECEIPT','지급 영수증을 다시 확인하고 있습니다.',503);
   return {...r,duplicate:Boolean(Number(a.is_duplicate)),totalCopies:Number(a.total_copies_after),duplicateCount:Number(a.duplicate_count_after),...(r.limited?{serial:Number(a.serial)}:{})};
  });

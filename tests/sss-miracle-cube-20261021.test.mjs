@@ -147,6 +147,54 @@ test('mixed-pool grant failure rolls back all ten and retry uses the original pl
  const result=await openSssCube(f.env,f.user,request,{randomInt:()=>{throw Error('reroll');}});assert.equal(rolls,10);assert.equal(result.balance,3);assert.equal(result.draws.filter(d=>d.limited).length,10);
 });
 
+for(const postgres of [false,true])test(`100 and 1,000 cubes keep every roll, debit and serial atomic (${postgres?'Postgres':'SQLite'})`,async t=>{
+ const f=await setup(t,postgres);
+ await f.save({...f.policy,cards:{[f.normal.code]:SSS_CUBE_TOTAL/2,'V-996':SSS_CUBE_TOTAL/2}});
+ assert.deepEqual((await sssCubeState(f.env,f.user)).item.counts,[1,10,100,1000]);
+ const setBalance=n=>f.p("UPDATE cnine_user_inventory SET quantity=?,unseen_quantity=? WHERE user_id=7 AND item_code='SSS_MIRACLE_CUBE'",n,n).run();
+ for(const count of [100,1000]){
+  await setBalance(count-1);
+  await assert.rejects(f.open({count}),{code:'SSS_CUBE_BALANCE'});
+  assert.equal(await f.quantity(),count-1);
+ }
+ await assert.rejects(f.open({count:999}),{code:'SSS_CUBE_INPUT'});
+ await setBalance(1100);
+ const copies=new Map();let lastSerial=14;
+ for(const count of [100,1000]){
+  const before=await f.quantity(),request={count,expectedRevision:1,requestId:crypto.randomUUID()};
+  let rolls=0;
+  const draw={randomInt:max=>{assert.equal(max,SSS_CUBE_TOTAL);return rolls++%2?max-1:0;}};
+  const replayOnly={randomInt:()=>assert.fail('stored draws must not be sampled again')};
+  if(count===1000){
+   f.fail('INSERT INTO mercenary_limited_issues_v1');
+   await assert.rejects(openSssCube(f.env,f.user,request,draw));
+   f.fail('');
+   assert.equal(await f.quantity(),before);
+   const acquired=await f.p('SELECT COUNT(*) n FROM mercenary_card_acquisitions_v1 WHERE user_id=7').first();
+   const counter=await f.p('SELECT issued FROM mercenary_limited_stock_v1 WHERE code=?',sssCubeStockCode('V-996')).first();
+   assert.equal(Number(acquired.n),100);assert.equal(Number(counter.issued),lastSerial);
+   assert.equal((await sssCubeReceipt(f.env,f.user,request.requestId)).status,'PENDING');
+  }
+  const result=await openSssCube(f.env,f.user,request,count===1000?replayOnly:draw);
+  assert.equal(rolls,count);assert.equal(result.balance,before-count);assert.equal(result.draws.length,count);
+  for(const [index,card] of result.draws.entries()){
+   assert.equal(card.mercenaryCode,index%2?'V-996':f.normal.code);
+   const held=(copies.get(card.mercenaryCode)??0)+1;copies.set(card.mercenaryCode,held);
+   assert.equal(card.totalCopies,held);assert.equal(card.duplicate,held>1);assert.equal(card.duplicateCount,held-1);
+   if(card.limited)assert.equal(card.serial,++lastSerial);
+  }
+  const receipt=await sssCubeReceipt(f.env,f.user,request.requestId);
+  assert.deepEqual(receipt.draws,result.draws);
+  const replay=await openSssCube(f.env,f.user,request,replayOnly);
+  assert.equal(replay.replayed,true);assert.deepEqual(replay.draws,result.draws);assert.equal(await f.quantity(),before-count);
+  const stored=await f.p('SELECT plan_json FROM joint_operations_v1 WHERE request_id=?',request.requestId).first();
+  assert.ok(stored.plan_json.length<250000);
+ }
+ const acquired=await f.p('SELECT COUNT(*) n FROM mercenary_card_acquisitions_v1 WHERE user_id=7').first();
+ const issued=await f.p('SELECT COUNT(*) n FROM mercenary_limited_issues_v1 WHERE user_id=7').first();
+ assert.equal(Number(acquired.n),1100);assert.equal(Number(issued.n),550);
+});
+
 for(const postgres of [false,true])test('two accounts opening beyond one million receive disjoint serials '+postgres,async t=>{
  const f=await setup(t,postgres);
  await f.p('UPDATE mercenary_limited_stock_v1 SET stock_limit=1000000,issued=1000000 WHERE code=?',sssCubeStockCode('V-996')).run();

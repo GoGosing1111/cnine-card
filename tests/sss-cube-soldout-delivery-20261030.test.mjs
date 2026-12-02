@@ -17,6 +17,7 @@ test('shipped state route exposes current odds and preserves CMS policy without 
  assert.equal(state.mode,'ON');assert.equal(state.openingEnabled,true);assert.deepEqual(state.excludedCodes,[]);assert.equal(state.policy.notes,'');
  assert.equal(state.catalog.find(c=>c.code==='V-021').percent,'95');assert.equal(state.catalog.find(c=>c.code==='V-021').configuredPercent,'95');assert.equal(state.catalog.find(c=>c.code==='V-996').percent,'5');
  assert.deepEqual(state.policy.cards,setting.policy.cards);assert.equal(state.revision,4);
- const index=fs.readFileSync(new URL('../sss-miracle-cube/index.html',import.meta.url),'utf8');assert.match(index,/app\.mjs\?v=20261202-unlimited/);assert.match(index,/발행 수량 제한이 없습니다/);
+ const index=fs.readFileSync(new URL('../sss-miracle-cube/index.html',import.meta.url),'utf8');assert.match(index,/app\.mjs\?v=20261203-bulk/);assert.match(index,/발행 수량 제한이 없습니다/);
+ assert.deepEqual([...index.matchAll(/data-open-count="(\d+)"/g)].map(match=>Number(match[1])),state.item.counts);
  const admin=fs.readFileSync(new URL('../admin/sss-miracle-cube.html',import.meta.url),'utf8');assert.match(admin,/sss-miracle-cube\.mjs\?v=20261202-unlimited/);
 });
