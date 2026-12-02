@@ -58,9 +58,33 @@ export async function loadJoksinV3(PIXI, manifestURL=new URL('./v3/manifest.json
   function fit(width,height,facing=1){const x=width/manifest.width,y=height/manifest.height;
    if(x===fitX&&y===fitY&&facing===flip)return;fitX=x;fitY=y;flip=facing;
    root.scale.set(facing,1);root.position.set(facing<0?width:0,0);seekFrame(index);}
+  // The practice player projects the film into its viewport. Live combat instead
+  // registers the painted field to a combatant, keeping bodies and blades isotropic.
+  function drawField(f,field){
+   seekFrame(f);
+   const film=tracks.cutin?.raw.frames[index],reg=d.field.frames[index];
+   const {x,y,scale,facing,width,height}=field,[ax,ay]=d.field.anchor;
+   root.position.set(0,0);root.scale.set(1);
+   for(const [name,track] of Object.entries(tracks)){
+    const cell=track.raw.frames[index];if(!cell)continue;
+    const sprite=track.sprite,body=name==='actor'||(name==='eyes'&&!film);
+    if(body&&reg[6]){sprite.visible=false;continue;}
+    if(name==='cutin'||(name==='eyes'&&film)){
+     const k=Math.min(height/540,width/960*1.22);
+     sprite.scale.set(k*facing,k);
+     sprite.position.set(width*.5+(cell[1]-480)*k*facing,height*.5+(cell[2]-270)*k);
+    }else{
+     const detached=!body&&field.emission;
+     const k=detached?field.emission.scale:scale;
+     const px=detached?field.emission.x:x,py=detached?field.emission.y:y;
+     const sx=detached?field.emission.pivot[0]:ax,sy=detached?field.emission.pivot[1]:ay;
+     sprite.position.set(px+(cell[1]-sx)*k*facing,py+(cell[2]-sy)*k);sprite.scale.set(k*facing,k);
+    }
+   }
+  }
   function setLayer(name,on){if(tracks[name]){tracks[name].enabled=Boolean(on);seekFrame(index);}}
   async function destroy(){if(disposed)return;disposed=true;root.removeFromParent();root.destroy({children:true});release();}
-  seekFrame(0);return {root,data:d,seekFrame,seek:seconds=>seekFrame(seconds*d.fps+1e-7),fit,setLayer,destroy};
+  seekFrame(0);return {root,data:d,seekFrame,drawField,seek:seconds=>seekFrame(seconds*d.fps+1e-7),fit,setLayer,destroy};
  }
  return {manifest,prepare};
 }

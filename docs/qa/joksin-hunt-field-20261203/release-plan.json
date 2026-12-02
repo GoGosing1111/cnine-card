@@ -1,0 +1,63 @@
+{
+  "character": "족신",
+  "code": "V-948",
+  "previousProductionCommit": "a5166a7d4810d6796c8d500fae29185709179f49",
+  "previousPagesDeployment": "c7deed7d-d7fb-4cc5-adc0-2cbd9ba9eb83",
+  "releaseMode": "scoped",
+  "reason": "족신의 실전 측면 원화, 접근과 복귀 속도, 몬스터의 실제 피격 좌표를 수정했다. 기존 서버 타수와 피해, 가로·세로 토벌의 스킬 재생과 전장 진입을 검사한다.",
+  "tests": [
+    "tests/joksin-field-motion-20261203.test.mjs",
+    "tests/joksin-combat.test.mjs",
+    "tests/pve-battlefield-entry-v2117.test.mjs"
+  ],
+  "checks": [],
+  "predeployment": [
+    {
+      "mode": "HUNT",
+      "viewport": [
+        1160,
+        730
+      ],
+      "skills": 12,
+      "hitReceiptsIncludingBasic": 270,
+      "minMonsterAlphaAtContact": 253
+    },
+    {
+      "mode": "HUNT",
+      "viewport": [
+        390,
+        844
+      ],
+      "skills": 12,
+      "hitReceiptsIncludingBasic": 270,
+      "minMonsterAlphaAtContact": 253
+    },
+    {
+      "mode": "PVP",
+      "side": "B",
+      "viewport": [
+        1000,
+        680
+      ],
+      "skills": [
+        "orbit",
+        "basic"
+      ],
+      "hitReceipts": 6,
+      "facing": -1
+    }
+  ],
+  "reference": {
+    "source": "https://www.youtube.com/watch?v=uRZpuiABTjc",
+    "rangeSeconds": [
+      5,
+      30.8
+    ],
+    "reviewRate": 0.25
+  },
+  "art": {
+    "idle": "측면 납도 대기",
+    "bodyHeight": 305,
+    "registeredFrames": 774
+  }
+}
