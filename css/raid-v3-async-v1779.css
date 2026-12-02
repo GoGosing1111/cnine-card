@@ -6,10 +6,15 @@
 #pveRaidView .raid-v3-roster-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:24px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--raid-line)}
 #pveRaidView .raid-v3-roster-head div{display:grid;gap:4px}#pveRaidView .raid-v3-roster-head small{color:var(--raid-accent);font-size:11px;font-weight:800;letter-spacing:.18em}#pveRaidView .raid-v3-roster-head b{font-size:20px}#pveRaidView .raid-v3-roster-head>span{color:var(--raid-muted);font-size:13px}
 #pveRaidView .raid-lobby-members{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#pveRaidView .raid-lobby-members article{min-width:0;padding:15px;border:1px solid var(--raid-line);border-radius:3px;background:var(--raid-surface);box-shadow:none}
+#pveRaidView .raid-lobby-members article{container:raid-member / inline-size;min-width:0;grid-template-columns:min(45%,190px) minmax(0,1fr) auto;row-gap:2px;padding:15px;border:1px solid var(--raid-line);border-radius:3px;background:var(--raid-surface);box-shadow:none}
 #pveRaidView .raid-lobby-members article>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:11px}
-#pveRaidView .raid-lobby-members article img{display:block;width:100%;aspect-ratio:2/2.82;object-fit:cover;border:1px solid rgba(255,255,255,.08);border-radius:2px}
+#pveRaidView .raid-lobby-members article>div>img{display:block;width:100%;aspect-ratio:2/2.82;object-fit:cover;border:1px solid rgba(255,255,255,.08);border-radius:2px}
 #pveRaidView .raid-lobby-members article>b{display:block;overflow-wrap:anywhere;color:var(--raid-text);font-size:14px}#pveRaidView .raid-lobby-members article>span{display:block;margin-top:4px;color:var(--raid-muted);font-size:12px}
+@container raid-member (max-width:420px){
+  #pveRaidView .raid-lobby-members article>div{grid-row:1 / span 2;margin-bottom:0}
+  #pveRaidView .raid-lobby-members article>b,#pveRaidView .raid-lobby-members article>span{grid-column:2 / -1}
+  #pveRaidView .raid-lobby-members article>span{margin-top:0}
+}
 #pveRaidView .raid-battle-stage.is-battle{min-height:340px;padding:22px;background:linear-gradient(135deg,#09111a,#0b1219 58%,#10141d)}
 #pveRaidView .raid-battle-stage .raid-stage-sky,#pveRaidView .raid-battle-stage .raid-arena,#pveRaidView .raid-battle-stage .raid-my-deck-stage,#pveRaidView .raid-battle-stage .raid-boss-cast{display:none!important}
 #pveRaidView .raid-battle-stage .raid-stage-header{position:relative;z-index:1}#pveRaidView .raid-battle-stage .raid-combat-hud{position:relative;z-index:1;margin-top:42px}

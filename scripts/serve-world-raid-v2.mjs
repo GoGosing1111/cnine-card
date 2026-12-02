@@ -36,5 +36,5 @@ const server=http.createServer(async(req,res)=>{const json=(body,code=200)=>{res
  let target=path.resolve(root,'.'+decodeURIComponent(route));if(!target.startsWith(root+path.sep))return json({error:'Not found'},404);if(fs.existsSync(target)&&fs.statSync(target).isDirectory())target=path.join(target,'index.html');if(!fs.existsSync(target))return json({error:'Not found'},404);
  res.writeHead(200,{'content-type':mime[path.extname(target)]||'application/octet-stream','cache-control':'no-store'});fs.createReadStream(target).pipe(res);
 }catch(error){json({error:error.message},500);}});
-server.listen(port,'127.0.0.1',()=>console.log(`World raid QA ready: http://127.0.0.1:${port}/review/?screen=battle`));
+server.listen(port,'127.0.0.1',()=>console.log(`World raid QA ready: http://127.0.0.1:${server.address().port}/review/?screen=battle`));
 process.on('SIGINT',()=>server.close(()=>process.exit(0)));
