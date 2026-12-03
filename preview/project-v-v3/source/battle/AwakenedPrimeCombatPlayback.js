@@ -1,5 +1,6 @@
 import {Container,Sprite,Texture} from 'pixi.js';
 import {AWAKENED_PRIME_ART,AWAKENED_PRIME_CODE,AWAKENED_PRIME_EVENT,AWAKENED_PRIME_ROOT,AWAKENED_PRIME_SKILLS} from '../../../../shared/mercenary-awakened-prime-v1.mjs';
+import {primeFieldRoute} from './AwakenedPrimeField.mjs';
 import {BATTLE_DEVICE} from './BattleDevicePolicy.mjs';
 import {areaBeatRows,pveField,targetSurface} from './JoksinField.mjs';
 
@@ -81,8 +82,10 @@ async function play(engine,actor,skill,targets,beats,basic=false,area=false){
   const field=bank?.field,rate=30000/1001,first=basic?158:skill.startFrame,last=basic?180:skill.endFrame;
   const startMs=basic?1000*first/rate:Math.max(5000,1000*first/rate),duration=(last*1000/rate-startMs)/1000;
   const playbackRate=basic?1.16:duration>2.6?1.24:1.18;
-  const body=actor.fullBodySprite,original=body.renderable,focus=targets[0],clock={t:0};
-  let areaBeat=null,formation=null,areaContacts=0;
+  const body=actor.fullBodySprite,original=body.renderable,clock={t:0},origin=actor.root.toGlobal({x:0,y:0});
+  const distance=unit=>{const p=targetSurface(unit);return Math.hypot(p.x-origin.x,p.y-origin.y);};
+  const focus=targets.reduce((best,t)=>distance(t)<distance(best)?t:best);
+  let areaBeat=null,formation=null,route=null,blade=null,reach=null,areaContacts=0;
   const firstContact=basic?166:Math.round((startMs+skill.contactsMs[0])*rate/1000);
   const lastContact=basic?166:Math.round((startMs+skill.contactsMs.at(-1))*rate/1000);
   let cursor=0,frames=0,prior=-1,viewWidth=0,viewHeight=0,finished=false;
@@ -107,10 +110,13 @@ async function play(engine,actor,skill,targets,beats,basic=false,area=false){
     const mirror=target.x<home.x,world=(m)=>[mirror?w-m[0]:m[0],m[1]];
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);ctx.clearRect(0,0,w,h);
     if(clip){
-      const point=world(field.place(firstContact,w,h,height).point(4));
-      const pose=field.place(Math.max(frame,157),w,h,height),foot=world([pose.bx,pose.box[3]]);
+      if(resized||!route||route.mirror!==mirror||Math.abs(route.height-height)>.1){
+        route=primeFieldRoute(field,{first,last,contact:firstContact,w,h,height,mirror,target});
+      }
+      const pose=field.place(Math.max(frame,157),w,h,height);
       const arrive=smooth((frame-first)/Math.max(1,firstContact-first)),recover=smooth((last-1-frame)/Math.max(1,last-1-lastContact));
-      const weight=Math.min(arrive,recover),dx=(target.x-point[0])*weight+(home.x-foot[0])*(1-weight),dy=(target.y-point[1])*weight+(home.y-foot[1])*(1-weight);
+      const {dx,dy}=route.offset(pose,Math.min(arrive,recover),home);
+      const tip=world(pose.point(4));blade={x:tip[0]+dx,y:tip[1]+dy};
       body.renderable=frame<157?original:false;
       for(const layer of field.layers)if(field.layerVisible(layer,frame))field.paint(layer,ctx,w,h,frame,clip.art,mirror,height,dx,dy,formation);
     }
@@ -122,12 +128,24 @@ async function play(engine,actor,skill,targets,beats,basic=false,area=false){
         if(!row.hit?.dodge){sparks.set(row.target,{time:clock.t,p});if(area)positions.push(p);}
         if(row.hit)receipts.push(row.hit);
       }
+      const ink=field?.contactInk(Math.round((startMs+beat.at*1000)*rate/1000));
+      if(blade&&ink!=='plume'&&beat.rows.some(row=>row.target===focus&&!row.hit?.dodge)){
+        const distance=Math.hypot(target.x-blade.x,target.y-blade.y);
+        if(distance>height*.26&&distance<Math.max(w*.28,height*1.9))reach={at:clock.t,blade,target,distance};
+      }
       if(positions.length&&clip){
-        const onFrame=Math.round((startMs+beat.at*1000)*rate/1000);
-        areaBeat={rows:areaBeatRows(positions,height),ink:field.contactInk(onFrame),at:clock.t};
+        areaBeat={rows:areaBeatRows(positions,height),ink,at:clock.t};
         areaContacts+=positions.length;
       }
       if(receipts.length&&engine.battleData?.citadelDamageHud)engine.app.canvas.dispatchEvent(new CustomEvent('awakened-prime-impact',{bubbles:true,detail:{hits:receipts}}));
+    }
+    if(reach){
+      const t=(clock.t-reach.at)/.15;
+      if(t>=1)reach=null;
+      else{
+        const {blade,target,distance}=reach,angle=Math.atan2(target.y-blade.y,target.x-blade.x);
+        field.sampleInk(ctx,clip.art,'cut',Math.min(18,6+Math.floor(t*13)),blade.x,blade.y,distance*1.12,height*.19,angle,(1-t)*.84);
+      }
     }
     if(areaBeat)paintAreaHit(ctx,field,clip.art,areaBeat,clock.t-areaBeat.at,height,mirror?-1:1);
     for(const [unit,{time,p}] of sparks){

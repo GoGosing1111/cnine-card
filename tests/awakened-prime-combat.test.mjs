@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {AWAKENED_PRIME_CODE as code,AWAKENED_PRIME_ROOT as root,AWAKENED_PRIME_EVENT as event,AWAKENED_PRIME_SKILLS as skills} from '../shared/mercenary-awakened-prime-v1.mjs';
+import {primeFieldRoute} from '../preview/project-v-v3/source/battle/AwakenedPrimeField.mjs';
 import {field} from '../assets/ui/project-v/mercenaries/awakened-prime-20261203/field.mjs';
 import {mercenaryAcquisitionEnabled} from '../shared/mercenary-acquisition-release-v1.mjs';
 import {validateCatalog} from '../mercenary-codex/model.mjs';
@@ -122,5 +123,25 @@ test('Hatsu comparison covers natural initiative, reserved turns, owner links an
    assert(first.actorId.endsWith(code),'natural initiative');
    const match=createPvpBattleV2({attackerCards:cards(),defenderCards:cards(),attackerMercenary:snapshot(ids[0],21,'PVP'),defenderMercenary:snapshot(ids[1],21,'PVP'),seed});
    assert.equal(match.result.winner,side);
+ }
+});
+
+test('every source pose fits the field after a cast is placed on a near-edge enemy, on both sides',()=>{
+ for(const [w,h,height] of [[390,844,81],[1120,720,130]])for(const mirror of [false,true]){
+   const home={x:w*(mirror?.62:.38),y:h*.44};
+   const target={x:w*(mirror?.075:.925),y:h*.34};
+   for(const s of skills){
+     const first=s.startFrame,last=s.endFrame,sourceStart=Math.max(5000,first*1000/field.rate);
+     const beat=ms=>Math.round((sourceStart+ms)*field.rate/1000);
+     const contact=beat(s.contactsMs[0]),endHit=beat(s.contactsMs.at(-1));
+     const route=primeFieldRoute(field,{first,last,contact,w,h,height,mirror,target});
+     for(let f=Math.max(first,157);f<last;f++){
+       const pose=field.place(f,w,h,height),t=Math.min(1,(f-first)/Math.max(1,contact-first),(last-1-f)/Math.max(1,last-1-endHit));
+       const {dx,dy}=route.offset(pose,t*t*(3-2*t),home);
+       const l=(mirror?w-pose.box[2]:pose.box[0])+dx,r=(mirror?w-pose.box[0]:pose.box[2])+dx;
+       assert(l>=0&&r<=w&&pose.box[1]+dy>=0&&pose.box[3]+dy<=h,[s.key,w,mirror,f].join('/'));
+       assert(Math.abs((r-l)-(pose.box[2]-pose.box[0]))<1e-6);
+     }
+   }
  }
 });

@@ -1,13 +1,13 @@
 {
   "date": "2026-09-26",
   "engineBase": "0d67ae862a1f9763605ad7323e889acf5d51ad41",
-  "sourceRevision": "03b50d77cb54ba82e32e614ff407b13434fba819",
+  "sourceRevision": "771ad141e711bc56d11e9891115d5e6e6b4903ed",
   "pixi": "8.20.0",
   "gsap": "3.13.0",
   "serverHash": "86959f7a09e27fd8ea766c4d2102be3542c03661dc1f942f3e0f389781db96f7",
   "engineHash": "73ec2390ddde65071e13783fb7fec63798a6fbd3c900893d0e8777085bc91b4c",
   "playbackHash": "48f5df78be7787763348be8c76cb2501371d9664a894ed210b03ebe3a9c54e3b",
-  "bundleHash": "50d31c7b5198be1988025f867da1c340dfa3e5c6174a5e6045db8925183cd270",
+  "bundleHash": "5b4fb547b82166d25c8af1ff95fab906312f8e70f184f3523409939dc8175cef",
   "commonInputs": [
     "preview/project-v-v3/source/battle/mercenary-advancement/catalog.mjs",
     "preview/project-v-v3/source/battle/mercenary-advancement/AdvancementEffects.mjs",
@@ -70,6 +70,7 @@
     "preview/project-v-v3/source/battle/TacticalHudLayout.js",
     "preview/project-v-v3/source/battle/IconTechniquePlayback.js",
     "preview/project-v-v3/source/battle/OccupiedGridLayout.js",
+    "preview/project-v-v3/source/battle/AwakenedPrimeField.mjs",
     "preview/project-v-v3/source/battle/JoksinField.mjs",
     "preview/project-v-v3/source/battle/AwakenedPrimeCombatPlayback.js",
     "preview/project-v-v3/source/battle/JoksinCombatPlayback.js",
