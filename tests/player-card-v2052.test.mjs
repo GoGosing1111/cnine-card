@@ -159,6 +159,28 @@ test('retired city progress is ignored and Lich honors remain read-only',async()
  }finally{await f.close();}
 });
 
+test('the Hell trophy shelf and collection use the separate three-clear record and upgrade existing CMS settings with zero bonuses',async t=>{
+ const f=await fixture();t.after(()=>f.close());
+ const code='NOX_HELL_CLEAR_3',at='2026-12-04T00:04:00.000Z';
+ const legacy=emptyTrophyBonuses();
+ legacy.trophies=legacy.trophies.filter(row=>row.code!==code);
+ legacy.trophies.find(row=>row.code==='NOX_CLEAR_30').rewardBonuses.coinPercent=2;
+ await f.pg.query('INSERT INTO app_meta(key,value) VALUES($1,$2),($3,$4),($5,$6)',[
+   TROPHY_BONUSES_KEY,JSON.stringify({revision:1,audit:[],document:legacy}),
+   'trophy_nox_clear_v1:2',JSON.stringify({count:30,acquiredAt:at}),
+   'trophy_nox_hell_clear_v1:2',JSON.stringify({count:2,acquiredAt:null})
+ ]);
+ const before=await f.call(),locked=trophy(before,code);
+ assert.deepEqual([locked.owned,locked.progress,locked.goal,locked.acquiredAt],[false,2,3,null]);
+ assert.equal(trophy(before,'NOX_CLEAR_30').rewardBonuses.coinPercent,2);
+ await f.pg.query('UPDATE app_meta SET value=$1 WHERE key=$2',[JSON.stringify({count:3,acquiredAt:at}),'trophy_nox_hell_clear_v1:2']);
+ const earned=trophy(await f.call(),code),honors=await readTrophyHonors({DB:f.db},2);
+ assert.deepEqual([earned.name,earned.owned,earned.progress,earned.goal,earned.acquiredAt],['종언의 삼중주',true,3,3,at]);
+ assert.deepEqual(earned.rewardBonuses,{coinPercent:0,accountXpPercent:0,dropPercent:0});
+ assert.deepEqual(honors[code],{count:1,progress:3,goal:3,acquiredAt:at});
+ assert.equal(trophy(await f.call('userId=3'),code).progress,0);
+});
+
 test('Dragon Slayer appears at 1250 clears with the same progress in public card and collection honors, without read-time writes',async()=>{
  const f=await fixture();try{
   const key='trophy_world_raid_clear_v1:2';

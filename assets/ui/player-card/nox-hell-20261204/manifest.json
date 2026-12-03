@@ -1,0 +1,18 @@
+{
+  "code": "NOX_HELL_CLEAR_3",
+  "original": "final-trio.png",
+  "runtime": "final-trio.webp",
+  "generator": "image_gen.imagegen",
+  "originalSize": [
+    1254,
+    1254
+  ],
+  "originalSha256": "649e417c0d98078eb6aee819ed2f424fee0334ea403762512f745214a306d3eb",
+  "runtimeSize": [
+    512,
+    512
+  ],
+  "runtimeBytes": 91236,
+  "runtimeSha256": "573e6512a00daab9c9c41d037eac140315375b2c4989c11e4d77e75517925295",
+  "hasAlpha": true
+}

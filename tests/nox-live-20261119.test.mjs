@@ -8,7 +8,7 @@ import {JIN_JOKRO_AREA_EVENT,jinJokroDeploymentSnapshot} from '../shared/mercena
 import {RAZAK_EVENT,razakDeploymentSnapshot} from '../shared/mercenary-razak-v1.mjs';
 import {CRYVERN_CODE} from '../shared/mercenary-cryvern-v1.mjs';
 import {candidate as mercenaryCandidate} from '../scripts/measure-berkan-balance.mjs';
-import {noxClearKey} from '../functions/_milestone_trophies.js';
+import {noxClearKey,noxHellClearKey} from '../functions/_milestone_trophies.js';
 import {pigCoinRewardWeek} from '../shared/loot-shop-policy-v1.mjs';
 test('closed default; TEST allowlist, OWNER exception, ADMIN denial and OFF block',async t=>{const h=await noxFixture(t);assert.equal(defaultNoxSettings().mode,'OFF');for(const [user,visible]of [[1,true],[2,true],[4,false],[5,false]])assert.equal((await h.call('feature',{user})).body.visible,visible);assert.equal((await h.command('create',{size:3},4)).status,403);assert.equal((await h.call('admin/raid/nox/settings',{user:5})).status,403);await h.configure({mode:'OFF'});assert.equal((await h.command('create',{size:3})).status,423);assert.equal((await h.call('feature',{user:0})).status,401);});
 test('waiting-room list admits authorised players and omits practice, full, started, expired and other-mode rooms',async t=>{
@@ -181,6 +181,7 @@ test('practice is private, idempotent and free in both difficulties, including a
     assert.equal((await h.one('SELECT count(*)::int AS n FROM '+table)).n,0,table);
   }
   assert.equal(await h.one('SELECT key FROM app_meta WHERE key=$1',[noxClearKey(user)]),undefined);
+  assert.equal(await h.one('SELECT key FROM app_meta WHERE key=$1',[noxHellClearKey(user)]),undefined);
   assert.equal((await h.one('SELECT count(*)::int AS n FROM raid_nox_rooms_v1')).n,2);
   await h.configure({mode:'OFF'});
   assert.equal((await h.command('practice',{difficulty:'NORMAL'},user)).status,423);

@@ -1,5 +1,6 @@
-import { TROPHY_CATALOG, WORLD_RAID_CLEAR_GOAL } from '../../js/player-card-model-v2052.js?v=20261124-dragon-1250-r2';
+import { TROPHY_CATALOG, WORLD_RAID_CLEAR_GOAL } from '../../js/player-card-model-v2052.js?v=20261204-nox-hell';
 const trophyData = {
+  NOX_HELL_CLEAR_3: { progress: 3, goal: 3 },
   NOX_CLEAR_30: { progress: 30, goal: 30 },
   CNINE_VIP: { progress: 4, goal: 4 },
   BLACKWING_CLEAR_15: { progress: 15, goal: 15 },

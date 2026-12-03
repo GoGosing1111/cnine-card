@@ -2,7 +2,7 @@ import {drawBlueprintDrop,blueprintDropItem} from './_blueprint_drop.js';
 import {grantNoxRyujinMaterials} from './_nox_ryujin_materials.js';
 import {createNoxRoom,addNoxMember,readyNoxMember,startNoxRoom,leaveNoxRoom,tickNoxRoom,actNoxRoom,noxView,noxBattlePayload,loadNoxPveDeck} from './_raid_nox.js';
 import {readJointBody,jointError} from './_joint_request.js';
-import {noxClearKey,NOX_CLEAR_GOAL} from './_milestone_trophies.js';
+import {noxClearKey,noxHellClearKey,NOX_CLEAR_GOAL,NOX_HELL_CLEAR_GOAL} from './_milestone_trophies.js';
 import {pigCoinRewardWeek} from '../shared/loot-shop-policy-v1.mjs';
 import {NOX_CLIENT_VERSION, NOX_RHYTHM_VERSION} from '../shared/nox-raid-chart-v1.mjs';
 
@@ -85,15 +85,18 @@ async function snapshot(q,roomId,user){
   return {row,room:JSON.parse(row.state_json),raw,cfg};
 }
 const SAVE_ROOM_SQL='UPDATE raid_nox_rooms_v1 SET state_json=$1,version=version+1,status=$2,expires_at=$3 WHERE room_id=$4 AND version=$5 RETURNING version';
-const SAVE_OFFICIAL_CLEAR_SQL=`WITH saved AS (${SAVE_ROOM_SQL}), credited AS (
+const creditMilestoneSql=(keyArray,goal)=>`
   INSERT INTO app_meta AS prior (key,value)
   SELECT member_key,jsonb_build_object('count',1,'acquiredAt',NULL)::text
-    FROM saved CROSS JOIN unnest($6::text[]) AS members(member_key) ORDER BY member_key
+    FROM saved CROSS JOIN unnest(${keyArray}::text[]) AS members(member_key) ORDER BY member_key
   ON CONFLICT(key) DO UPDATE SET value=jsonb_build_object(
     'count',(prior.value::jsonb->>'count')::bigint+1,
-    'acquiredAt',CASE WHEN (prior.value::jsonb->>'count')::bigint=${NOX_CLEAR_GOAL-1}
-                      THEN $7::text ELSE prior.value::jsonb->>'acquiredAt' END)::text
-) SELECT version FROM saved`;
+    'acquiredAt',CASE WHEN (prior.value::jsonb->>'count')::bigint=${goal-1}
+                      THEN $7::text ELSE prior.value::jsonb->>'acquiredAt' END)::text`;
+const SAVE_OFFICIAL_CLEAR_SQL=`WITH saved AS (${SAVE_ROOM_SQL}),
+  credited AS (${creditMilestoneSql('$6',NOX_CLEAR_GOAL)}),
+  hell_credited AS (${creditMilestoneSql('$8',NOX_HELL_CLEAR_GOAL)})
+  SELECT version FROM saved`;
 const officialClear=(row,room)=>row.status==='ACTIVE'&&room.status==='CLEAR'&&room.releaseMode==='ON'&&!room.practice;
 const weekPrefix=weekKey=>'raid_nox_weekly_reward_v1:'+weekKey+':';
 const weeklyStatus=(week,used)=>({...week,limit:NOX_WEEKLY_REWARD_LIMIT,used,remaining:NOX_WEEKLY_REWARD_LIMIT-used});
@@ -166,7 +169,11 @@ async function save(q,row,room){
     room.rewards=await grantClearRewards(q,room);
   }
   const params=[JSON.stringify(room),room.status,room.endsAt?room.endsAt+600000:room.lobbyEndsAt,room.id,row.version];
-  if(cleared)params.push(room.clearParticipantIds.map(noxClearKey),new Date(room.finishedAt).toISOString());
+  if(cleared){
+    const participants=room.clearParticipantIds;
+    const hellKeys=room.difficulty==='HELL'?participants.map(noxHellClearKey):[];
+    params.push(participants.map(noxClearKey),new Date(room.finishedAt).toISOString(),hellKeys);
+  }
   const rows=await q(cleared?SAVE_OFFICIAL_CLEAR_SQL:SAVE_ROOM_SQL,params);
   if(cleared&&!rows.length)fail('BUSY','공대를 갱신하고 있습니다.',503);
   return rows.length>0;

@@ -1,8 +1,9 @@
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
-export const LICH_CLEAR_GOAL=200,NOX_CLEAR_GOAL=30;
+export const LICH_CLEAR_GOAL=200,NOX_CLEAR_GOAL=30,NOX_HELL_CLEAR_GOAL=3;
 export const LICH_LEGACY_BASELINE_KEY='trophy_lich_legacy_baseline_v1';
 export const lichClearKey=id=>'trophy_lich_clear_v1:'+Number(id);
 export const noxClearKey=id=>'trophy_nox_clear_v1:'+Number(id);
+export const noxHellClearKey=id=>'trophy_nox_hell_clear_v1:'+Number(id);
 export function milestoneValue(raw,goal){
   if(raw==null)return {count:0,acquiredAt:null};
   const value=JSON.parse(raw);
@@ -39,14 +40,15 @@ async function legacyLichValue(env,id,baseline){
   return {count:Number(value?.count||0),acquiredAt:value?.first_at?new Date(Number(value.first_at)).toISOString():null};
 }
 export async function readPlayerMilestoneHonors(env,id){
-  const lich=lichClearKey(id),nox=noxClearKey(id);
-  const {results}=await env.DB.prepare('SELECT key,value FROM app_meta WHERE key IN (?,?,?)')
-    .bind(lich,nox,LICH_LEGACY_BASELINE_KEY).all();
+  const lich=lichClearKey(id),nox=noxClearKey(id),noxHell=noxHellClearKey(id);
+  const {results}=await env.DB.prepare('SELECT key,value FROM app_meta WHERE key IN (?,?,?,?)')
+    .bind(lich,nox,noxHell,LICH_LEGACY_BASELINE_KEY).all();
   const values=new Map(results.map(row=>[row.key,row.value]));
   const lichValue=values.has(lich)?lichMilestoneValue(values.get(lich)):await legacyLichValue(env,id,values.has(LICH_LEGACY_BASELINE_KEY));
   return {
     lichClear:honor(lichValue,LICH_CLEAR_GOAL),
-    noxClear:honor(milestoneValue(values.get(nox),NOX_CLEAR_GOAL),NOX_CLEAR_GOAL)
+    noxClear:honor(milestoneValue(values.get(nox),NOX_CLEAR_GOAL),NOX_CLEAR_GOAL),
+    noxHellClear:honor(milestoneValue(values.get(noxHell),NOX_HELL_CLEAR_GOAL),NOX_HELL_CLEAR_GOAL)
   };
 }
 export async function readLichClearHonors(env,id){

@@ -29,23 +29,25 @@ async function finalHit(h,roomId){
   });
 }
 const honor=async(h,id)=>(await readPlayerMilestoneHonors(h.env,id)).noxClear;
+const hellHonor=async(h,id)=>(await readPlayerMilestoneHonors(h.env,id)).noxHellClear;
 const poll=(h,roomId,user=1)=>h.call('state?roomId='+roomId,{user});
 
 test('official 30th Nox clear commits with the room, survives a competing poll and late departures, and retains its date on the next clear',async t=>{
   const h=await noxFixture(t);
   await h.configure({mode:'ON'});
   await h.pg.query('INSERT INTO app_meta(key,value) VALUES($1,$2)',[noxClearKey(1),JSON.stringify({count:29,acquiredAt:null})]);
-  const roomId=await start(h);
+  const roomId=await start(h,3,'HELL');
   assert.equal((await h.command('leave',{roomId},3)).status,200);
   await finalHit(h,roomId);
   // The defeated player stayed in the party and still shares the clear.
   await h.changeRoom(roomId,r=>{const m=r.members.find(m=>m.id==='2');m.hp=0;for(const f of m.fighters)f.hp=0;});
   const failed=await h.one('SELECT version FROM raid_nox_rooms_v1 WHERE room_id=$1',[roomId]);
   await h.pg.exec(`CREATE FUNCTION fail_credit() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'injected credit failure'; END$$;
-    CREATE TRIGGER fail_credit BEFORE INSERT OR UPDATE ON app_meta FOR EACH ROW WHEN(NEW.key='trophy_nox_clear_v1:2') EXECUTE FUNCTION fail_credit();`);
+    CREATE TRIGGER fail_credit BEFORE INSERT OR UPDATE ON app_meta FOR EACH ROW WHEN(NEW.key='trophy_nox_hell_clear_v1:2') EXECUTE FUNCTION fail_credit();`);
   assert.equal((await poll(h,roomId)).status,503);
   assert.deepEqual(await h.one('SELECT status,version FROM raid_nox_rooms_v1 WHERE room_id=$1',[roomId]),{status:'ACTIVE',version:failed.version});
   assert.deepEqual(await honor(h,1),{count:0,progress:29,goal:30,acquiredAt:null});
+  assert.equal((await hellHonor(h,1)).progress,0);
   assert.equal((await h.one('SELECT count(*)::int n FROM coin_logs WHERE change_amount>0')).n,0);
   assert.equal((await h.one('SELECT count(*)::int n FROM cnine_user_inventory')).n,0);
   assert.equal((await h.call('feature?weekly=1')).body.weeklyReward.used,0);
@@ -58,6 +60,8 @@ test('official 30th Nox clear commits with the room, survives a competing poll a
   assert.deepEqual(stored.clearParticipantIds,['1','2']);
   assert.deepEqual(await honor(h,1),{count:1,progress:30,goal:30,acquiredAt:at});
   assert.equal((await honor(h,2)).progress,1);assert.equal((await honor(h,3)).progress,0);
+  for(const id of [1,2])assert.deepEqual(await hellHonor(h,id),{count:0,progress:1,goal:3,acquiredAt:null});
+  assert.equal((await hellHonor(h,3)).progress,0);
   for(const id of [1,2])assert.equal((await h.command('leave',{roomId},id)).status,200);
   assert.equal((await h.one('SELECT status FROM raid_nox_rooms_v1 WHERE room_id=$1',[roomId])).status,'CLEAR');
   const next=await start(h);const room=await finalHit(h,next);
@@ -67,48 +71,57 @@ test('official 30th Nox clear commits with the room, survives a competing poll a
   assert.equal((await h.call('action',{body:input})).body.state.status,'CLEAR');
   assert.equal((await poll(h,next)).body.state.status,'CLEAR');
   assert.deepEqual(await honor(h,1),{count:1,progress:31,goal:30,acquiredAt:at});
+  assert.equal((await hellHonor(h,1)).progress,1);
 });
 
 test('a leave request that resolves the killing blow credits the frozen six-person roster only once; a failed receipt rolls the clear back',async t=>{
   const h=await noxFixture(t);await h.configure({mode:'ON'});
-  const roomId=await start(h,6);await finalHit(h,roomId);
+  const roomId=await start(h,6,'HELL');await finalHit(h,roomId);
   const body={roomId,requestId:h.uid()};
   h.failAt('INSERT INTO raid_nox_receipts_v1');assert.equal((await h.call('leave',{user:2,body})).status,503);
   h.failAt('');assert.equal((await honor(h,2)).progress,0);
+  assert.equal((await hellHonor(h,2)).progress,0);
   assert.equal((await h.one('SELECT count(*)::int n FROM inventory_logs')).n,0);
   assert.equal((await h.call('leave',{user:2,body})).status,200);
   assert.equal((await h.call('leave',{user:2,body})).status,200);
-  for(const id of [1,2,3,6,7,8])assert.equal((await honor(h,id)).progress,1);
+  for(const id of [1,2,3,6,7,8]){
+    assert.equal((await honor(h,id)).progress,1);
+    assert.equal((await hellHonor(h,id)).progress,1);
+  }
   assert.equal((await h.one('SELECT count(*)::int n FROM inventory_logs')).n,6);
   assert.equal((await honor(h,4)).progress,0);
 });
 
 test('TEST clear, failed official raid and a disbanded lobby do not advance the Nox trophy',async t=>{
   const h=await noxFixture(t);
-  const trial=await start(h);await finalHit(h,trial);
+  const trial=await start(h,3,'HELL');await finalHit(h,trial);
   await h.configure({mode:'ON'}); // The room keeps the mode under which it started.
   const testClear=(await poll(h,trial)).body.state;
   assert.equal(testClear.status,'CLEAR');
   assert.equal(testClear.reward,null);
-  const failed=await start(h);await h.changeRoom(failed,r=>{r.endsAt=Date.now()-1;});
+  const failed=await start(h,3,'HELL');await h.changeRoom(failed,r=>{r.endsAt=Date.now()-1;});
   assert.equal((await poll(h,failed)).body.state.status,'FAILED');
   for(const id of [1,2,3])assert.equal((await h.command('leave',{roomId:failed},id)).status,200);
   assert.equal((await h.one('SELECT status FROM raid_nox_rooms_v1 WHERE room_id=$1',[failed])).status,'FAILED');
   const lobby=(await h.command('create',{size:3,acceptedCreateCoins:NOX_CREATE_COINS})).body.roomId;
   assert.equal((await h.command('leave',{roomId:lobby})).status,200);
   assert.equal((await h.one('SELECT status FROM raid_nox_rooms_v1 WHERE room_id=$1',[lobby])).status,'CANCELLED');
-  for(const id of [1,2,3])assert.equal((await honor(h,id)).progress,0);
+  for(const id of [1,2,3]){
+    assert.equal((await honor(h,id)).progress,0);
+    assert.equal((await hellHonor(h,id)).progress,0);
+  }
   assert.equal((await h.one('SELECT count(*)::int n FROM inventory_logs')).n,0);
 });
 
-test('official Normal and Hell share three payouts per account and reset at Monday midnight KST',async t=>{
+test('weekly payouts reset on Monday KST while the third official Hell clear earns one lifetime trophy even at the payout limit',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-22T14:59:59Z')});
   const h=await noxFixture(t);
   await h.configure({mode:'ON'});
   await h.pg.exec("INSERT INTO inventory_items VALUES('RYUJIN_NECKLACE',1)");
   t.mock.method(crypto,'getRandomValues',buffer=>buffer.fill(0));
 
-  const difficulties=['NORMAL','HELL','NORMAL','HELL'];
+  const difficulties=['NORMAL','HELL','NORMAL','HELL','HELL'];
+  let hellClears=0,earnedAt=null;
   for(let index=0;index<difficulties.length;index++){
     const difficulty=difficulties[index],roomId=await start(h,3,difficulty);
     await finalHit(h,roomId);
@@ -118,7 +131,7 @@ test('official Normal and Hell share three payouts per account and reset at Mond
     assert.equal(response.body.state.status,'CLEAR');
     const reward=response.body.state.reward;
     assert.equal(reward.weekly.used,Math.min(3,index+1));
-    if(index===3){
+    if(index>=3){
       assert.equal(reward.status,'LIMIT');
       assert.equal(reward.coins,undefined);
       assert.equal(reward.ryujinMaterialDrop,undefined);
@@ -129,13 +142,19 @@ test('official Normal and Hell share three payouts per account and reset at Mond
       assert.equal(reward.masterStars,difficulty==='HELL'?'2500000000':'1000000000');
     }
     assert.deepEqual((await poll(h,roomId)).body.state.reward,reward);
+    if(difficulty==='HELL')hellClears++;
+    if(hellClears===3){
+      const row=await h.one('SELECT state_json FROM raid_nox_rooms_v1 WHERE room_id=$1',[roomId]);
+      earnedAt=new Date(JSON.parse(row.state_json).finishedAt).toISOString();
+    }
+    assert.deepEqual(await hellHonor(h,1),{count:hellClears>=3?1:0,progress:hellClears,goal:3,acquiredAt:earnedAt});
   }
   const coinLedger=await h.one('SELECT count(*)::int n,sum(change_amount)::text total FROM coin_logs WHERE user_id=1 AND change_amount>0');
   assert.deepEqual(coinLedger,{n:3,total:'500000000000000'});
   assert.deepEqual(await h.one("SELECT quantity::text,unseen_quantity::text FROM cnine_user_inventory WHERE user_id=1 AND item_code='MASTER_STAR'"),{quantity:'4500000000',unseen_quantity:'4500000000'});
   assert.deepEqual(await h.one("SELECT count(*)::int n,sum(change_amount)::text total FROM inventory_logs WHERE user_id=1 AND item_code='MASTER_STAR'"),{n:3,total:'4500000000'});
   assert.deepEqual(await h.one("SELECT quantity::int,unseen_quantity::int FROM cnine_user_inventory WHERE user_id=1 AND item_code='RYUJIN_NECKLACE'"),{quantity:3,unseen_quantity:3});
-  assert.equal((await honor(h,1)).progress,4);
+  assert.equal((await honor(h,1)).progress,5);
   assert.equal((await h.call('feature?weekly=1',{user:4})).body.weeklyReward.used,0);
   const {weeklyReward}= (await h.call('feature?weekly=1')).body;
   assert.equal(weeklyReward.weekKey,'2026-11-16');
@@ -151,6 +170,7 @@ test('official Normal and Hell share three payouts per account and reset at Mond
   assert.equal(nextReward.status,'PAID');
   assert.equal(nextReward.weekly.used,1);
   assert.equal(nextReward.ryujinMaterialDrop.quantity,1);
+  assert.deepEqual(await hellHonor(h,1),{count:1,progress:4,goal:3,acquiredAt:earnedAt});
   assert.equal((await h.one("SELECT quantity::text FROM cnine_user_inventory WHERE user_id=1 AND item_code='MASTER_STAR'")).quantity,'7000000000');
 });
 
@@ -170,11 +190,12 @@ test('old Frostmourne dates and CMS bonuses survive the goal reduction; existing
   assert.match(TROPHY_CATALOG.find(t=>t.code==='NOX_CLEAR_30').subtitle,/종언의 주파수 클리어 30회/);
 });
 
-test('the Nox shelf references the transparent runtime art and keeps the generated source out of the delivery bundle',async()=>{
-  const definition=TROPHY_CATALOG.find(t=>t.code==='NOX_CLEAR_30');
+for(const code of ['NOX_CLEAR_30','NOX_HELL_CLEAR_3'])test(code+' shelf references the transparent runtime art and keeps the generated source out of the delivery bundle',async()=>{
+  const definition=TROPHY_CATALOG.find(t=>t.code===code);
   const dir=definition.art.slice(1,definition.art.lastIndexOf('/')+1);
   const bytes=name=>readCommittedAssetSync(new URL('../'+dir+name,import.meta.url));
   const manifest=JSON.parse(bytes('manifest.json')),hash=data=>createHash('sha256').update(data).digest('hex');
+  assert.equal(manifest.code,code);
   assert.equal('/'+dir+manifest.runtime,definition.art);
   const runtime=bytes(manifest.runtime),meta=await sharp(runtime).metadata();
   assert.equal(hash(runtime),manifest.runtimeSha256);assert.equal(hash(bytes(manifest.original)),manifest.originalSha256);
