@@ -1,3 +1,4 @@
+import {WEEKLY_RAID_CLEAR_AMOUNTS} from './_raid_weekly_bosses_v1.js';
 import {readCollectionBonuses} from './_collection_bonuses.js';
 import {rewardAmountWithBonus,rewardDropWithBonus} from '../shared/collection-bonuses-v1.mjs';
 const ITEM_TYPES=['EQUIPMENT_SUPPLY_BOX','MAGIC_CARD_PACK','MASTER_STAR','CORE_RAID_ENTRY_TICKET'];
@@ -30,15 +31,19 @@ const num=(value,fallback,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Nu
 const integer=(value,fallback,min,max)=>Math.floor(num(value,fallback,min,max));
 const validTime=value=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value||''));
 const clone=value=>JSON.parse(JSON.stringify(value));
-function cleanRewardItems(rows,allowChance=false){
+export function raidRewardAmountLimit(type,group){
+  if(group==='clear' && Object.hasOwn(WEEKLY_RAID_CLEAR_AMOUNTS,type))return WEEKLY_RAID_CLEAR_AMOUNTS[type];
+  return type==='COIN'?RAID_COIN_REWARD_CAP_V2140:1_000_000;
+}
+function cleanRewardItems(rows,group){
   const output=[];
   for(const raw of Array.isArray(rows)?rows:[]){
     const type=String(raw?.type||'').toUpperCase();
     if(!ALL_REWARD_TYPES.includes(type))continue;
-    const amount=integer(raw?.amount,0,0,type==='COIN'?RAID_COIN_REWARD_CAP_V2140:1000000);
+    const amount=integer(raw?.amount,0,0,raidRewardAmountLimit(type,group));
     if(amount<=0)continue;
     const item={type,amount};
-    if(allowChance)item.chance=num(raw?.chance,0,0,100);
+    if(group==='rareDrops')item.chance=num(raw?.chance,0,0,100);
     output.push(item);
     if(output.length>=20)break;
   }
@@ -109,16 +114,16 @@ export function cleanRaidSettingsV1293(raw={}){
   const base=defaultRaidSettingsV1293(),days=[...new Set((Array.isArray(raw.openDays)?raw.openDays:base.openDays).map(Number).filter(x=>Number.isInteger(x)&&x>=0&&x<=6))];
   const legacyRewards={
     participation:[{type:'COIN',amount:integer(raw.participationCoin,base.participationCoin,0,RAID_COIN_REWARD_CAP_V2140)}],
-    clear:[{type:'COIN',amount:integer(raw.clearCoin,base.clearCoin,0,RAID_COIN_REWARD_CAP_V2140)},{type:'CARD_SHARD',amount:integer(raw.rewardShards,base.rewardShards,0,1000000)}].filter(x=>x.amount>0),
+    clear:[{type:'COIN',amount:integer(raw.clearCoin,base.clearCoin,0,WEEKLY_RAID_CLEAR_AMOUNTS.COIN)},{type:'CARD_SHARD',amount:integer(raw.rewardShards,base.rewardShards,0,1000000)}].filter(x=>x.amount>0),
     minionClear:base.rewards.minionClear,damageMilestones:base.rewards.damageMilestones,rankRewards:base.rewards.rankRewards,rareDrops:base.rewards.rareDrops
   };
   const rewardRaw=raw.rewards&&typeof raw.rewards==='object'?raw.rewards:legacyRewards;
   const rewards={
     participation:cleanRewardItems(rewardRaw.participation),
-    clear:cleanRewardItems(rewardRaw.clear),
+    clear:cleanRewardItems(rewardRaw.clear,'clear'),
     damageMilestones:cleanDamageMilestones(rewardRaw.damageMilestones),
     rankRewards:cleanRankRewards(rewardRaw.rankRewards),
-    rareDrops:cleanRewardItems(rewardRaw.rareDrops,true)
+    rareDrops:cleanRewardItems(rewardRaw.rareDrops,'rareDrops')
   };
   if(Array.isArray(rewardRaw.minionClear))rewards.minionClear=cleanRewardItems(rewardRaw.minionClear);
   const timeSlots=cleanTimeSlots(raw.timeSlots,{openTime:raw.openTime||base.openTime,closeTime:raw.closeTime||base.closeTime});
@@ -129,7 +134,7 @@ export function cleanRaidSettingsV1293(raw={}){
     enabled:raw.enabled===true,ownerOnlyTest:raw.ownerOnlyTest===true,userOpenEnabled:raw.userOpenEnabled!==false,title:String(raw.title||base.title).trim().slice(0,40),
     maxParticipants:integer(raw.maxParticipants,base.maxParticipants,1,200),minParticipants:integer(raw.minParticipants,base.minParticipants,1,200),lobbySeconds:integer(raw.lobbySeconds,base.lobbySeconds,5,3600),battleSeconds:integer(raw.battleSeconds,base.battleSeconds,10,3600),dailyEntries:scheduleMode==='SCHEDULED'?scheduledDailyEntries:integer(raw.dailyEntries,base.dailyEntries,1,99),autoStartOnFull:raw.autoStartOnFull!==false,
     showNicknames:raw.showNicknames!==false,showRepresentativeCard:raw.showRepresentativeCard!==false,showDamageLog:raw.showDamageLog!==false,showPersonalDamage:raw.showPersonalDamage!==false,showLiveRanking:raw.showLiveRanking!==false,rankingSize:integer(raw.rankingSize,base.rankingSize,1,100),attackIntervalMs:integer(raw.attackIntervalMs,base.attackIntervalMs,200,5000),damageMultiplier:num(raw.damageMultiplier,base.damageMultiplier,.01,100),criticalEnabled:raw.criticalEnabled!==false,criticalChance:num(raw.criticalChance,base.criticalChance,0,100),criticalMultiplier:num(raw.criticalMultiplier,base.criticalMultiplier,1,10),
-    participationCoin:integer(raw.participationCoin,base.participationCoin,0,RAID_COIN_REWARD_CAP_V2140),clearCoin:integer(raw.clearCoin,base.clearCoin,0,RAID_COIN_REWARD_CAP_V2140),rewardShards:integer(raw.rewardShards,base.rewardShards,0,1000000),deckHpMultiplier:num(raw.deckHpMultiplier,base.deckHpMultiplier,1,1000),bossAttackPower:integer(raw.bossAttackPower,base.bossAttackPower,1,100000000),bossAttackIntervalMs:integer(raw.bossAttackIntervalMs,base.bossAttackIntervalMs,500,60000),bossAttackVariance:num(raw.bossAttackVariance,base.bossAttackVariance,0,90),enrageEnabled:raw.enrageEnabled!==false,enrageHpPercent:num(raw.enrageHpPercent,base.enrageHpPercent,1,99),enrageMultiplier:num(raw.enrageMultiplier,base.enrageMultiplier,1,10),showBattleStage:raw.showBattleStage!==false,showParticipantHp:raw.showParticipantHp!==false,
+    participationCoin:integer(raw.participationCoin,base.participationCoin,0,RAID_COIN_REWARD_CAP_V2140),clearCoin:integer(raw.clearCoin,base.clearCoin,0,WEEKLY_RAID_CLEAR_AMOUNTS.COIN),rewardShards:integer(raw.rewardShards,base.rewardShards,0,1000000),deckHpMultiplier:num(raw.deckHpMultiplier,base.deckHpMultiplier,1,1000),bossAttackPower:integer(raw.bossAttackPower,base.bossAttackPower,1,100000000),bossAttackIntervalMs:integer(raw.bossAttackIntervalMs,base.bossAttackIntervalMs,500,60000),bossAttackVariance:num(raw.bossAttackVariance,base.bossAttackVariance,0,90),enrageEnabled:raw.enrageEnabled!==false,enrageHpPercent:num(raw.enrageHpPercent,base.enrageHpPercent,1,99),enrageMultiplier:num(raw.enrageMultiplier,base.enrageMultiplier,1,10),showBattleStage:raw.showBattleStage!==false,showParticipantHp:raw.showParticipantHp!==false,
     scheduleMode,openDays:days.length?days:base.openDays,openTime:first.openTime,closeTime:first.closeTime,entryCloseMinutes:integer(raw.entryCloseMinutes,base.entryCloseMinutes,0,1440),showOpenCountdown:raw.showOpenCountdown!==false,ownerScheduleBypass:raw.ownerScheduleBypass!==false,
     timeSlots,
     phase2Enabled:raw.phase2Enabled!==false,phase2StartHpPercent:num(raw.phase2StartHpPercent,base.phase2StartHpPercent,31,95),phase2EndHpPercent:num(raw.phase2EndHpPercent,base.phase2EndHpPercent,5,69),phase2ShieldPercent:num(raw.phase2ShieldPercent,base.phase2ShieldPercent,0,100),phase2BreakDamageMultiplier:num(raw.phase2BreakDamageMultiplier,base.phase2BreakDamageMultiplier,1,5),phase3EnrageEnabled:raw.phase3EnrageEnabled!==false,phase3EnrageMultiplier:num(raw.phase3EnrageMultiplier,base.phase3EnrageMultiplier,1,10),rewards,bossProfile:cleanBossProfile(raw.bossProfile)

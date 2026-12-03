@@ -1,5 +1,5 @@
-import {WEEKLY_RAID_BOSSES_V1,WEEKLY_RAID_ROTATION_V1,WEEKLY_RAID_DAY_LABELS,WEEKLY_RAID_SETTINGS_KEY,ensureWeeklyRaidBossesV1} from './_raid_weekly_bosses_v1.js';
-import {cleanRaidSettingsV1293,RAID_COIN_REWARD_CAP_V2140} from './_raid_overhaul.js';
+import {WEEKLY_RAID_CLEAR_AMOUNTS,WEEKLY_RAID_BOSSES_V1,WEEKLY_RAID_ROTATION_V1,WEEKLY_RAID_DAY_LABELS,WEEKLY_RAID_SETTINGS_KEY,ensureWeeklyRaidBossesV1} from './_raid_weekly_bosses_v1.js';
+import {cleanRaidSettingsV1293,raidRewardAmountLimit} from './_raid_overhaul.js';
 
 const clone=value=>JSON.parse(JSON.stringify(value));
 const codes=WEEKLY_RAID_BOSSES_V1.map(boss=>boss.code);
@@ -11,23 +11,33 @@ const number=(value,fallback,min,max,integer=false)=>{
 };
 function rewardSettings(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))fail('보상 설정이 올바르지 않습니다.');
-  const clean=cleanRaidSettingsV1293({rewards:raw}).rewards;
   for(const key of ['participation','clear','minionClear','rareDrops','damageMilestones','rankRewards']){
     if(!Array.isArray(raw[key])||raw[key].length>20)fail('보상 목록은 종류별 20개 이하로 입력하세요.');
   }
   const types=new Set(['COIN','CARD_SHARD','EQUIPMENT_SUPPLY_BOX','MAGIC_CARD_PACK','MASTER_STAR','CORE_RAID_ENTRY_TICKET']);
-  const items=[...raw.participation,...raw.clear,...raw.minionClear,...raw.rareDrops,...raw.damageMilestones.flatMap(x=>x.rewards||[]),...raw.rankRewards.flatMap(x=>x.rewards||[])];
-  for(const item of items){
+  function validateItem(item,group){
     if(!types.has(item?.type))fail('지원하지 않는 레이드 보상입니다.');
-    number(item.amount,0,1,item.type==='COIN'?RAID_COIN_REWARD_CAP_V2140:1_000_000,true);
+    number(item.amount,0,1,raidRewardAmountLimit(item.type,group),true);
     if('chance' in item)number(item.chance,0,0,100);
   }
-  for(const row of raw.damageMilestones){number(row.damage,0,1,2_000_000_000,true);if(!Array.isArray(row.rewards)||row.rewards.length>20)fail('누적 피해 보상 목록이 올바르지 않습니다.');}
-  for(const row of raw.rankRewards){number(row.from,0,1,1000,true);number(row.to,0,row.from,1000,true);if(!Array.isArray(row.rewards)||row.rewards.length>20)fail('순위 보상 목록이 올바르지 않습니다.');}
+  for(const group of ['participation','clear','minionClear','rareDrops']){
+    for(const item of raw[group])validateItem(item,group);
+  }
+  for(const row of raw.damageMilestones){
+    number(row?.damage,0,1,2_000_000_000,true);
+    if(!Array.isArray(row.rewards)||row.rewards.length>20)fail('누적 피해 보상 목록이 올바르지 않습니다.');
+    for(const item of row.rewards)validateItem(item,'damageMilestones');
+  }
+  for(const row of raw.rankRewards){
+    number(row?.from,0,1,1000,true);
+    number(row.to,0,row.from,1000,true);
+    if(!Array.isArray(row.rewards)||row.rewards.length>20)fail('순위 보상 목록이 올바르지 않습니다.');
+    for(const item of row.rewards)validateItem(item,'rankRewards');
+  }
   const bands=[...raw.rankRewards].sort((a,b)=>a.from-b.from);
   if(bands.some((b,i)=>i&&b.from<=bands[i-1].to))fail('최종 순위 보상 구간이 겹칩니다.');
   if(new Set(raw.damageMilestones.map(row=>row.damage)).size!==raw.damageMilestones.length)fail('누적 피해 보상 기준값이 중복되었습니다.');
-  return clean;
+  return cleanRaidSettingsV1293({rewards:raw}).rewards;
 }
 export function normalizeWeeklyRaidConfig(raw={}){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))fail('주간 레이드 설정이 올바르지 않습니다.');
@@ -73,7 +83,7 @@ export async function readWeeklyRaidCms(env){
       ultimate:{...base.ultimate,...tuning.ultimate},minions:base.minions.map((minion,i)=>({...minion,...tuning.minions[i]}))};
   });
   const days=config.rotation.map((code,weekday)=>({...bosses.find(boss=>boss.code===code),weekday,dayLabel:WEEKLY_RAID_DAY_LABELS[weekday]}));
-  return {config,bosses,days};
+  return {config,bosses,days,clearRewardLimits:WEEKLY_RAID_CLEAR_AMOUNTS};
 }
 export async function saveWeeklyRaidCms(env,admin,draft){
   if(admin?.role!=='OWNER')throw Object.assign(new Error('레이드 관리는 OWNER 전용입니다.'),{status:403});
