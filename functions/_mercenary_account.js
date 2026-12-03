@@ -1,3 +1,4 @@
+import {AWAKENED_PRIME_ART} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {JOKSIN_ART} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_ART} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_ART} from '../shared/mercenary-serka-v1.mjs';
@@ -206,7 +207,7 @@ export async function selectedMercenaryBattleSnapshots(env,user,codes,mode='PVE'
  return leveled.map(m=>gear?.byMercenary[m.code]?.items.length?{...m,equipment:gear.byMercenary[m.code]}:m);
 }
 const rosterArt=new Map([...LIMITED_MERCENARIES,
-  ASTRA_ART,JIN_JOKRO_ART,JOKSIN_ART,ODIN_ART,SERKA_ART,SAINT_ART,RYUJIN_ART,HELIOS_KING_ART,
+  ASTRA_ART,JIN_JOKRO_ART,AWAKENED_PRIME_ART,JOKSIN_ART,ODIN_ART,SERKA_ART,SAINT_ART,RYUJIN_ART,HELIOS_KING_ART,
   HAKUYA_ART,HEUKMU_ART,KAMISHIRO_ART,CARDGU_ART,AWAKENED_OMEGA_ART,
   RAZAK_ART,REVAN_ART,EUNSEOL_ART,GENERAL_JOK_ART,PRIME_ART,
   ZERO_ART,LEONEL_ART,JOKRO_ART,SHIRANUI_ART,KAIRON_ART,

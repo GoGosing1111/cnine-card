@@ -2,8 +2,8 @@
   "textNewlines": "LF",
   "sourceHashes": {
     "packaging/onestore/web/client-patch.json": "993d1db2babab8128331b2c598c67b39050d1f1e54bdad504ecc28c55e5891ce",
-    "index.html": "e2c44771117025d0078ba90779cbb811f37f7b7accb1b99c01166cf18c6352bd",
-    "js/app.js": "f8323a010a9041ccf07be9deaa23761c08df545a6cf1ea3aa6befa11a3226de3",
+    "index.html": "60bca58b603286a3ae921416ab7aa576ba772ed81be3d1544f9843694ac45028",
+    "js/app.js": "87c0d624bac865ef72672faee5cb177e9ce6369870a5b81114d50d86fc448549",
     "js/soopketmon-v21-exact-shell-adapter.js": "6a602b2d76da1bef0f7e97716523c6953453763948be235ed24992ff8b927fc3",
     "js/soopketmon-v21-runtime-router.js": "5612075cee6c1d486b86fe46df2121e5e5449cf3453237f56995560166425e9b",
     "js/adventure-lobby-v2107.js": "5a73092667936eb2072afe59eecf7302cee93698fdd76609be2e64c57f9bf3ad",
@@ -21,7 +21,7 @@
     "packaging/onestore/web/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27"
   },
   "outputs": {
-    "onestore/js/app.js": "448618a11d709b6a98c3aaa2b29ed73eaf50fef9b3d583f0b063bf84b8756a1f",
+    "onestore/js/app.js": "b5475dbd7f6e5e9ea3e594877349b78879c792ff8822bd99e6a695f2de051a40",
     "onestore/js/soopketmon-v21-exact-shell-adapter.js": "32244daa523e78058ef1b0d2698f5c49a6c0698ea48d687d575fb2e92e071a18",
     "onestore/js/soopketmon-v21-runtime-router.js": "987268aa2a1d089cbd0d22212fb93e7bfc2cadb0bd42c7297ef235bcf84b4362",
     "onestore/js/adventure-lobby-v2107.js": "5626a1fd4681ca6ef8dcb0649af70f07004ed3c9cedce2e105f6dd55e3f1f896",
@@ -33,7 +33,7 @@
     "onestore/h5-policy.js": "654048af9f8e418ae123001beed8ab724d4f23e46988708c1f586b96411e11d3",
     "onestore/h5-sdk.js": "c9e18131d55df5ad36ec1c8bd6bc78f9f1113be8e49cf946f2ed121d58b4ee19",
     "onestore/h5.css": "7c77779b15fef492acd7647c0d091b52a8c74b44ce511aff793ad66ac25d3d27",
-    "onestore/index.html": "b852f9ad5090b2cfe4501dd338d7996b4dabeb72ff085012f33f93799e7217fe",
-    "shared/onestore-web-assets-v1.mjs": "34702f9e3b8138ee20b5b1858479b4bf159bb6e810892c991994edf140747732"
+    "onestore/index.html": "19962e24c72b71eb32ca7ca2659c3f3fe5c845a30aff0e58aaa46f50fe93b070",
+    "shared/onestore-web-assets-v1.mjs": "70b5bdcb8bedc75f37d89309b57512e8a2ca09deb5e28354770aa22bc01b2f26"
   }
 }

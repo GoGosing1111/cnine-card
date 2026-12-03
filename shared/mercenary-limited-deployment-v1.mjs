@@ -1,3 +1,4 @@
+import {AWAKENED_PRIME_CODE,awakenedPrimeDeploymentSnapshot} from './mercenary-awakened-prime-v1.mjs';
 import {JOKSIN_CODE,joksinDeploymentSnapshot} from './mercenary-joksin-v1.mjs';
 import {ODIN_CODE,odinDeploymentSnapshot} from './mercenary-odin-v1.mjs';
 import {SERKA_CODE,serkaDeploymentSnapshot} from './mercenary-serka-v1.mjs';
@@ -58,6 +59,7 @@ export function limitedDeploymentSnapshot(code){
  if(code===RAZAK_CODE)return razakDeploymentSnapshot();
  if(code===NAMSUDAENG_CODE)return namsudaengDeploymentSnapshot();
  if(code===JIN_JOKRO_CODE)return jinJokroDeploymentSnapshot();
+ if(code===AWAKENED_PRIME_CODE)return awakenedPrimeDeploymentSnapshot();
  if(code===JOKSIN_CODE)return joksinDeploymentSnapshot();
  if(code===ODIN_CODE)return odinDeploymentSnapshot();
  if(code===SERKA_CODE)return serkaDeploymentSnapshot();

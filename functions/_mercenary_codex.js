@@ -1,3 +1,4 @@
+import {AWAKENED_PRIME_ART,awakenedPrimeCodexSkills} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {JOKSIN_ART,joksinCodexSkills} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_ART,odinCodexSkills} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_ART,serkaCodexSkills} from '../shared/mercenary-serka-v1.mjs';
@@ -75,6 +76,7 @@ export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=
   projection.cards.push(blackcrownSssCodexCard({...CARDGU_ART,skills:cardguCodexSkills()}));
   projection.cards.push({...JIN_JOKRO_ART,skills:jinJokroCodexSkills()});
   projection.cards.push({...SERKA_ART,skills:serkaCodexSkills()});
+  projection.cards.push({...AWAKENED_PRIME_ART,skills:awakenedPrimeCodexSkills()});
   projection.cards.push({...JOKSIN_ART,skills:joksinCodexSkills()});
   projection.cards.push({...ODIN_ART,skills:odinCodexSkills()});
   projection.cards.push({...SAINT_ART,skills:saintCodexSkills()});
