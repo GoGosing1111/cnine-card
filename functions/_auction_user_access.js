@@ -1,14 +1,25 @@
-// Check the authoritative account and verification on every auction request,
-// before catalog reads, settlement ticks or writes. Never trust client flags or
-// a cached session's account status for this entitlement.
+import {jointError} from './_joint_request.js';
+
+function requireActiveAuctionAccount(row){
+ if(!row||row.status!=='ACTIVE'||(row.banned_until&&Date.parse(String(row.banned_until).replace(' ','T').replace(/Z?$/,'Z'))>Date.now())){
+  throw jointError('AUCTION_ACCOUNT','이용이 정지된 계정입니다.',403);
+ }
+}
+
+export async function requireAuctionCmsOwner(env,user){
+ const row=user.role==='OWNER'
+  ? await env.DB.prepare("SELECT status,banned_until FROM users WHERE id=? AND role='OWNER'").bind(user.id).first()
+  : null;
+ if(!row)throw jointError('AUCTION_PERMISSION','운영자만 경매 CMS를 사용할 수 있습니다.',403);
+ requireActiveAuctionAccount(row);
+}
+
 export async function requireAuctionSecondVerification(env,user){
  const row=await env.DB.prepare(`SELECT u.status,u.banned_until,
   EXISTS(SELECT 1 FROM user_second_verifications v WHERE v.user_id=u.id) AS verified
   FROM users u WHERE u.id=?`).bind(user.id).first();
- if(!row||row.status!=='ACTIVE'||(row.banned_until&&Date.parse(String(row.banned_until).replace(' ','T').replace(/Z?$/,'Z'))>Date.now())){
-  throw Object.assign(new Error('이용이 정지된 계정입니다.'),{code:'AUCTION_ACCOUNT',status:403});
- }
- if(!Number(row.verified))throw Object.assign(new Error('2차 인증을 완료해야 경매장을 이용할 수 있습니다. 메시지함에서 2차 인증을 진행해 주세요.'),{code:'AUCTION_SECOND_VERIFICATION_REQUIRED',status:403});
+ requireActiveAuctionAccount(row);
+ if(!Number(row.verified))throw jointError('AUCTION_SECOND_VERIFICATION_REQUIRED','2차 인증을 완료해야 경매장을 이용할 수 있습니다. 메시지함에서 2차 인증을 진행해 주세요.',403);
 }
 
 // A transfer is an additional entitlement, never a replacement mint receipt.
