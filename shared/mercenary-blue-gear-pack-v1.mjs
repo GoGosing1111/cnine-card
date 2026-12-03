@@ -15,12 +15,12 @@ export const BLUE_GEAR_STOCK_PREFIX='BLUE_GEAR:';
 const route='mercenaries/v3/blue-gear-pack/';
 export const BLUE_GEAR_PACK=Object.freeze({id:'mercenary-blue-gear',name:'블루기어팩',image:BLUE_GEAR_PACK_ART+'pack-768.webp',
  featurePath:route+'feature',openPath:route+'open',receiptPath:route+'receipt',storageNamespace:'blue-gear-pack',maxBatch:10});
-function packLegend(card,thumbnailArt=card.thumbnailArt){
+function packLegend(card){
  return Object.freeze({code:card.code,name:card.name,rank:'SSS',group:'SSS_LIMITED',stockPolicy:'PACK_ONLY',
-  serverLimit:BLUE_GEAR_LEGEND_LIMITS[card.code],thumbnailArt,displayArt:card.sourceArt,sourceArt:card.sourceArt});
+  serverLimit:BLUE_GEAR_LEGEND_LIMITS[card.code],thumbnailArt:BLUE_GEAR_PACK_ART+card.code+'-320.webp',displayArt:card.sourceArt,sourceArt:card.sourceArt});
 }
-const originalLegends=[ZERO_ART,HAKUYA_ART].map(card=>packLegend(card,BLUE_GEAR_PACK_ART+card.code+'-320.webp'));
-const addedLegends=[packLegend(SAINT_ART),packLegend(SERKA_ART)];
+const originalLegends=[ZERO_ART,HAKUYA_ART].map(packLegend);
+const addedLegends=[SAINT_ART,SERKA_ART].map(packLegend);
 export const BLUE_GEAR_LEGENDS=Object.freeze([...originalLegends,...addedLegends]);
 export const BLUE_GEAR_LIMITED_CARDS=Object.freeze([...BLUE_GEAR_MERCENARIES,...BLUE_GEAR_LEGENDS]);
 export const BLUE_GEAR_BULK_LIMITS=Object.freeze({maxCost:'1000000000000000',maxCount:1000000});

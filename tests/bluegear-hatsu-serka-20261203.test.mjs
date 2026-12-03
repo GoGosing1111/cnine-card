@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import {readCommittedAsset} from './helpers/committed-asset-read.mjs';
 import {bluegearBulkDocument, bluegearBulkFixture} from './helpers/bluegear-large-bulk-fixture.mjs';
 import {BLUE_GEAR_DRAW_POLICY, BLUE_GEAR_PACK_KEY, BLUE_GEAR_STOCK_PREFIX, addBlueGearLegendSettings, blueGearState} from '../shared/mercenary-blue-gear-pack-v1.mjs';
 import {pickBlackcrownBatch} from '../shared/mercenary-blackcrown-pack-v1.mjs';
@@ -35,7 +37,6 @@ test('copies each reference independently and funds both ticket intervals from o
     assert.equal(paired.cardRatesPpm[code], different.cardRatesPpm[reference]);
     const preview = active.previewCards.find(c => c.code === code);
     assert.deepEqual([preview.name, preview.limit, preview.remaining], [name, limit, limit]);
-    assert.ok(preview.thumbnailArt);
   }
   const expected = [[7535624,'V-059'], [7535625,'V-957'], [7545624,'V-957'], [7545625,'V-956'], [7555624,'V-956'], [7555625,'QA-SSS']];
   for (const [ticket, code] of expected) {
@@ -44,6 +45,19 @@ test('copies each reference independently and funds both ticket intervals from o
     samples = [1992000000, ticket, 0];
     const bulk = pickBlackcrownBulk(active, 1, () => samples.shift(), BLUE_GEAR_DRAW_POLICY);
     assert.equal((bulk.draws[0] ?? bulk.normalDraws[0]).mercenaryCode, code);
+  }
+});
+
+test('each Blue Gear limited legend uses a full-height 2:3 card in the shop and opening room', async () => {
+  const previewCards = state(updated).previewCards;
+  const roomLegends = BLUE_GEAR_DRAW_POLICY.pool.filter(c => c.group === 'SSS_LIMITED');
+  assert.deepEqual(roomLegends.map(c => c.code), ['V-976', 'V-967', 'V-957', 'V-956']);
+  for (const card of roomLegends) {
+    const preview = previewCards.find(c => c.code === card.code);
+    assert.equal(preview.thumbnailArt, card.thumbnailArt);
+    const bytes = await readCommittedAsset(new URL('../' + card.thumbnailArt, import.meta.url));
+    const {width, height} = await sharp(bytes).metadata();
+    assert.deepEqual([width, height], [320, 480], card.name);
   }
 });
 

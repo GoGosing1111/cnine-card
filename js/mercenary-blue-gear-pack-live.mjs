@@ -24,7 +24,7 @@ const profile={
 };
 export function openBlueGearPack(options){
  if(!document.querySelector('link[data-blue-gear-style]')){
-  const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/css/blue-gear-pack-v1.css?v=20261120-bulk1000';
+  const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/css/blue-gear-pack-v1.css?v=20261203-card-art';
   sheet.dataset.blueGearStyle='';document.head.append(sheet);
  }
  return mountContractRoom(profile,options);

@@ -42,7 +42,7 @@
 .blue-gear-skin .bwp-legend-collection { border-color: #7e9bb947; background: transparent; }
 .blue-gear-skin .bwp-roster { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .blue-gear-skin .bwp-sss-roster { display: flex; align-items: start; justify-content: center; }
-.blue-gear-skin .bwp-sss-roster .bwp-portrait { width: min(45%,200px); margin: 0; }
+.blue-gear-skin .bwp-sss-roster .bwp-portrait { width: min(45%,200px); min-width: 0; margin: 0; }
 .blue-gear-skin .bwp-art-frame {
  background: linear-gradient(150deg,#bad9ee,#233a52 20%,#7591ac 67%,#d4bf99);
  padding: 2px; border-radius: 4px; filter: none; overflow: hidden;
@@ -146,6 +146,7 @@
  .blue-gear-skin .bwp-content { background-size: auto,100% auto; background-position: center,center top; }
 }
 @media (max-width:600px) {
+ .blue-gear-skin .bwp-sss-roster { flex-wrap: wrap; }
  .blue-gear-skin .bloodmoon-shop-main { background-position: center,63% 45%; min-height: 352px; }
  .blue-gear-skin .bloodmoon-shop-art { padding: 0; }
  .blue-gear-skin .bloodmoon-shop-copy .bloodmoon-eyebrow,.blue-gear-skin .bwp-header small { font-size: 9px; }
