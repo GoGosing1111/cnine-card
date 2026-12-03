@@ -33,8 +33,14 @@ test('cold or failed Prime area FX still apply each unique server HP/shield rece
 test('the real live wrapper allows the complete approved Prime area animation',()=>{
  const source=fs.readFileSync(new URL('../js/battle-v3-live.js',import.meta.url),'utf8');
  const chunk=source.slice(source.indexOf('    const eventPlaybackTimeoutMs ='),source.indexOf('    const safePlayEvents ='));
- const timeout=vm.runInNewContext(chunk+'\neventPlaybackTimeoutMs');
+ const timeoutFor=mode=>vm.runInNewContext(chunk+'\neventPlaybackTimeoutMs',{mode});
+ const timeout=timeoutFor('HUNT');
  const longest=Math.max(...SKILLS.filter(s=>s.targetMode==='area').map(s=>s.duration))/2*1000;
  assert(longest>2000);assert(timeout([{type:PRIME_AREA_EVENT}])>longest+1000);
  assert.equal(timeout([{type:'TURN',actorId:'other'}]),2000);
+ for(const mode of ['HUNT','PVP']){
+   const limit=timeoutFor(mode);
+   assert(limit([{type:'MERCENARY_AWAKENED_PRIME_STRIKE'}])>5000);
+   assert(limit([{type:'TURN',actorId:'A:MERCENARY:V-947'}])>2000);
+ }
 });
