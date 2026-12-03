@@ -802,15 +802,15 @@
     },
     {
       "file": "preview/project-v-v3/source/battle/AwakenedPrimeCombatPlayback.js",
-      "sha256": "8c1a0ab46379a11b0014b77ab3416cd8eb201c0e88f4ef83eac72462f20ab271"
+      "sha256": "6bd2a2c4f3ed038f65f7b80865c8cddefe9dce4d09d07611b70fea6f3c7023ba"
     },
     {
       "file": "assets/ui/project-v/mercenaries/awakened-prime-20261203/field.mjs",
-      "sha256": "c9db619171f5b5cc9a5a486b3075acfb603caeb7eebb779f800c71759a8c05aa"
+      "sha256": "1c9be6d1b8439605799d590fc1a0f2e852890c82dff7b4a1f125d94f0f85011c"
     },
     {
       "file": "assets/ui/project-v/mercenaries/awakened-prime-20261203/bank.mjs",
-      "sha256": "3ec736cc82f3b1f1fe6eb344bfb2edcb000d645de0b62e287d6b37f3f6e35cf2"
+      "sha256": "073704fc93424a0bef1d9c2d3c20a65df2034865bf83950d5fb3ddacc7e9deb1"
     },
     {
       "file": "shared/mercenary-joksin-v1.mjs",
@@ -1380,58 +1380,58 @@
   "outputs": [
     {
       "file": "preview/project-v-v3/project-v-pixi-battle.bundle.js",
-      "sha256": "234725046f0fdc80118b740032dde677ccf440e6ac0ada232401d997882ca675",
+      "sha256": "360541510afbeda369894150771889403cfb4f2cd85e26f78f0f8167d96e8894",
       "commonGrid": true
     },
     {
       "file": "preview/scrapyard-v3-v1/battle.bundle.js",
-      "sha256": "c65899f41855fb66aa3257ac603e47e54cf1cc3828b5ced8f537993851360492",
+      "sha256": "fd43bc60c9ee0a1f15514b0092d4f3f340a207411d0271f3e1f1ef541af62629",
       "commonGrid": true
     },
     {
       "file": "preview/cow-room-v3-v1/battle.bundle.js",
-      "sha256": "6690071c5795e9e7a1a3c6263299a32b1e8eff645f37274450c2019875c35eaf",
+      "sha256": "4aea3d4af487eaca9a6d86abf382082b0549aad089fdb272790a6c96483dfda2",
       "commonGrid": true
     },
     {
       "file": "preview/infinite-tower-v3-v1/battle.bundle.js",
-      "sha256": "ee89909e3a1d578ce12b7bf95369f85779dc62acd810e736f2f0b02a4f755992",
+      "sha256": "66c476e24d2f667167b1714448e43c0c0c255443bdd7709b201e0220b7c00e23",
       "commonGrid": true
     },
     {
       "file": "pve-v3/battle.bundle.js",
-      "sha256": "c9d3cb82ea58600103ed0a54f942f029389e119d50e396748828feb12c6be3b0",
+      "sha256": "b1215e2f3608dff4c5218c6bb849a1bb24346eef34a195890f158c48eeb3f1c2",
       "commonGrid": true
     },
     {
       "file": "preview/v3-wide-grid-v1/battle.bundle.js",
-      "sha256": "1f64885987e0aa3290e3ecbcdcb4e695566d0513a51181773b108d0a391892f6",
+      "sha256": "039477fa3a67bad91ae736c3d5790d06c1a36847191e1f61b73a1753ef9262ad",
       "commonGrid": true
     },
     {
       "file": "preview/boss-resources-v2048/lab.bundle.js",
-      "sha256": "0e08e8a931318042d7dc2d82491bc68cda3b7565ebc11d06c9cf6bbc2b9fd3e0",
+      "sha256": "9333591fd3612c38ffdcfd50ecd5922c11e467d9da871683a57069baea1d2605",
       "commonGrid": true
     },
     {
       "file": "preview/battle-suit-skill-chip-v1/skill-chip-lab.bundle.js",
-      "sha256": "fe0c02be4e93e16b77c8248510f07a150da34c54840bea0615902cf115080f27",
+      "sha256": "4d5cc3b17ea283561cc291afdbe7d1c92f60f3ee46fad327662ca75d0442a8d8",
       "commonGrid": true
     },
     {
       "file": "preview/project-v-mercenary-system-v1/skills.bundle.js",
-      "sha256": "a915e460401e34efe01e4898781f25e32dfcf6b44557c4cbc2f9bcef99736b8c",
+      "sha256": "519677dd3075de2413777a06e415c665598d7453adeac4ec02be1396dae6d205",
       "commonGrid": true
     },
     {
       "file": "preview/coop-defense-v1/defense.bundle.js",
-      "sha256": "5b7804ce7892e2e3057ac475dde1dab8bc877490e9fe949fd48684b962aab806",
+      "sha256": "7c7d97bb7c417d161597fe8d3b582f4b5f77ccaaa424d0f93c3e1d2460a96118",
       "commonGrid": true,
       "standaloneEngine": true
     },
     {
       "file": "preview/sustained-hunt-v2/battle.bundle.js",
-      "sha256": "5b4fb547b82166d25c8af1ff95fab906312f8e70f184f3523409939dc8175cef",
+      "sha256": "a2daf27b194df161867e386b9643a67349c01000a4ad1d29cddce741b45bbd4e",
       "commonGrid": true
     }
   ],

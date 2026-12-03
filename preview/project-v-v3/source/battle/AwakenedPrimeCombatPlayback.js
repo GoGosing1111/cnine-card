@@ -1,11 +1,10 @@
 import {Container,Sprite,Texture} from 'pixi.js';
 import {AWAKENED_PRIME_ART,AWAKENED_PRIME_CODE,AWAKENED_PRIME_EVENT,AWAKENED_PRIME_ROOT,AWAKENED_PRIME_SKILLS} from '../../../../shared/mercenary-awakened-prime-v1.mjs';
-import {primeFieldRoute} from './AwakenedPrimeField.mjs';
 import {BATTLE_DEVICE} from './BattleDevicePolicy.mjs';
 import {areaBeatRows,pveField,targetSurface} from './JoksinField.mjs';
 
 const sessions=new WeakMap();
-const adapter='/'+AWAKENED_PRIME_ROOT+'bank.mjs?field=20261203-v2';
+const adapter='/'+AWAKENED_PRIME_ROOT+'bank.mjs?field=20261203-v3';
 export const awakenedPrimeBattleArt=code=>code===AWAKENED_PRIME_CODE?{...AWAKENED_PRIME_ART,
   calmIdle:true,spriteUrl:'/'+AWAKENED_PRIME_ART.battleSprite,footAnchor:{x:.52,y:.993},
   bodyHeight:410,fullBodyHeight:410,originalTextureHeight:720}:null;
@@ -111,7 +110,7 @@ async function play(engine,actor,skill,targets,beats,basic=false,area=false){
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);ctx.clearRect(0,0,w,h);
     if(clip){
       if(resized||!route||route.mirror!==mirror||Math.abs(route.height-height)>.1){
-        route=primeFieldRoute(field,{first,last,contact:firstContact,w,h,height,mirror,target});
+        route=field.travelRoute({first,last,contact:firstContact,w,h,height,mirror,target});
       }
       const pose=field.place(Math.max(frame,157),w,h,height);
       const arrive=smooth((frame-first)/Math.max(1,firstContact-first)),recover=smooth((last-1-frame)/Math.max(1,last-1-lastContact));
