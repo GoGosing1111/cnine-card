@@ -69,7 +69,15 @@ export const GARAGE_RENEWAL_COUPON=Object.freeze({
   Object.freeze({code:'RANK_EXP_POTION_3X_60M',name:'계급 경험치 3배 물약 (60분)',amount:1})
  ])
 });
-const gifts=new Map([NOVEMBER_GIFT_COUPON,LUCKY_SEVEN_COUPON,SUWON_K1_COUPON,BONGSOON_ICON_COUPON,CNINE_CHEER_COUPON,REVERSECALL_FOUR_MONTH_COUPON,CNINE_BOWLING_COUPON,CNINE_STAR_COUPON,GARAGE_RENEWAL_COUPON].map(gift=>[gift.code,gift]));
+export const DECEMBER_RELIEF_COUPON=Object.freeze({
+ code:'C9DEC150',type:'NOVEMBER_GIFT_DECEMBER_RELIEF_20261203',maxUses:150,coin:1_000_000_000_000_000,
+ label:'12월 민생쿠폰',message:'코인 1,000조, 마스터의 별 100억 개, 아르덴 에너지 25개를 받았습니다.',
+ items:Object.freeze([
+  Object.freeze({code:'MASTER_STAR',name:'마스터의 별',amount:10_000_000_000}),
+  Object.freeze({code:'ARDEN_ENERGY',name:'아르덴 에너지',amount:25})
+ ])
+});
+const gifts=new Map([NOVEMBER_GIFT_COUPON,LUCKY_SEVEN_COUPON,SUWON_K1_COUPON,BONGSOON_ICON_COUPON,CNINE_CHEER_COUPON,REVERSECALL_FOUR_MONTH_COUPON,CNINE_BOWLING_COUPON,CNINE_STAR_COUPON,GARAGE_RENEWAL_COUPON,DECEMBER_RELIEF_COUPON].map(gift=>[gift.code,gift]));
 class GiftCouponError extends Error{constructor(message,status=409){super(message);this.status=status;}}
 const fail=(message,status)=>{throw new GiftCouponError(message,status);};
 const changed=(rows,message)=>{if(rows.length!==1)fail(message);return rows[0];};

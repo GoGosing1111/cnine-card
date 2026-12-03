@@ -71,6 +71,44 @@ async function bowlingFixture(t) {
  return f;
 }
 
+test('C9DEC150 gives the three December rewards to the first 150 distinct accounts', async t => {
+ const f = await bowlingFixture(t);
+ const code = 'C9DEC150', type = 'NOVEMBER_GIFT_DECEMBER_RELIEF_20261203';
+ await f.pg.query('INSERT INTO coupons(code,reward_type,reward_coin,reward_amount,max_uses) VALUES($1,$2,$3,1,150)',
+  [code,'COIN','1000000000000000']);
+ const claim = (id,key) => f.redeem(id,key,' c9dec150 ');
+ const misconfigured = await f.snapshot();
+ assert.equal((await claim(1,'DECEMBER_BAD_TYPE')).status,409);
+ assert.deepEqual(await f.snapshot(),misconfigured);
+ await f.pg.query('UPDATE coupons SET reward_type=$1 WHERE code=$2',[type,code]);
+ const before = await f.snapshot();
+ f.fault({pattern:'INSERT INTO inventory_logs'});
+ await assert.rejects(claim(1,'DECEMBER_FIRST'),/QA injected/);
+ assert.deepEqual(await f.snapshot(),before);
+ f.fault({ack:true});
+ await assert.rejects(claim(1,'DECEMBER_FIRST'),/lost commit response/);
+ const replay = await (await claim(1,'DECEMBER_FIRST')).json();
+ assert.equal(replay.replayed,true);
+ assert.equal(replay.rewardLabel,'12월 민생쿠폰');
+ assert.deepEqual(replay.rewards,[{type:'COIN',amount:1_000_000_000_000_000},
+  {type:'MASTER_STAR',amount:10_000_000_000},{type:'ARDEN_ENERGY',amount:25}]);
+ assert.equal((await f.one('SELECT coin::text FROM users WHERE id=1')).coin,'1000000000001234');
+ assert.equal(await f.quantity('MASTER_STAR'),10_000_000_000);
+ assert.equal(await f.quantity('ARDEN_ENERGY'),25);
+ assert.equal((await claim(1,'DECEMBER_SECOND')).status,409);
+ await f.pg.exec("INSERT INTO users(id,nickname,status,coin) SELECT id,'December '||id,'ACTIVE',0 FROM generate_series(20,168) id");
+ for (let id=20; id<168; id++) assert.equal((await claim(id,'DECEMBER_USER_'+id)).status,200);
+ const last = await Promise.all([claim(2,'DECEMBER_LAST_002'),claim(168,'DECEMBER_LAST_168')]);
+ assert.deepEqual(last.map(response=>response.status).sort(),[200,409]);
+ const rejected = last[0].ok ? 168 : 2;
+ assert.equal(await f.quantity('MASTER_STAR',rejected),0);
+ assert.equal(await f.quantity('ARDEN_ENERGY',rejected),0);
+ assert.deepEqual(await f.one('SELECT count(*)::int AS uses,count(DISTINCT user_id)::int AS accounts FROM coupon_redemptions'),{uses:150,accounts:150});
+ assert.equal((await f.one('SELECT used_count::int AS uses FROM coupons WHERE code=$1',[code])).uses,150);
+ assert.equal(await f.count('coin_logs'),150);
+ assert.equal(await f.count('inventory_logs'),300);
+});
+
 test('GARAGE150 grants the four renewal rewards atomically to exactly 150 accounts', async t => {
  const f = await bowlingFixture(t);
  const code = 'GARAGE150', type = 'NOVEMBER_GIFT_GARAGE_RENEWAL_20261127';
