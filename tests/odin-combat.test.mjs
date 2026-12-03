@@ -66,7 +66,7 @@ test('PvE and PvP allocate Hatsu damage per cast across actual receipts, evade, 
       assert.equal(events.length,1);const e=events[0];assert.equal(e.type,ODIN_EVENT);assert.deepEqual(e.beats.map(b=>b.atMs),s.contactsMs);
       assert.equal(e.targetIds.length,s.targetRule==='all'?3:1);assert.equal(e.hits[0].absorbed,12);
       assert(e.hits.filter(h=>h.targetId==='b1').every(h=>h.dodge&&h.damage===0));
-      assert(Math.abs(ratios.reduce((a,b)=>a+b,0)-SAINT_SKILLS[i].balance.damageRatio*(mode==='PVE'?1:SAINT_PVP_RATIO))<1e-8);
+      assert(Math.abs(ratios.reduce((a,b)=>a+b,0)-SAINT_SKILLS[i].balance.damageRatio*(mode==='PVE'?e.targetIds.length:SAINT_PVP_RATIO))<1e-8);
     }
     const enemies=[target(0),target(1)],rotation=[];
     const combat=mercenaryCombat({teams:{A:[actor],B:enemies},clock:()=>actor.actions,hit:()=>({damage:20}),

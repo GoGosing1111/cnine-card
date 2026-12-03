@@ -203,8 +203,12 @@ export function applyMercenaryCombatLink(teams,{regularCardsPerOwner=5}={}){
  // captured fight must not heal, compound stats, or upgrade an older receipt.
  for(const actor of initialized){
   const link=actor.mercenaryLink;
-  if(!(isPrimeFamily(actor)||isZero(actor)||isRyujin(actor)||isHeliosKing(actor)||isJinJokro(actor)||isHeukmu(actor)||isJoksin(actor))||actor.battleMode!=='PVP'||link.primeZeroGeneralJokPriority)continue;
-  const policy=isAwakenedPrime(actor)?AWAKENED_PRIME_COMBAT.pvp:isJoksin(actor)?JOKSIN_COMBAT.pvp:isJinJokro(actor)?JIN_JOKRO_PVP:isRyujin(actor)?RYUJIN_PVP:isHeliosKing(actor)?HELIOS_KING_PVP:PRIME_ZERO_PVP;
+  if(actor.battleMode!=='PVP'||link.primeZeroGeneralJokPriority)continue;
+  const policy=isAwakenedPrime(actor)?AWAKENED_PRIME_COMBAT.pvp:isJoksin(actor)?JOKSIN_COMBAT.pvp:
+   isOdin(actor)||isLightningSaint(actor)?SAINT_COMBAT.pvp:isJinJokro(actor)?JIN_JOKRO_PVP:
+   isRyujin(actor)?RYUJIN_PVP:isHeliosKing(actor)?HELIOS_KING_PVP:
+   isPrimeFamily(actor)||isZero(actor)||isHeukmu(actor)?PRIME_ZERO_PVP:null;
+  if(!policy)continue;
   const {attackScale,durabilityScale}=policy;
   const ratio=actor.hp/actor.maxHp;
   const attack=Math.round(actor.attack*attackScale),attackFloor=Math.round(link.attackFloor*attackScale),hpFloor=Math.round(link.hpFloor*durabilityScale);

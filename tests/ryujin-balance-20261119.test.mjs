@@ -16,7 +16,7 @@ test('Ryujin exceeds Helios King at equal growth and gear without speeding up th
   const [r,h]=pairs.map(t=>t.at(-1));
   for(const key of ['basePower','attack','defense','maxHp','shield','speed'])assert(r[key]>h[key],mode+'/'+s.name+'/'+key);
   assert(mercenaryEffectiveAttack(r)>mercenaryEffectiveAttack(h));assert(mercenaryDamageCapHp(r)>mercenaryDamageCapHp(h));
-  assert.equal(mercenaryBaseActionCredit([r]),5.5);assert.equal(ryujinIncomingDamage(r,10000),1500);
+  assert.equal(mercenaryBaseActionCredit([r]),5.5);assert.equal(ryujinIncomingDamage(r,10000),1400);
   assert.equal(mercenaryLevelXpMultiplier(r),5);assert.equal(r.skills.length,mode==='PVE'?3:0);
   assert(r.controlImmune&&r.counterImmune&&r.poisonImmune);
  }
@@ -26,13 +26,13 @@ test('Ryujin exceeds Helios King at equal growth and gear without speeding up th
  assert.equal(c.beforeBasicDamage(actor,enemy,10000),22000);
 });
 
-test('each area resolver divides one budget among unique living enemies and preserves authoritative shield/dodge',()=>{
+test('each area resolver shares up to four full hits among unique living enemies and preserves authoritative shield/dodge',()=>{
  for(const skill of SKILLS)for(const count of [1,3,13]){
   const actor=fighter(J),targets=Array.from({length:count},(_,i)=>({id:'t'+i,side:'B',hp:1000,maxHp:1000,shield:20,alive:true})),calls=[],events=[];
   const args={actor,skill,targets:[...targets,targets[0],actor,{id:'dead',side:'B',hp:0},{id:'untargetable',side:'B',hp:100,untargetable:true}],
    hit:(a,t,ratio,options)=>{calls.push({ratio,options});return {damage:100};},damage:(t,n)=>{t.hp-=n-20;t.shield=0;return {hpDamage:n-20,absorbed:20};},knockout(){},emit:(type,row)=>events.push({type,...row})};
   const hits=resolveRyujinArea(args);assert.equal(hits.length,count);assert.equal(events.length,1);assert.equal(events[0].type,EVENT);
-  assert(Math.abs(calls.reduce((n,c)=>n+c.ratio,0)-skill.balance.damageRatio)<1e-9);assert(calls.every(c=>c.options.pveCapScale===skill.damageCapScale));
+  assert(Math.abs(calls.reduce((n,c)=>n+c.ratio,0)-skill.balance.damageRatio*Math.min(4,count))<1e-9);assert(calls.every(c=>c.options.pveCapScale===skill.damageCapScale));
   assert(hits.every(h=>h.targetHpAfter===920&&h.targetShieldAfter===0&&h.absorbed===20));assert.equal(new Set(hits.map(h=>h.targetId)).size,count);
   for(const change of [{battleMode:'PVP'},{hp:0},{stunned:true},{silenced:true},{code:H}])assert.deepEqual(resolveRyujinArea({...args,actor:{...actor,...change}}),[]);
   for(const ratio of [NaN,Infinity,-1,10001])assert.deepEqual(resolveRyujinArea({...args,skill:{...skill,balance:{...skill.balance,damageRatio:ratio}}}),[]);

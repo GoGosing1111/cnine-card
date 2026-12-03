@@ -8,10 +8,12 @@ export const SAINT_IMPACT_EVENT='hatsu-impact';
 export const SAINT_MECHANIC='LIGHTNING_GREATSWORD';
 const basePower=4_500_000;
 export const SAINT_COMBAT=Object.freeze({
-  basePower,statsReferencePower:RYUJIN_COMBAT.statsReferencePower,statScale:basePower/RYUJIN_COMBAT.statsReferencePower,
-  speedReferencePower:RYUJIN_COMBAT.speedReferencePower,speedScale:RYUJIN_COMBAT.speedScale,
-  actionCredit:RYUJIN_COMBAT.actionCredit,link:RYUJIN_COMBAT.link,basicDamageScale:RYUJIN_COMBAT.basicDamageScale,
-  basicCapScale:RYUJIN_COMBAT.basicCapScale*basePower/RYUJIN_COMBAT.basePower,
+  basePower,statsReferencePower:RYUJIN_COMBAT.statsReferencePower,statScale:basePower*1.10/RYUJIN_COMBAT.statsReferencePower,
+  speedReferencePower:RYUJIN_COMBAT.speedReferencePower,speedScale:RYUJIN_COMBAT.speedScale,actionCredit:6,
+  link:Object.freeze({attackPercent:7400,hpPercent:4750,shieldPercent:2700}),
+  basicDamageScale:2.7,basicCapScale:9,damageTakenScale:.13,
+  pvp:Object.freeze({version:'20261203-odin-hatsu',attackScale:1.42,durabilityScale:6.15}),
+  pvpSkillCap:2.75,pveFullDamageTargets:6,
 });
 export const isLightningSaint=actor=>actor?.isMercenary===true&&(actor.code||actor.cardId)===SAINT_CODE;
 export const saintActionCredit=actors=>actors.some(a=>isLightningSaint(a)&&a.alive!==false&&a.hp>0)?SAINT_COMBAT.actionCredit:1;
@@ -34,7 +36,9 @@ export const SAINT_SKILLS=Object.freeze([
   targetRule:target==='ALL_ENEMIES'?'all':'single',
   balance:Object.freeze({damageRatio,cooldownTurns:2,cost:10})
 })));
-export const SAINT_PVP_RATIO=.08;
+export const SAINT_PVP_RATIO=.09;
+export const saintAreaDescription=`PvE 광역기는 적 ${SAINT_COMBAT.pveFullDamageTargets}명까지 각각 기술 계수를 전부 적용하고, 그보다 많으면 ${SAINT_COMBAT.pveFullDamageTargets}명분의 피해를 균등하게 나눕니다. PvP 광역기는 총 피해를 적 전체에 나눕니다.`;
+export const saintCombatDescription=`기본 전투력 4,500,000. 일반 공격 피해 ${Math.round(SAINT_COMBAT.basicDamageScale*100)}%, 기본 피격 피해 ${Math.round((1-SAINT_COMBAT.damageTakenScale)*100)}% 경감. 아군 카드 행동당 추가 행동 6회분, 제어·반격·중독 면역. PvP 공격력은 ${SAINT_COMBAT.pvp.attackScale}배, 최대 체력과 방벽은 ${SAINT_COMBAT.pvp.durabilityScale}배입니다. 단일기 3종과 광역기 8종을 순환합니다. ${saintAreaDescription}`;
 export const SAINT_ART=Object.freeze({
   code:SAINT_CODE,name:'하츠',title:'',titleStatus:'DEFERRED_BY_USER',rank:'SSS',edition:'LIMITED',role:'VANGUARD',position:'FRONT',
   sourceArt:artRoot+'illustration.png',thumbnailArt:artRoot+'portrait.webp',battleSprite:artRoot+'guard.webp',
@@ -42,15 +46,15 @@ export const SAINT_ART=Object.freeze({
   artWindow:{left:5.957,top:5.794,width:88.086,height:88.086},accent:'#ffd34a',basePower,artOnly:false,
   releaseStatus:'BATTLE_RELEASED_ACQUISITION_LOCKED',acquisition:'LOCKED',acquisitionEnabled:false,
   packAcquisitionEnabled:false,craftAcquisitionEnabled:false,deploymentEnabled:true,
-  combatLinkDescription:'기본 전투력 4,500,000. 단일기 3종과 광역기 8종을 순환합니다. 광역기는 시전 시 생존한 적 전체에 총 피해를 나누고, 각 검격에서 방어와 보호막을 적용합니다.',
+  combatLinkDescription:saintCombatDescription,
   skills:SAINT_SKILLS
 });
 export function saintDeploymentSnapshot(){
   return {...SAINT_ART,actorKind:'MERCENARY',level:1,statMode:'RANK_FIXED',attackStyle:'MELEE',
-    skills:structuredClone(SAINT_SKILLS),pendingSkillIds:[],deploymentVersion:'lightning-saint-20261125-v1'};
+    skills:structuredClone(SAINT_SKILLS),pendingSkillIds:[],deploymentVersion:'hatsu-20261203-v2'};
 }
 export const saintCodexSkills=()=>SAINT_SKILLS.map(s=>({...s,
   target:s.targetRule==='all'?'적 전체':'적 1명',
-  effect:`총 ${s.contactsMs.length}타. PvE 계수 ${s.balance.damageRatio*100}%, PvP 계수 ${Math.round(s.balance.damageRatio*SAINT_PVP_RATIO*100)}%. ${s.targetRule==='all'?'생존한 적 전체에 총 피해를 분배합니다.':'선택한 적에게 집중합니다.'}`,
+  effect:`총 ${s.contactsMs.length}타. PvE 계수 ${s.balance.damageRatio*100}%, PvP 계수 ${Math.round(s.balance.damageRatio*SAINT_PVP_RATIO*100)}%. ${s.targetRule==='all'?saintAreaDescription:'선택한 적에게 집중합니다.'}`,
   trigger:'에너지 10 · 스킬 공통 재사용 2행동',bossRule:'보스 포함',counterplay:'방어·회피·보호막 적용',procRule:'서버가 정한 적중 시점마다 피해를 한 번씩 적용합니다.'
 }));

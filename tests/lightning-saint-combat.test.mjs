@@ -51,7 +51,7 @@ test('every server contact matches the approved playback and guards each authori
    assert.deepEqual(e.targetIds,ids);assert.deepEqual(e.beats.map(b=>b.atMs),def.contactsMs);assert(e.beats.every(b=>b.hits.length===ids.length));assert.equal(e.hits[0].absorbed,75);
    assert(e.hits.filter(h=>h.targetId==='t1').every(h=>h.dodge&&h.damage===0&&h.targetShieldAfter===75));
    assert.equal(e.damage+e.absorbed,actor.damageDealt);assert.equal(e.damage,e.beats.flatMap(b=>b.hits).reduce((n,h)=>n+h.damage,0));
-   assert(Math.abs(ratios.reduce((a,b)=>a+b,0)-def.balance.damageRatio*(mode==='PVE'?1:SAINT_PVP_RATIO))<1e-8);
+   assert(Math.abs(ratios.reduce((a,b)=>a+b,0)-def.balance.damageRatio*(mode==='PVE'?ids.length:SAINT_PVP_RATIO))<1e-8);
    assert.deepEqual(kos,[]);assert.deepEqual(resolveLightningSaint({...args,actor:{...actor,stunned:true}}),[]);
   }
  }

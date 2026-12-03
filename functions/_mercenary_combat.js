@@ -240,13 +240,13 @@ export function buildMercenaryFighter(snapshot,side,mode,buildCardFighter){
   attackStyle:'MELEE',controlImmune:true,counterImmune:true,poisonImmune:true,skills:joksinSkillsForMode(mode)};
  const odin=snapshot.code===ODIN_CODE;
  if(odin)snapshot={...snapshot,name:ODIN_ART.name,title:'',rank:ODIN_ART.rank,edition:ODIN_ART.edition,basePower:ODIN_COMBAT.basePower,
-  statMode:'RANK_FIXED',position:ODIN_ART.position,role:ODIN_ART.role,attackStyle:'RANGED',skills:structuredClone(ODIN_SKILLS)};
+  statMode:'RANK_FIXED',position:ODIN_ART.position,role:ODIN_ART.role,attackStyle:'RANGED',controlImmune:true,counterImmune:true,poisonImmune:true,skills:structuredClone(ODIN_SKILLS)};
  const serka=snapshot.code===SERKA_CODE;
  if(serka)snapshot={...snapshot,name:SERKA_ART.name,title:'',rank:'SSS',edition:'LIMITED',basePower:SERKA_COMBAT.basePower,statMode:'RANK_FIXED',
   position:'REAR',role:'MARKSMAN',attackStyle:'RANGED',skills:structuredClone(SERKA_SKILLS)};
  const saint=snapshot.code===SAINT_CODE;
  if(saint)snapshot={...snapshot,name:SAINT_ART.name,rank:'SSS',edition:'LIMITED',statMode:'RANK_FIXED',position:'FRONT',role:'VANGUARD',
-  attackStyle:'MELEE',skills:structuredClone(SAINT_SKILLS)};
+  attackStyle:'MELEE',controlImmune:true,counterImmune:true,poisonImmune:true,skills:structuredClone(SAINT_SKILLS)};
  const ryujin=snapshot.code===RYUJIN_CODE;
  if(ryujin)snapshot={...snapshot,rank:'SSS',statMode:'RANK_FIXED',position:'FRONT',role:'VANGUARD',attackStyle:'MELEE',skills:mode==='PVE'?structuredClone(RYUJIN_AREA_SKILLS):[],counterImmune:true,controlImmune:true,poisonImmune:true,ryujinPolicyVersion:RYUJIN_COMBAT.version};
  const heliosKing=snapshot.code===HELIOS_KING_CODE;

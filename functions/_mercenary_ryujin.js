@@ -1,7 +1,7 @@
-import {isRyujin,RYUJIN_AREA_EVENT,RYUJIN_AREA_MECHANIC,RYUJIN_AREA_SKILLS} from '../shared/mercenary-ryujin-v1.mjs';
+import {isRyujin,RYUJIN_COMBAT,RYUJIN_AREA_EVENT,RYUJIN_AREA_MECHANIC,RYUJIN_AREA_SKILLS} from '../shared/mercenary-ryujin-v1.mjs';
 const living=t=>t?.alive!==false&&t?.hp>0&&!t?.untargetable&&!t?.isBattleSuit;
 
-// A single server damage budget, regardless of the number of summoned weapons.
+// Each living enemy takes one hit irrespective of the number of animated weapons.
 export function resolveRyujinArea({actor,skill,targets,hit,damage,knockout,emit,damageScale=1}){
  const canonical=RYUJIN_AREA_SKILLS.find(s=>s.id===skill?.id);
  if(!isRyujin(actor)||actor.battleMode!=='PVE'||skill?.mechanic!==RYUJIN_AREA_MECHANIC||!canonical||
@@ -10,9 +10,11 @@ export function resolveRyujinArea({actor,skill,targets,hit,damage,knockout,emit,
  const fixed=[...new Map(targets.filter(t=>living(t)&&t.id!==actor.id&&t.side!==actor.side).map(t=>[t.id,t])).values()];
  if(!fixed.length)return [];
  // Growth is applied to the canonical ratio by the server before resolution.
- const share=1/fixed.length,ratio=skill.balance.damageRatio*share*Math.max(0,Number.isFinite(damageScale)?damageScale:0),hits=[];
+ const share=Math.min(fixed.length,RYUJIN_COMBAT.pveFullDamageTargets)/fixed.length;
+ const budget=skill.balance.damageRatio*Math.max(0,Number.isFinite(damageScale)?damageScale:0),hits=[];
  for(const target of fixed){
-  const result=ratio>0?hit(actor,target,ratio,{rangedSkill:false,castShare:share,pveCapScale:canonical.damageCapScale}):{damage:0,dodge:false};
+  const targetShare=target.isBoss?1:share;
+  const result=budget>0?hit(actor,target,budget*targetShare,{rangedSkill:false,castShare:targetShare,pveCapScale:canonical.damageCapScale}):{damage:0,dodge:false};
   const outcome=result.dodge?{hpDamage:0,absorbed:0}:damage(target,Math.max(0,result.damage));
   actor.damageDealt+=outcome.hpDamage+outcome.absorbed;
   hits.push({targetId:target.id,damage:outcome.hpDamage,absorbed:outcome.absorbed,dodge:!!result.dodge,

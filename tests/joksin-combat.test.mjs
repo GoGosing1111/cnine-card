@@ -111,7 +111,7 @@ test('identical incoming packets and matched boss opening casts go through the p
     }
     opening[code]=sum/64;
   }
-  assert.deepEqual(receipts,{[J]:50_000,[H]:1_000_000,[R]:150_000});
+  assert.deepEqual(receipts,{[J]:50_000,[H]:130_000,[R]:140_000});
   assert(opening[J]>3*opening[H]&&opening[J]>3*opening[R]);
   console.log(JSON.stringify({incoming:1_000_000,receipts,bossPower:160e9,level:1,seeds:64,firstCastMean:opening}));
 });

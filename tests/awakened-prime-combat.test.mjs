@@ -111,7 +111,7 @@ test('Hatsu comparison covers natural initiative, reserved turns, owner links an
    }
    return actions;
  };
- assert.equal(count(code),125);assert.equal(count(rival),110);
+ assert.equal(count(code),125);assert.equal(count(rival),120);
  assert.equal(mercenaryBaseActionCredit([fighter('V-975')]),3.12);
  assert.equal(mercenaryBaseActionCredit([fighter('V-975'),fighter(code)]),6.25);
  for(const side of ['A','B'])for(let seed=1;seed<=12;seed++){

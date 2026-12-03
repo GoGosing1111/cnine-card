@@ -1,19 +1,19 @@
 import {AWAKENED_PRIME_COMBAT,AWAKENED_PRIME_SKILLS,AWAKENED_PRIME_MECHANIC,AWAKENED_PRIME_EVENT,isAwakenedPrime} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {isJoksin,JOKSIN_MECHANIC,JOKSIN_EVENT,JOKSIN_COMBAT,JOKSIN_PVP_RATIO,JOKSIN_SKILLS} from '../shared/mercenary-joksin-v1.mjs';
-import {ODIN_EVENT,ODIN_MECHANIC,ODIN_SKILLS,ODIN_PVP_RATIO,isOdin} from '../shared/mercenary-odin-v1.mjs';
+import {ODIN_COMBAT,ODIN_EVENT,ODIN_MECHANIC,ODIN_SKILLS,ODIN_PVP_RATIO,isOdin} from '../shared/mercenary-odin-v1.mjs';
 import {isSerka,SERKA_EVENT,SERKA_MECHANIC,SERKA_SKILLS,SERKA_PVP_RATIO} from '../shared/mercenary-serka-v1.mjs';
-import {isLightningSaint,SAINT_EVENT,SAINT_MECHANIC,SAINT_SKILLS,SAINT_PVP_RATIO} from '../shared/mercenary-lightning-saint-v1.mjs';
+import {isLightningSaint,SAINT_COMBAT,SAINT_EVENT,SAINT_MECHANIC,SAINT_SKILLS,SAINT_PVP_RATIO} from '../shared/mercenary-lightning-saint-v1.mjs';
 
 const eligible=t=>t&&t.alive!==false&&t.hp>0&&!t.untargetable&&!t.isBattleSuit&&t.actorKind!=='BATTLE_SUIT';
 // Spear presentation is ranged. The combat flag selects the percent-HP damage floor;
 // Odin uses Hatsu's normal per-impact damage formula on high-HP enemies.
-const odinVolley={skills:ODIN_SKILLS,mechanic:ODIN_MECHANIC,event:ODIN_EVENT,pvpRatio:ODIN_PVP_RATIO,accepts:isOdin,ranged:false};
+const odinVolley={skills:ODIN_SKILLS,mechanic:ODIN_MECHANIC,event:ODIN_EVENT,pvpRatio:ODIN_PVP_RATIO,pvpCap:ODIN_COMBAT.pvpSkillCap,pveFullDamageTargets:ODIN_COMBAT.pveFullDamageTargets,accepts:isOdin,ranged:false};
 export const resolveOdin=args=>resolveTimedVolley(args,odinVolley);
-const awakenedPrimeVolley={skills:AWAKENED_PRIME_SKILLS,mechanic:AWAKENED_PRIME_MECHANIC,event:AWAKENED_PRIME_EVENT,pvpRatio:AWAKENED_PRIME_COMBAT.pvpSkillRatio,pvpCap:AWAKENED_PRIME_COMBAT.pvpSkillCap,pveDamagePerTarget:true,accepts:isAwakenedPrime,ranged:false};
+const awakenedPrimeVolley={skills:AWAKENED_PRIME_SKILLS,mechanic:AWAKENED_PRIME_MECHANIC,event:AWAKENED_PRIME_EVENT,pvpRatio:AWAKENED_PRIME_COMBAT.pvpSkillRatio,pvpCap:AWAKENED_PRIME_COMBAT.pvpSkillCap,pveFullDamageTargets:Infinity,accepts:isAwakenedPrime,ranged:false};
 export const resolveAwakenedPrime=args=>resolveTimedVolley(args,awakenedPrimeVolley);
-const joksinVolley={skills:JOKSIN_SKILLS,mechanic:JOKSIN_MECHANIC,event:JOKSIN_EVENT,pvpRatio:JOKSIN_PVP_RATIO,pvpCap:JOKSIN_COMBAT.pvpSkillCap,pveDamagePerTarget:true,pveDamageScale:JOKSIN_COMBAT.pveDamageScale,accepts:isJoksin,ranged:false};
+const joksinVolley={skills:JOKSIN_SKILLS,mechanic:JOKSIN_MECHANIC,event:JOKSIN_EVENT,pvpRatio:JOKSIN_PVP_RATIO,pvpCap:JOKSIN_COMBAT.pvpSkillCap,pveFullDamageTargets:Infinity,pveDamageScale:JOKSIN_COMBAT.pveDamageScale,accepts:isJoksin,ranged:false};
 export const resolveJoksin=args=>resolveTimedVolley(args,joksinVolley);
-const saintVolley={skills:SAINT_SKILLS,mechanic:SAINT_MECHANIC,event:SAINT_EVENT,pvpRatio:SAINT_PVP_RATIO,accepts:isLightningSaint,ranged:false};
+const saintVolley={skills:SAINT_SKILLS,mechanic:SAINT_MECHANIC,event:SAINT_EVENT,pvpRatio:SAINT_PVP_RATIO,pvpCap:SAINT_COMBAT.pvpSkillCap,pveFullDamageTargets:SAINT_COMBAT.pveFullDamageTargets,accepts:isLightningSaint,ranged:false};
 const serkaVolley={skills:SERKA_SKILLS,mechanic:SERKA_MECHANIC,event:SERKA_EVENT,pvpRatio:SERKA_PVP_RATIO,accepts:isSerka,ranged:true};
 export const resolveLightningSaint=args=>resolveTimedVolley(args,saintVolley);
 export const resolveSerka=args=>resolveTimedVolley(args,serkaVolley);
@@ -28,7 +28,8 @@ function resolveTimedVolley({actor,skill,targets,hit,damage,intercept,knockout,e
   const area=(pvp?def.targetRule:(def.pveTargetRule??def.targetRule))==='all';
   const selected=area?enemies:enemies.slice(0,1);
   if(!selected.length)return [];
-  const targetDivisor=!pvp&&profile.pveDamagePerTarget?1:selected.length;
+  const fullDamageTargets=pvp?1:Math.min(selected.length,profile.pveFullDamageTargets??1);
+  const targetDivisor=selected.length/fullDamageTargets;
   const share=1/(targetDivisor*def.contactsMs.length),pveScale=profile.pveDamageScale??1;
   const ratio=budget*damageScale*share*(pvp?profile.pvpRatio:pveScale);
   const totals=new Map(),beats=[];

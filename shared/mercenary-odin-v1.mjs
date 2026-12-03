@@ -1,4 +1,4 @@
-import {SAINT_ART,SAINT_COMBAT,SAINT_SKILLS,SAINT_PVP_RATIO} from './mercenary-lightning-saint-v1.mjs';
+import {SAINT_ART,SAINT_COMBAT,SAINT_SKILLS,SAINT_PVP_RATIO,saintAreaDescription,saintCombatDescription} from './mercenary-lightning-saint-v1.mjs';
 
 export const ODIN_CODE='V-949';
 export const ODIN_EVENT='MERCENARY_ODIN_SPEAR';
@@ -35,14 +35,14 @@ export const ODIN_ART=Object.freeze({
   frame:SAINT_ART.frame,artWindow:SAINT_ART.artWindow,accent:'#f8bf50',basePower:ODIN_COMBAT.basePower,artOnly:false,
   releaseStatus:'BATTLE_RELEASED_ACQUISITION_LOCKED',acquisition:'LOCKED',acquisitionEnabled:false,
   packAcquisitionEnabled:false,craftAcquisitionEnabled:false,deploymentEnabled:true,
-  combatLinkDescription:'기본 전투력 4,500,000. 단일기 3종과 광역기 8종을 순환합니다. 광역기는 생존한 적 전체에 총피해를 분배하며, 적중할 때마다 방어·회피·보호막이 적용됩니다.',
+  combatLinkDescription:saintCombatDescription,
   skills:ODIN_SKILLS
 });
 export function odinDeploymentSnapshot(){
   return {...ODIN_ART,actorKind:'MERCENARY',level:1,statMode:'RANK_FIXED',attackStyle:'RANGED',
-    skills:structuredClone(ODIN_SKILLS),pendingSkillIds:[],deploymentVersion:'odin-20261130-v1'};
+    skills:structuredClone(ODIN_SKILLS),pendingSkillIds:[],deploymentVersion:'odin-20261203-v2'};
 }
 export const odinCodexSkills=()=>ODIN_SKILLS.map(s=>({...s,target:s.targetRule==='all'?'적 전체':'적 1명',
-  effect:`총 ${s.contactsMs.length}회 적중. PvE 계수 ${s.balance.damageRatio*100}%, PvP 계수 ${Math.round(s.balance.damageRatio*ODIN_PVP_RATIO*100)}%. ${s.targetRule==='all'?'생존한 적 전체에 피해를 나눕니다.':'선택한 적 한 명에게 집중합니다.'}`,
+  effect:`총 ${s.contactsMs.length}회 적중. PvE 계수 ${s.balance.damageRatio*100}%, PvP 계수 ${Math.round(s.balance.damageRatio*ODIN_PVP_RATIO*100)}%. ${s.targetRule==='all'?saintAreaDescription:'선택한 적 한 명에게 집중합니다.'}`,
   trigger:'에너지 10 · 스킬 공통 재사용 2행동',bossRule:'보스 포함',counterplay:'방어·회피·보호막 적용',procRule:'서버가 기록한 적중 시점에 피해를 적용합니다.'
 }));
