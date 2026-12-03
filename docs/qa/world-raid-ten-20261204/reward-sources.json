@@ -1,0 +1,136 @@
+{
+  "checkedAt": "2026-12-03T17:38:52.859Z",
+  "magic": {
+    "enabled": false,
+    "participation": 0,
+    "rankRewards": []
+  },
+  "black": {
+    "name": "블랙 미라클 팩",
+    "global": true,
+    "source": {
+      "enabled": true,
+      "rate": 0.01,
+      "quantity": 1
+    }
+  },
+  "equipment": {
+    "global": true,
+    "source": {
+      "enabled": true,
+      "rate": 10,
+      "quantity": 10
+    }
+  },
+  "reroll": 0.001,
+  "season": {
+    "phase": "ACTIVE",
+    "week": 4,
+    "day": 27,
+    "start": 1794112289687,
+    "end": 1796704289687,
+    "craftEnd": 1797309089687,
+    "xpCap": 3500,
+    "dustCap": 1200
+  },
+  "recent": [
+    {
+      "room": "9226",
+      "participation": "0",
+      "ranks": "[]"
+    },
+    {
+      "room": "9302",
+      "participation": "0",
+      "ranks": "[]"
+    },
+    {
+      "room": "9372",
+      "participation": "0",
+      "ranks": "[]"
+    }
+  ],
+  "examples": {
+    "NAGATO": {
+      "room": 9372,
+      "baseClear": [
+        {
+          "type": "COIN",
+          "amount": 100000000000
+        },
+        {
+          "type": "CARD_SHARD",
+          "amount": 80
+        },
+        {
+          "type": "MASTER_STAR",
+          "amount": 100000
+        },
+        {
+          "type": "CORE_RAID_ENTRY_TICKET",
+          "amount": 1
+        },
+        {
+          "type": "STARLIGHT_ARMOR_CORE",
+          "amount": 3
+        }
+      ],
+      "baseCoinWithTwoGuards": 100008280000,
+      "completedReceiptMatched": true
+    },
+    "YORIICHI": {
+      "room": 9226,
+      "baseClear": [
+        {
+          "type": "COIN",
+          "amount": 100000000000
+        },
+        {
+          "type": "CARD_SHARD",
+          "amount": 80
+        },
+        {
+          "type": "MASTER_STAR",
+          "amount": 100000
+        },
+        {
+          "type": "CORE_RAID_ENTRY_TICKET",
+          "amount": 1
+        },
+        {
+          "type": "STARLIGHT_ARMOR_CORE",
+          "amount": 3
+        }
+      ],
+      "baseCoinWithTwoGuards": 100009160000,
+      "completedReceiptMatched": true
+    },
+    "ICHIGO": {
+      "room": 9302,
+      "baseClear": [
+        {
+          "type": "COIN",
+          "amount": 100000000000
+        },
+        {
+          "type": "CARD_SHARD",
+          "amount": 80
+        },
+        {
+          "type": "MASTER_STAR",
+          "amount": 100000
+        },
+        {
+          "type": "CORE_RAID_ENTRY_TICKET",
+          "amount": 2
+        },
+        {
+          "type": "STARLIGHT_ARMOR_CORE",
+          "amount": 3
+        }
+      ],
+      "baseCoinWithTwoGuards": 100010040000,
+      "completedReceiptMatched": true
+    }
+  }
+}

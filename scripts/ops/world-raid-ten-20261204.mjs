@@ -7,7 +7,7 @@ import {readWeeklyRaidCms} from '../../functions/_raid_weekly_cms_v2141.js';
 import {weeklyRaidBossSettings, WEEKLY_RAID_SETTINGS_KEY} from '../../functions/_raid_weekly_bosses_v1.js';
 import {defense, digest, minimum, sampleUrl, tuneRoom} from '../measure-world-raid-ten-20261204.mjs';
 
-export const operation = 'ops:world-raid-ten:20261204:v1';
+export const operation = 'ops:world-raid-ten:20261204:v2';
 const commonKey = 'raid_settings_v1';
 const sampleFile = await readFile(sampleUrl,'utf8');
 const sample = JSON.parse(sampleFile);
@@ -23,11 +23,13 @@ async function verifySettings(db) {
   }
   return {minParticipants:common.minParticipants, maxParticipants:common.maxParticipants,
     battleSeconds:common.battleSeconds, defense:Object.fromEntries(weekly.bosses.map(b=>[b.code,b.defenseRate])),
+    attack:Object.fromEntries(weekly.bosses.map(b=>[b.code,b.bossAttackPower])),
     recommendedPower:Object.fromEntries(weekly.bosses.map(b=>[b.code,b.powerRating]))};
 }
 
-export async function apply(db,{releaseCommit,dryRun=false}) {
+export async function apply(db,{releaseCommit,tuningCommit,dryRun=false}) {
   assert.match(releaseCommit,/^[0-9a-f]{40}$/);
+  assert.match(tuningCommit,/^[0-9a-f]{40}$/);
   await db.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
   try {
     await db.query("SET LOCAL lock_timeout='5s'");
@@ -51,14 +53,16 @@ export async function apply(db,{releaseCommit,dryRun=false}) {
       'SELECT id,name,max_hp,defense_rate,is_active FROM raid_bosses WHERE name=ANY($1::text[]) ORDER BY id FOR UPDATE',[names]
     );
     assert.equal(bossRows.length,Object.keys(defense).length);
-    const before = {minParticipants:previousCommon.minParticipants, defense:{}, recommendedPower:{}};
+    const before = {minParticipants:previousCommon.minParticipants, defense:{}, attack:{}, recommendedPower:{}};
     for (const [code, old] of Object.entries(sample.bosses)) {
       const boss = bossRows.find(row=>row.name===old.bossProfile.name);
       assert(boss && Number(boss.is_active)===1);
       assert.equal(Number(boss.max_hp),old.bossProfile.maxHp);
       assert.equal(Number(boss.defense_rate),old.bossProfile.defenseRate);
       before.defense[code] = old.bossProfile.defenseRate;
+      before.attack[code] = weekly.bosses[code].bossAttackPower;
       before.recommendedPower[code] = weekly.bosses[code].powerRating;
+      weekly.bosses[code].bossAttackPower = expected[code].bossAttackPower;
       weekly.bosses[code].powerRating = expected[code].bossProfile.powerRating;
       await db.query('UPDATE raid_bosses SET defense_rate=$1,updated_at=CURRENT_TIMESTAMP::text WHERE id=$2',[defense[code],boss.id]);
     }
@@ -70,7 +74,7 @@ export async function apply(db,{releaseCommit,dryRun=false}) {
     const after = await verifySettings(db);
     const {rows:[actor]} = await db.query("SELECT id FROM users WHERE role='OWNER' AND status='ACTIVE' ORDER BY id LIMIT 1");
     assert(actor);
-    const receipt = {operation,releaseCommit,completedAt:new Date().toISOString(),before,after,
+    const receipt = {operation,releaseCommit,tuningCommit,completedAt:new Date().toISOString(),before,after,
       sampleSha256:digest(sampleFile.replace(/\r\n/g,'\n')), measuredAccounts:sample.players.length};
     const {rows:[audit]} = await db.query(`INSERT INTO admin_logs(admin_id,action_type,target_type,target_id,before_data,after_data)
       VALUES($1,'WORLD_RAID_TEN_PLAYER_BALANCE','SETTINGS',$2,$3,$4) RETURNING id`,

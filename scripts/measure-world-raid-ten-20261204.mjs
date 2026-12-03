@@ -13,14 +13,15 @@ const endDay = '2026-12-04'; // Seven complete Asia/Seoul calendar days, upper b
 export const sampleUrl = new URL('../docs/qa/world-raid-ten-20261204/sample.json', import.meta.url);
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const minimum = 10;
-export const defense = Object.freeze({NAGATO: 97.3, YORIICHI: 97.1, ICHIGO: 96.9});
+export const defense = Object.freeze({NAGATO: 97.47, YORIICHI: 97.23, ICHIGO: 96.96});
+export const attack = Object.freeze({NAGATO: 20_000_000, YORIICHI: 22_000_000, ICHIGO: 24_000_000});
 
 function equalDecks(size,power) {
   return Array.from({length:size}, (_,i) => ({totalPower:power, userId:Math.round(30*i/(size-1))}));
 }
 
 export function tuneRoom(base) {
-  const cfg = cleanRaidSettingsV1293({...base, minParticipants:minimum,
+  const cfg = cleanRaidSettingsV1293({...base, minParticipants:minimum, bossAttackPower:attack[base.bossProfile.code],
     bossProfile:{...base.bossProfile, defenseRate:defense[base.bossProfile.code]}});
   // Lobby guidance is per player in a ten-person group, with 5% of the timer in reserve.
   let low=1, high=2000;
@@ -132,12 +133,13 @@ export function measure(sample, trials=5000) {
         const results = canStart ? groups.map(group => simulate(cfg,group.slice(0,size))) : [];
         const stats = summarize(results);
         parties[size] = {
-          averagePowerCombat: {clear:average.clear, seconds:average.seconds, bossHpLeftPercent:average.bossHpPercent},
+          averagePowerCombat: {clear:average.clear, seconds:average.seconds, bossHpLeftPercent:average.bossHpPercent,
+            survivors:average.survivors, partyHpLeftPercent:Number(average.hpLeftPercent.toFixed(2))},
           officialStarts:results.length, officialClears:stats.clears,
           officialClearPercent:100*stats.clears/trials, medianClearSeconds:stats.medianClearSeconds
         };
       }
-      versions[label] = {minimum:cfg.minParticipants, defenseRate:cfg.bossProfile.defenseRate,
+      versions[label] = {minimum:cfg.minParticipants, attack:cfg.bossAttackPower, defenseRate:cfg.bossProfile.defenseRate,
         maxHp:cfg.bossProfile.maxHp, recommendedPower:cfg.bossProfile.powerRating, battleSeconds:cfg.battleSeconds, parties};
     }
     bosses[code] = versions;

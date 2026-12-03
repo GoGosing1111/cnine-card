@@ -5,8 +5,8 @@ import vm from 'node:vm';
 import {PGlite} from '@electric-sql/pglite';
 import {JointSQLiteDB} from './helpers/joint-db.mjs';
 import {__postgresCompatTest} from '../functions/_postgres_d1_compat.js';
-import {raidCombatSnapshotV1293} from '../functions/_raid_overhaul.js';
-import {measure, sampleUrl} from '../scripts/measure-world-raid-ten-20261204.mjs';
+import {raidCombatSnapshotV1293, raidRewardPlanV1293} from '../functions/_raid_overhaul.js';
+import {measure, sampleUrl, tuneRoom} from '../scripts/measure-world-raid-ten-20261204.mjs';
 
 const sample = JSON.parse(readFileSync(sampleUrl,'utf8'));
 const source = readFileSync(new URL('../functions/api/[[path]].js',import.meta.url),'utf8');
@@ -109,16 +109,30 @@ for (const postgres of [false,true]) {
 test('all three measured encounters exceed nine average decks and fit ten within twelve minutes',()=>{
   const report=measure(sample,256);
   assert.equal(report.players,92);
-  const ratings = {NAGATO:92_000_000, YORIICHI:94_000_000, ICHIGO:95_000_000};
-  for (const [code,{before,after}] of Object.entries(report.bosses)) {
-    assert.equal(after.recommendedPower,ratings[code]);
+  for (const {before,after} of Object.values(report.bosses)) {
+    assert.equal(after.recommendedPower,98_000_000);
+    assert(after.attack>=before.attack*2.8);
     assert.equal(after.parties[9].officialStarts,0);
     assert.equal(after.parties[9].averagePowerCombat.clear,false);
     assert.equal(after.parties[10].averagePowerCombat.clear,true);
-    assert(after.parties[10].averagePowerCombat.seconds>=650 && after.parties[10].averagePowerCombat.seconds<720);
+    assert(after.parties[10].averagePowerCombat.seconds>=705 && after.parties[10].averagePowerCombat.seconds<720);
+    assert(after.parties[10].averagePowerCombat.partyHpLeftPercent<25);
     assert(after.parties[10].averagePowerCombat.seconds>before.parties[10].averagePowerCombat.seconds);
-    assert(after.parties[10].officialClearPercent>50 && after.parties[10].officialClearPercent<85);
-    assert(after.parties[12].officialClearPercent>90);
+    assert(after.parties[10].officialClearPercent>35 && after.parties[10].officialClearPercent<65);
+    assert(after.parties[12].officialClearPercent>75);
     assert(after.parties[20].officialClearPercent>=99);
+  }
+});
+
+test('documented clear rewards match the room snapshot and both pre/post tuning reward plans',()=>{
+  const proof=JSON.parse(readFileSync(new URL('./reward-sources.json',sampleUrl),'utf8'));
+  for (const [code,base] of Object.entries(sample.bosses)) {
+    const record=proof.examples[code];
+    const args={instanceId:record.room,userId:31,totalDamage:30_000_000,finalRank:1,cleared:true,minionsDefeated:2};
+    const plan=raidRewardPlanV1293({...args,cfg:base});
+    assert.deepEqual(raidRewardPlanV1293({...args,cfg:tuneRoom(base)}),plan);
+    assert.equal(plan.coin,record.baseCoinWithTwoGuards);
+    assert.deepEqual(plan.entries.filter(e=>e.source==='처치').map(({type,amount})=>({type,amount})),record.baseClear);
+    assert.deepEqual(tuneRoom(base).rewards,base.rewards);
   }
 });
