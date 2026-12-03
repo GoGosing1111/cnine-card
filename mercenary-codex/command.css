@@ -76,9 +76,16 @@
 .command-codex .portrait-stage::after,.command-codex .stage-environment,.command-codex .stage-label{display:none}
 .command-codex .stage-heading{margin:0 0 12px}.command-codex .stage-heading h2{font-size:22px;font-weight:700}.command-codex .stage-heading p{font-size:12px}
 .command-codex .inspection:has(.deployment-title) .stage-heading{display:none}
-.command-codex .portrait-display{display:flex;position:relative;width:100%;height:auto;aspect-ratio:2/3;min-height:0;max-height:none;container-type:size}
-.command-codex .art-card{height:100%;max-width:100%;aspect-ratio:2/3;filter:none;flex:none;padding:0}
-.command-codex .art-card[data-art-code="V-987"]{height:auto;width:min(100cqw,calc(100cqh * 1121 / 1403));aspect-ratio:1121/1403}
+.command-codex .portrait-display{display:flex;position:relative;width:100%;height:auto;aspect-ratio:2/3;min-height:0;max-height:none}
+.command-codex .portrait-display:has(.art-card){display:block;aspect-ratio:auto}
+/* The artwork sizes the middle track. The other tracks reserve the ornamental frame edges. */
+.command-codex .art-card{
+ display:grid;width:100%;height:auto;aspect-ratio:auto;padding:0;filter:none;
+ grid-template-columns:var(--art-left,4%) var(--art-width,92%) 1fr;
+ grid-template-rows:var(--art-rows,4fr 92fr 4fr);
+}
+.command-codex .art-card .source-art{grid-area:2 / 2;position:static;display:block;width:100%;height:auto;aspect-ratio:auto 2/3;align-self:start}
+.command-codex .art-card .card-frame{position:absolute;inset:0}
 .command-codex .sd-display{height:100%;width:100%;background:none;border:0;padding:0;min-height:0}.command-codex .sd-display img{max-width:100%;max-height:100%;object-fit:contain}
 .command-codex .media-tabs{width:100%;display:flex;padding:0;margin-top:10px;border:0;background:none;gap:4px}
 .command-codex .media-tabs button{min-width:0;flex:1;padding:1px 0;font-size:12px;min-height:44px}.command-codex .media-tabs button[aria-selected=true]{color:var(--lime);background:none}
