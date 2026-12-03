@@ -9,8 +9,12 @@ import {mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
 import {MERCENARY_CMS_SEED} from '../functions/_mercenary_cms_seed.js';
 import {mercenaryAccountState,saveMercenaryLoadout,loadMercenaryBattleSnapshot} from '../functions/_mercenary_account.js';
 import {mercenaryFixture} from './helpers/mercenary-db.mjs';
-import {fighter} from './helpers/helios-king-balance-20261106.mjs';
-import {mercenaryCombat} from '../functions/_mercenary_combat.js';
+import {fighter,team,cards,snapshot} from './helpers/helios-king-balance-20261106.mjs';
+import {buildMercenaryFighter,mercenaryCombat,mercenaryTurnCadence,mercenaryBaseActionCredit} from '../functions/_mercenary_combat.js';
+
+import {buildFighter,simulateBattleV2Preview,createPvpBattleV2} from '../functions/_battle_v2_preview.js';
+import {resolveAwakenedPrime} from '../functions/_mercenary_lightning_saint.js';
+import {applyMercenaryCombatLink,mercenaryEffectiveAttack} from '../shared/mercenary-combat-link-v2103.mjs';
 
 test('both Prime editions coexist and only an owner may equip the awakened fighter',async t=>{
  const catalog=validateCatalog(mercenaryCodexDocument({payload_json:JSON.stringify(MERCENARY_CMS_SEED.document),revision:1}));
@@ -25,8 +29,11 @@ test('both Prime editions coexist and only an owner may equip the awakened fight
  for(const mode of ['PVE','PVP']){
    await saveMercenaryLoadout(db.env,db.user,{mode,requestId:crypto.randomUUID(),revision:0,mercenaryCodes:[code]});
    assert.deepEqual((await loadMercenaryBattleSnapshot(db.env,db.user,mode)).skills.map(s=>s.id),[...ids]);
-   const a=fighter(code,'A',mode,21),p=fighter('V-975','A',mode,21);
-   for(const key of ['basePower','maxHp','attack','defense','speed'])assert.equal(a[key],p[key],key);
+   const saved=await loadMercenaryBattleSnapshot(db.env,db.user,mode);
+   const a=buildMercenaryFighter({...saved,basePower:3_000_000,skills:[]},'A',mode,buildFighter);
+   assert.equal(a.basePower,5_000_000);
+   assert.equal(fighter('V-975','A',mode,21).basePower,3_000_000);
+   assert.equal(a.skills.filter(s=>s.target==='ALL_ENEMIES').length,mode==='PVE'?10:8);
  }
 });
 
@@ -53,7 +60,67 @@ test('all 91 contacts agree with the source clock, skill receipts and both packe
    skills.forEach((s,i)=>{
      const source=field.score.clips[i+1],start=Math.max(5000,s.startFrame*1000/field.rate);
      assert.equal(source.id,s.key);assert.deepEqual(casts[i].beats.map(b=>b.atMs),source.contacts.map(f=>Math.round(f*1000/field.rate-start)));
-     const targets=s.targetRule==='all'?3:1;assert.equal(casts[i].damage,s.contactsMs.length*targets*30);
+     const targets=(mode==='PVE'?s.pveTargetRule:s.targetRule)==='all'?3:1;assert.equal(casts[i].damage,s.contactsMs.length*targets*30);
    });
+ }
+});
+
+test('awakened field damage and cap are per target in PvE and per cast in PvP',()=>{
+ const actor=mode=>fighter(code,'A',mode);
+ const foes=Array.from({length:7},(_,slot)=>({id:'B:'+slot,side:'B',slot,row:slot<3?'FRONT':'REAR',hp:1e12,maxHp:1e12,alive:true}));
+ function run(mode,s,targets){
+   const a=actor(mode),rolls=[];
+   const beats=resolveAwakenedPrime({actor:a,skill:s,targets,
+     hit:(_,t,ratio,opt)=>{rolls.push({ratio,cap:mode==='PVE'?opt.pveCapScale:opt.capScale});return {damage:10,dodge:t.slot===3};},
+     damage:()=>({hpDamage:7,absorbed:3}),knockout(){},emit(){}});
+   return {rolls,beats};
+ }
+ const excluded=[foes[0],{...foes[0],id:'dead',hp:0},{...foes[0],id:'hidden',untargetable:true},{...foes[0],id:'suit',isBattleSuit:true},{...foes[0],id:'friend',side:'A'}];
+ for(const s of skills){
+   const solo=run('PVE',s,[foes[0]]),wave=run('PVE',s,[...foes,...excluded]),pvp=run('PVP',s,foes);
+   const targets=s.key==='draw'?foes.slice(0,1):foes;
+   for(const beat of wave.beats){
+     assert.deepEqual(beat.hits.map(h=>h.targetId),targets.map(t=>t.id));
+     assert(beat.hits.every(h=>h.dodge?h.damage===0&&h.absorbed===0:h.damage===7&&h.absorbed===3));
+   }
+   assert(wave.rolls.every(r=>r.ratio===solo.rolls[0].ratio&&r.cap===solo.rolls[0].cap));
+   const count=s.contactsMs.length,duelCount=s.targetRule==='all'?foes.length:1;
+   assert(Math.abs(wave.rolls[0].ratio*count-s.balance.damageRatio)<1e-8);
+   assert(Math.abs(wave.rolls[0].cap*count-s.balance.damageRatio/18)<1e-8);
+   assert(Math.abs(pvp.rolls[0].ratio*duelCount*count-s.balance.damageRatio*.09)<1e-8);
+   assert(Math.abs(pvp.rolls[0].cap*duelCount*count-3)<1e-8);
+ }
+});
+
+test('Hatsu comparison covers natural initiative, reserved turns, owner links and both sides',()=>{
+ const rival='V-957';
+ for(const mode of ['PVE','PVP'])for(const level of [1,21]){
+   const squads=[team(code,'A',mode,level),team(rival,'B',mode,level)];
+   applyMercenaryCombatLink(squads);
+   const [prime,hatsu]=squads.map(s=>s.at(-1));
+   assert(mercenaryEffectiveAttack(prime)>mercenaryEffectiveAttack(hatsu));
+   for(const key of ['maxHp','shield','defense','speed'])assert(prime[key]>hatsu[key],key);
+   const previous=structuredClone(squads);applyMercenaryCombatLink(squads);assert.deepEqual(squads,previous);
+ }
+ const count=id=>{
+   const squad=team(id,'A'),owner=squad[0],actor=squad.at(-1),cadence=mercenaryTurnCadence({A:squad,B:[]});
+   let actions=0;
+   for(let i=0;i<20;i++){
+     cadence.acted(owner);
+     while(cadence.pending()){assert(++actions<200);cadence.acted(actor);}
+   }
+   return actions;
+ };
+ assert.equal(count(code),125);assert.equal(count(rival),110);
+ assert.equal(mercenaryBaseActionCredit([fighter('V-975')]),3.12);
+ assert.equal(mercenaryBaseActionCredit([fighter('V-975'),fighter(code)]),6.25);
+ for(const side of ['A','B'])for(let seed=1;seed<=12;seed++){
+   const ids=side==='A'?[code,rival]:[rival,code];
+   const pair=ids.map((id,i)=>fighter(id,i?'B':'A','PVP'));
+   const solo=simulateBattleV2Preview({teamA:[pair[0]],teamB:[pair[1]],seed,maxActions:5});
+   const first=solo.timeline.find(e=>e.type==='MERCENARY_WINDUP'||e.type==='TURN');
+   assert(first.actorId.endsWith(code),'natural initiative');
+   const match=createPvpBattleV2({attackerCards:cards(),defenderCards:cards(),attackerMercenary:snapshot(ids[0],21,'PVP'),defenderMercenary:snapshot(ids[1],21,'PVP'),seed});
+   assert.equal(match.result.winner,side);
  }
 });

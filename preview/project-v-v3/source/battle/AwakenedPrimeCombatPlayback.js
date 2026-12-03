@@ -1,10 +1,10 @@
 import {Container,Sprite,Texture} from 'pixi.js';
 import {AWAKENED_PRIME_ART,AWAKENED_PRIME_CODE,AWAKENED_PRIME_EVENT,AWAKENED_PRIME_ROOT,AWAKENED_PRIME_SKILLS} from '../../../../shared/mercenary-awakened-prime-v1.mjs';
 import {BATTLE_DEVICE} from './BattleDevicePolicy.mjs';
-import {targetSurface} from './JoksinField.mjs';
+import {areaBeatRows,pveField,targetSurface} from './JoksinField.mjs';
 
 const sessions=new WeakMap();
-const adapter='/'+AWAKENED_PRIME_ROOT+'bank.mjs';
+const adapter='/'+AWAKENED_PRIME_ROOT+'bank.mjs?field=20261203-v2';
 export const awakenedPrimeBattleArt=code=>code===AWAKENED_PRIME_CODE?{...AWAKENED_PRIME_ART,
   calmIdle:true,spriteUrl:'/'+AWAKENED_PRIME_ART.battleSprite,footAnchor:{x:.52,y:.993},
   bodyHeight:410,fullBodyHeight:410,originalTextureHeight:720}:null;
@@ -23,6 +23,11 @@ export function warmAwakenedPrime(engine){
   }).catch(()=>{if(sessions.get(engine)===session)sessions.delete(engine);return null;});
   return session;
 }
+export function setupAwakenedPrime(engine,actor){
+  // The character creates its default idle loop before its mercenary art is attached.
+  if(actor.state==='IDLE')actor.setState('IDLE');
+  return warmAwakenedPrime(engine);
+}
 export function cancelAwakenedPrime(engine){const session=sessions.get(engine);if(session)session.generation++;}
 export function clearAwakenedPrime(engine){
   const session=sessions.get(engine);if(!session)return;
@@ -38,7 +43,25 @@ function showHit(engine,target,hit,area,point){
   else engine.showAccountBattleUnitDamage(target,{damage:hit.damage+hit.absorbed,compactArea:area,impactPoint:engine.uiLayer.toLocal(point)});
 }
 
-async function play(engine,actor,skill,targets,beats,basic=false){
+function paintAreaHit(ctx,field,art,beat,age,body,facing){
+  const phase=Math.max(0,age/.22);
+  if(phase>=1)return;
+  const cel=Math.min(18,5+Math.floor(phase*14)),opacity=(1-phase)*.92;
+  for(const row of beat.rows){
+    const a=facing>0?row[0]:row.at(-1),b=facing>0?row.at(-1):row[0];
+    const dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy)+body*.94;
+    const slope=Math.atan2(dy,dx||facing),pad=body*.46;
+    if(beat.ink==='plume'){
+      for(const p of row)field.sampleInk(ctx,art,'plume',cel,p.x,p.ground,body*.88,Math.max(body*(.96+phase*.24),p.ground-p.y+body*.32),0,opacity);
+    }else if(beat.ink==='sweep'){
+      field.sampleInk(ctx,art,'sweep',cel,(a.x+b.x)*.5,(a.y+b.y)*.5,span,body*(.55+phase*.30),
+        dx||dy?Math.atan2(dy*facing,dx*facing):0,opacity,facing);
+    }else{
+      field.sampleInk(ctx,art,'cut',cel,a.x-Math.cos(slope)*pad,a.y-Math.sin(slope)*pad,span*1.15,body*.45,slope,opacity);
+    }
+  }
+}
+async function play(engine,actor,skill,targets,beats,basic=false,area=false){
   if(!targets.length||!engine.isAlive(actor))return false;
   const session=warmAwakenedPrime(engine),generation=session.generation,epoch=engine.playbackEpoch,fieldEpoch=engine.mercenaryEpoch;
   const valid=()=>!session.disposed&&generation===session.generation&&epoch===engine.playbackEpoch&&fieldEpoch===engine.mercenaryEpoch&&engine.visible&&!engine.mercenaryDisposed&&!actor.root.destroyed;
@@ -46,6 +69,10 @@ async function play(engine,actor,skill,targets,beats,basic=false){
   if(!valid())return false;
   const clip=await bank?.prepare(skill.key).catch(()=>null);
   if(!valid()){clip?.release();return false;}
+  if(bank&&!basic){
+    const next=AWAKENED_PRIME_SKILLS[(AWAKENED_PRIME_SKILLS.indexOf(skill)+1)%AWAKENED_PRIME_SKILLS.length];
+    bank.prefetch(next.key);
+  }
   engine.settlePendingTails?.([actor,...targets]);
   const scene=new Container(),parent=engine.effectLayer,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   canvas.width=canvas.height=1;
@@ -53,7 +80,9 @@ async function play(engine,actor,skill,targets,beats,basic=false){
   scene.label='각성 프라임 '+skill.name;scene.eventMode='none';scene.addChild(sprite);parent.addChild(scene);
   const field=bank?.field,rate=30000/1001,first=basic?158:skill.startFrame,last=basic?180:skill.endFrame;
   const startMs=basic?1000*first/rate:Math.max(5000,1000*first/rate),duration=(last*1000/rate-startMs)/1000;
+  const playbackRate=basic?1.16:duration>2.6?1.24:1.18;
   const body=actor.fullBodySprite,original=body.renderable,focus=targets[0],clock={t:0};
+  let areaBeat=null,formation=null,areaContacts=0;
   const firstContact=basic?166:Math.round((startMs+skill.contactsMs[0])*rate/1000);
   const lastContact=basic?166:Math.round((startMs+skill.contactsMs.at(-1))*rate/1000);
   let cursor=0,frames=0,prior=-1,viewWidth=0,viewHeight=0,finished=false;
@@ -65,11 +94,16 @@ async function play(engine,actor,skill,targets,beats,basic=false){
     const resized=viewWidth!==w||viewHeight!==h;
     const hitDue=cursor<beats.length&&beats[cursor].at<=clock.t+.0001;
     if(frame===prior&&!resized&&!hitDue)return;
-    const k=Math.min(1,(bank?.edition==='compact'?820:1440)/Math.max(w,h));
+    const k=Math.min(1,(bank?.edition==='compact'?720:1120)/Math.max(w,h));
     if(resized){viewWidth=w;viewHeight=h;canvas.width=Math.max(1,Math.round(w*k));canvas.height=Math.max(1,Math.round(h*k));texture.source.resize(canvas.width,canvas.height);sprite.width=w;sprite.height=h;}
     scene.setFromMatrix(parent.worldTransform.clone().invert());
     const home=actor.root.toGlobal({x:0,y:0}),top=actor.root.toGlobal({x:0,y:-410});
     const height=Math.max(1,Math.hypot(home.x-top.x,home.y-top.y)*470/472),target=targetSurface(focus);
+    if(area&&resized){
+      const points=targets.filter(t=>!t.root.destroyed).map(targetSurface);
+      if(points.length)formation={x:(Math.min(...points.map(p=>p.x))+Math.max(...points.map(p=>p.x)))*.5,
+        ground:(Math.min(...points.map(p=>p.ground))+Math.max(...points.map(p=>p.ground)))*.5};
+    }
     const mirror=target.x<home.x,world=(m)=>[mirror?w-m[0]:m[0],m[1]];
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);ctx.clearRect(0,0,w,h);
     if(clip){
@@ -78,18 +112,24 @@ async function play(engine,actor,skill,targets,beats,basic=false){
       const arrive=smooth((frame-first)/Math.max(1,firstContact-first)),recover=smooth((last-1-frame)/Math.max(1,last-1-lastContact));
       const weight=Math.min(arrive,recover),dx=(target.x-point[0])*weight+(home.x-foot[0])*(1-weight),dy=(target.y-point[1])*weight+(home.y-foot[1])*(1-weight);
       body.renderable=frame<157?original:false;
-      for(const layer of field.layers)if(field.layerVisible(layer,frame))field.paint(layer,ctx,w,h,frame,clip.art,mirror,height,dx,dy);
+      for(const layer of field.layers)if(field.layerVisible(layer,frame))field.paint(layer,ctx,w,h,frame,clip.art,mirror,height,dx,dy,formation);
     }
     while(cursor<beats.length&&beats[cursor].at<=clock.t+.0001){
-      const beat=beats[cursor++],receipts=[];
+      const beat=beats[cursor++],receipts=[],positions=[];
       for(const row of beat.rows){
         if(row.target.root.destroyed)continue;
         const p=targetSurface(row.target);row.apply(p);
-        if(!row.hit?.dodge)sparks.set(row.target,{time:clock.t,p});
+        if(!row.hit?.dodge){sparks.set(row.target,{time:clock.t,p});if(area)positions.push(p);}
         if(row.hit)receipts.push(row.hit);
+      }
+      if(positions.length&&clip){
+        const onFrame=Math.round((startMs+beat.at*1000)*rate/1000);
+        areaBeat={rows:areaBeatRows(positions,height),ink:field.contactInk(onFrame),at:clock.t};
+        areaContacts+=positions.length;
       }
       if(receipts.length&&engine.battleData?.citadelDamageHud)engine.app.canvas.dispatchEvent(new CustomEvent('awakened-prime-impact',{bubbles:true,detail:{hits:receipts}}));
     }
+    if(areaBeat)paintAreaHit(ctx,field,clip.art,areaBeat,clock.t-areaBeat.at,height,mirror?-1:1);
     for(const [unit,{time,p}] of sparks){
       const age=(clock.t-time)/.14;if(age>=1){sparks.delete(unit);continue;}
       ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-.62);ctx.globalAlpha=1-age;
@@ -102,21 +142,23 @@ async function play(engine,actor,skill,targets,beats,basic=false){
     if(finished)return;finished=true;
     if(!actor.root.destroyed)body.renderable=original;
     scene.removeFromParent();scene.destroy({children:true});texture.destroy(true);canvas.width=canvas.height=1;clip?.release();
-    engine.lastMercenaryPlayback={code:AWAKENED_PRIME_CODE,mode:skill.key,basic,authoritative:true,paintedFrames:frames,appliedContacts:cursor,sourceFps:rate,edition:bank?.edition,artLoaded:!!clip,durationSeconds:duration};
+    engine.lastMercenaryPlayback={code:AWAKENED_PRIME_CODE,mode:skill.key,basic,authoritative:true,paintedFrames:frames,appliedContacts:cursor,areaContacts,playbackRate,sourceFps:rate,edition:bank?.edition,artLoaded:!!clip,durationSeconds:duration};
   }
-  try{draw();return await engine.timeline(tl=>tl.to(clock,{t:duration,duration,ease:'none',onUpdate:draw}),finish,1,{owners:[actor,...targets]});}
+  try{draw();return await engine.timeline(tl=>tl.to(clock,{t:duration,duration,ease:'none',onUpdate:draw}),finish,playbackRate,{owners:[actor,...targets]});}
   finally{finish();}
 }
 
 export function playAwakenedPrimeSkill(engine,event){
   const actor=engine.combatantById(event.actorId),skill=AWAKENED_PRIME_SKILLS.find(s=>s.id===event.skillId);
   if(!skill||actor?.cardId!==AWAKENED_PRIME_CODE||event.type!==AWAKENED_PRIME_EVENT)return false;
+  const pve=pveField(engine,event.battleMode);
+  const area=(pve?skill.pveTargetRule:skill.targetRule)==='all';
   const targets=new Set(),beats=(event.beats||[]).map(beat=>({at:beat.atMs/1000,rows:beat.hits.flatMap(hit=>{
     const target=engine.combatantById(hit.targetId);
     if(!target||target.root.destroyed||target.team===actor.team)return [];
-    targets.add(target);return [{target,hit,apply:p=>showHit(engine,target,hit,skill.targetRule==='all',p)}];
+    targets.add(target);return [{target,hit,apply:p=>showHit(engine,target,hit,area,p)}];
   })}));
-  return play(engine,actor,skill,[...targets],beats);
+  return play(engine,actor,skill,[...targets],beats,false,area);
 }
 
 export function playAwakenedPrimeBasic(engine,{attacker,target,damage=0,targetHp=null,targetShield=null,receipt,onImpact=()=>{}}){

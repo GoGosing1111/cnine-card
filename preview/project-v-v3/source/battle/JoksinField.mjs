@@ -1,3 +1,10 @@
+export function pveField(engine,mode){
+ if(mode)return mode==='PVE';
+ const data=engine.battleData;
+ if(data?.battleV2?.mode==='PVP'||['PVP','SIEGE'].includes(engine.activeBattlefieldMode))return false;
+ return data?.battleV2?.mode==='PVE'||!!data?.monster||!!data?.cooperativeEncounter||['HUNT','TOWER','SEAL','RAID'].includes(engine.activeBattlefieldMode);
+}
+
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export const ease=n=>{const p=clamp(n);return p*p*(3-2*p);};
 const silhouettes=new WeakMap();

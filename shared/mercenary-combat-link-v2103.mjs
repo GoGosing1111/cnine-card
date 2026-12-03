@@ -1,4 +1,4 @@
-import {isPrimeFamily} from './mercenary-awakened-prime-v1.mjs';
+import {AWAKENED_PRIME_COMBAT,isAwakenedPrime,isPrimeFamily} from './mercenary-awakened-prime-v1.mjs';
 import {isJoksin,JOKSIN_COMBAT} from './mercenary-joksin-v1.mjs';
 import {isOdin,ODIN_COMBAT} from './mercenary-odin-v1.mjs';
 import {isSerka,SERKA_COMBAT} from './mercenary-serka-v1.mjs';
@@ -128,7 +128,7 @@ export function applyMercenaryCombatLink(teams,{regularCardsPerOwner=5}={}){
   if(!Number.isFinite(averageAttack)||!Number.isFinite(averageHp)||averageAttack<=0||averageHp<=0)continue;
   let withoutGear;
   for(const m of team.filter(c=>c.isMercenary&&c.statMode==='RANK_FIXED')){
-   const rule=isAstra(m)?ASTRA_COMBAT.link:isRazak(m)?RAZAK_COMBAT.link:isImperialArcher(m)?IMPERIAL_ARCHER_COMBAT.link:isAwakenedOmega(m)?AWAKENED_OMEGA_COMBAT.link:isHakuya(m)?HAKUYA_COMBAT.link:isRevan(m)?REVAN_COMBAT.link:isEunseol(m)?EUNSEOL_COMBAT.link:isCardgu(m)?CARDGU_COMBAT.link:isKamishiro(m)?KAMISHIRO_COMBAT.link:isJinJokro(m)?JIN_JOKRO_COMBAT.link:isJoksin(m)?JOKSIN_COMBAT.link:isOdin(m)?ODIN_COMBAT.link:isSerka(m)?SERKA_COMBAT.link:isLightningSaint(m)?SAINT_COMBAT.link:isRyujin(m)?RYUJIN_COMBAT.link:isHeliosKing(m)?HELIOS_KING_COMBAT.link:isHeukmu(m)?HEUKMU_COMBAT.link:isGeneralJok(m)?GENERAL_JOK_COMBAT.link:isPrimeFamily(m)?PRIME_COMBAT.link:isZero(m)?ZERO_COMBAT.link:isLeonel(m)?LEONEL_COMBAT.link:isJokro(m)?JOKRO_COMBAT.link:isValter(m)?VALTER_COMBAT.link:isHelios(m)?HELIOS_COMBAT.link:isJinmu(m)?JINMU_COMBAT.link:isKairon(m)?KAIRON_COMBAT.link:isShiranui(m)?SHIRANUI_COMBAT.link:ssLimitedProfile(m)?.link||MERCENARY_COMBAT_LINK.ranks[m.rank];if(!rule||m.alive===false||m.hp<=0||m.mercenaryLink?.version===MERCENARY_COMBAT_LINK.version)continue;
+   const rule=isAstra(m)?ASTRA_COMBAT.link:isRazak(m)?RAZAK_COMBAT.link:isImperialArcher(m)?IMPERIAL_ARCHER_COMBAT.link:isAwakenedOmega(m)?AWAKENED_OMEGA_COMBAT.link:isHakuya(m)?HAKUYA_COMBAT.link:isRevan(m)?REVAN_COMBAT.link:isEunseol(m)?EUNSEOL_COMBAT.link:isCardgu(m)?CARDGU_COMBAT.link:isKamishiro(m)?KAMISHIRO_COMBAT.link:isJinJokro(m)?JIN_JOKRO_COMBAT.link:isJoksin(m)?JOKSIN_COMBAT.link:isOdin(m)?ODIN_COMBAT.link:isSerka(m)?SERKA_COMBAT.link:isLightningSaint(m)?SAINT_COMBAT.link:isRyujin(m)?RYUJIN_COMBAT.link:isHeliosKing(m)?HELIOS_KING_COMBAT.link:isHeukmu(m)?HEUKMU_COMBAT.link:isGeneralJok(m)?GENERAL_JOK_COMBAT.link:isAwakenedPrime(m)?AWAKENED_PRIME_COMBAT.link:isPrime(m)?PRIME_COMBAT.link:isZero(m)?ZERO_COMBAT.link:isLeonel(m)?LEONEL_COMBAT.link:isJokro(m)?JOKRO_COMBAT.link:isValter(m)?VALTER_COMBAT.link:isHelios(m)?HELIOS_COMBAT.link:isJinmu(m)?JINMU_COMBAT.link:isKairon(m)?KAIRON_COMBAT.link:isShiranui(m)?SHIRANUI_COMBAT.link:ssLimitedProfile(m)?.link||MERCENARY_COMBAT_LINK.ranks[m.rank];if(!rule||m.alive===false||m.hp<=0||m.mercenaryLink?.version===MERCENARY_COMBAT_LINK.version)continue;
    const healthRatio=Math.max(0,Math.min(1,m.hp/m.maxHp)),tierGuard=mercenaryPvpTierGuard(m,teams),tierOffense=1+(tierGuard-1)/MERCENARY_COMBAT_LINK.pvpTierGuardPerStep;
    const matchupScale=ssLimitedPvpLinkScale(m,teams);
    let sourceAttack=averageAttack,sourceHp=averageHp;
@@ -204,7 +204,7 @@ export function applyMercenaryCombatLink(teams,{regularCardsPerOwner=5}={}){
  for(const actor of initialized){
   const link=actor.mercenaryLink;
   if(!(isPrimeFamily(actor)||isZero(actor)||isRyujin(actor)||isHeliosKing(actor)||isJinJokro(actor)||isHeukmu(actor)||isJoksin(actor))||actor.battleMode!=='PVP'||link.primeZeroGeneralJokPriority)continue;
-  const policy=isJoksin(actor)?JOKSIN_COMBAT.pvp:isJinJokro(actor)?JIN_JOKRO_PVP:isRyujin(actor)?RYUJIN_PVP:isHeliosKing(actor)?HELIOS_KING_PVP:PRIME_ZERO_PVP;
+  const policy=isAwakenedPrime(actor)?AWAKENED_PRIME_COMBAT.pvp:isJoksin(actor)?JOKSIN_COMBAT.pvp:isJinJokro(actor)?JIN_JOKRO_PVP:isRyujin(actor)?RYUJIN_PVP:isHeliosKing(actor)?HELIOS_KING_PVP:PRIME_ZERO_PVP;
   const {attackScale,durabilityScale}=policy;
   const ratio=actor.hp/actor.maxHp;
   const attack=Math.round(actor.attack*attackScale),attackFloor=Math.round(link.attackFloor*attackScale),hpFloor=Math.round(link.hpFloor*durabilityScale);

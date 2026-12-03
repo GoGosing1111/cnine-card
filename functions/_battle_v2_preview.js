@@ -1,5 +1,4 @@
-import {isAwakenedPrime,primeFamilyActionCredit} from '../shared/mercenary-awakened-prime-v1.mjs';
-import {PRIME_COMBAT} from '../shared/mercenary-prime-requiem-v1.mjs';
+import {AWAKENED_PRIME_COMBAT,isAwakenedPrime,primeFamilyActionCredit} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {isJoksin,JOKSIN_COMBAT,joksinActionCredit} from '../shared/mercenary-joksin-v1.mjs';
 import {odinActionCredit} from '../shared/mercenary-odin-v1.mjs';
 import {RANKS as accountRanks} from '../shared/account-ranks-v1.mjs';
@@ -666,7 +665,7 @@ function applyCanonicalDamage(target, incoming, options = {}) {
   incoming = cardguIncomingDamage(target,incoming);
   incoming = kamishiroIncomingDamage(target,incoming);
   incoming = jinJokroIncomingDamage(target,incoming);
-  if(isAwakenedPrime(target))incoming=Math.floor(Math.max(0,incoming)*PRIME_COMBAT.damageTakenScale);
+  if(isAwakenedPrime(target))incoming=Math.floor(Math.max(0,incoming)*AWAKENED_PRIME_COMBAT.damageTakenScale);
   if(isJoksin(target))incoming=Math.floor(Math.max(0,incoming)*JOKSIN_COMBAT.damageTakenScale);
   incoming = ryujinIncomingDamage(target,incoming);
   incoming = heliosKingIncomingDamage(target,incoming);

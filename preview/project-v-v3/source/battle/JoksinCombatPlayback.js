@@ -2,7 +2,7 @@ import {Assets,Container,Graphics,Rectangle,Sprite,Texture} from 'pixi.js';
 import {BATTLE_DEVICE} from './BattleDevicePolicy.mjs';
 import {JOKSIN_ART,JOKSIN_ART_ROOT,JOKSIN_CODE,JOKSIN_EVENT,JOKSIN_IMPACT_EVENT,JOKSIN_SKILLS} from '../../../../shared/mercenary-joksin-v1.mjs';
 
-import {areaBeatRows,drawAreaBeat,drawContact,ease,emissionPlacement,fieldTiming,nearestStroke,targetSurface,travelPose} from './JoksinField.mjs';
+import {areaBeatRows,drawAreaBeat,drawContact,ease,emissionPlacement,fieldTiming,nearestStroke,pveField,targetSurface,travelPose} from './JoksinField.mjs';
 
 const base = '/'+JOKSIN_ART_ROOT;
 const fieldVersion='20261203-field';
@@ -49,12 +49,6 @@ function applyHit(engine,target,hit,area,point){
   else engine.showAccountBattleUnitDamage(target,{damage:hit.damage+hit.absorbed,compactArea:area,impactPoint:engine.uiLayer.toLocal(point)});
 }
 
-function pveField(engine,mode){
- if(mode)return mode==='PVE';
- const data=engine.battleData;
- if(data?.battleV2?.mode==='PVP'||['PVP','SIEGE'].includes(engine.activeBattlefieldMode))return false;
- return data?.battleV2?.mode==='PVE'||!!data?.monster||!!data?.cooperativeEncounter||['HUNT','TOWER','SEAL','RAID'].includes(engine.activeBattlefieldMode);
-}
 async function play(engine,actor,targets,skill,beats,pve,isBasic=false){
   if(!targets.length||!engine.isAlive(actor))return false;
   const session=warmJoksin(engine),generation=session.generation,epoch=engine.playbackEpoch,entryEpoch=engine.mercenaryEpoch;

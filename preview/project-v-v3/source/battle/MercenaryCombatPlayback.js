@@ -1,5 +1,5 @@
 import {AWAKENED_PRIME_CODE,AWAKENED_PRIME_EVENT} from '../../../../shared/mercenary-awakened-prime-v1.mjs';
-import {awakenedPrimeBattleArt,warmAwakenedPrime,cancelAwakenedPrime,clearAwakenedPrime,playAwakenedPrimeBasic,playAwakenedPrimeSkill} from './AwakenedPrimeCombatPlayback.js';
+import {awakenedPrimeBattleArt,setupAwakenedPrime,cancelAwakenedPrime,clearAwakenedPrime,playAwakenedPrimeBasic,playAwakenedPrimeSkill} from './AwakenedPrimeCombatPlayback.js';
 import {JOKSIN_CODE,JOKSIN_EVENT} from '../../../../shared/mercenary-joksin-v1.mjs';
 import {joksinBattleArt,warmJoksin,clearJoksin,cancelJoksin,playJoksinBasic,playJoksinSkill} from './JoksinCombatPlayback.js';
 import {ODIN_CODE,ODIN_EVENT} from '../../../../shared/mercenary-odin-v1.mjs';
@@ -170,7 +170,7 @@ export async function setupV3MercenaryActor(engine,a){
  if(a.cardId===RAZAK_CODE)return setupRazakActor(engine,a);
  if(a.cardId===NAMSUDAENG_CODE)return setupNamsudaengActor(engine,a);
  if(a.cardId===JIN_JOKRO_CODE)return setupJinJokroActor(engine,a);
- if(a.cardId===AWAKENED_PRIME_CODE){warmAwakenedPrime(engine);return;}
+ if(a.cardId===AWAKENED_PRIME_CODE){setupAwakenedPrime(engine,a);return;}
  if(a.cardId===JOKSIN_CODE){warmJoksin(engine);return;}
  if(a.cardId===ODIN_CODE){warmOdinActor(engine,a);return;}
  if(a.cardId===SERKA_CODE){warmSerka(engine);return;}
@@ -300,7 +300,7 @@ export const withMercenaryBattle=Base=>class extends Base{
   for(const a of this.mercenaries.filter(a=>bloodmoonBattleArt(a.cardId)))warmBloodmoonActor(this,a);
   for(const a of this.mercenaries.filter(a=>a.cardId===NAMSUDAENG_CODE))warmNamsudaengActor(this,a);
   for(const a of this.mercenaries.filter(a=>a.cardId===JIN_JOKRO_CODE))warmJinJokroActor(this,a);
-  if(this.mercenaries.some(a=>a.cardId===AWAKENED_PRIME_CODE))warmAwakenedPrime(this);
+  for(const actor of this.mercenaries.filter(a=>a.cardId===AWAKENED_PRIME_CODE))setupAwakenedPrime(this,actor);
   if(this.mercenaries.some(a=>a.cardId===JOKSIN_CODE))warmJoksin(this);
   for(const actor of this.mercenaries.filter(a=>a.cardId===ODIN_CODE))warmOdinActor(this,actor);
   if(this.mercenaries.some(a=>a.cardId===SERKA_CODE))warmSerka(this);

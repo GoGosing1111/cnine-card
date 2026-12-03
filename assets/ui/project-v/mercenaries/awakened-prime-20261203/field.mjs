@@ -353,7 +353,7 @@ PrimeInk={"pages":["ink-00.webp","ink-01.webp","ink-02.webp","ink-03.webp","ink-
     }
     c.restore();
   }
-  PrimeMaterials={paint,indexAt};
+  PrimeMaterials={paint,indexAt,sample};
 })();
 
 
@@ -587,7 +587,19 @@ PrimeInk={"pages":["ink-00.webp","ink-01.webp","ink-02.webp","ink-03.webp","ink-
     const offset=m.dir*((x-160)*Math.cos(m.roll)-(y-253)*Math.sin(m.roll));
     return {start,hold,end,foot,rootX:m.x,offset};
   });
+  const posed=new Map();
+  let poseWidth=0,poseHeight=0,unitHeight=0;
   function place(f,w,h,height=previewHeight(w,h)){
+    if(w!==poseWidth||h!==poseHeight||height!==unitHeight){
+      posed.clear();poseWidth=w;poseHeight=h;unitHeight=height;
+    }
+    if(!posed.has(f)){
+      if(posed.size>=96)posed.delete(posed.keys().next().value);
+      posed.set(f,calculatePose(f,w,h,height));
+    }
+    return posed.get(f);
+  }
+  function calculatePose(f,w,h,height){
     const m=model(f),cell=m.cell,scale=height/requiem.primeIdlePixels;
     const [, , ,cw,ch,ox,oy]=cell;
     const cos=Math.cos(m.roll),sin=Math.sin(m.roll),dir=m.dir;
@@ -694,7 +706,7 @@ PrimeInk={"pages":["ink-00.webp","ink-01.webp","ink-02.webp","ink-03.webp","ink-
       c.beginPath();c.moveTo(...a.tip);c.lineTo(...b.tip);c.stroke();
     }
   }
-  function paint(layer,c,w,h,f,A,mirror=false,bodyHeight=previewHeight(w,h),dx=0,dy=0){
+  function paint(layer,c,w,h,f,A,mirror=false,bodyHeight=previewHeight(w,h),dx=0,dy=0,formation=null){
     c.save();if(layer!=='cutin')c.translate(dx,dy);
     if(mirror&&layer!=='cutin'){c.translate(w,0);c.scale(-1,1);}
     if(layer==='cutin')film(c,w,h,f,A);
@@ -730,6 +742,10 @@ PrimeInk={"pages":["ink-00.webp","ink-01.webp","ink-02.webp","ink-03.webp","ink-
             const tip=place(e[1],w,h,bodyHeight).point(4);
             ev=e.slice();ev[4]=tip[0]/w;ev[5]=tip[1]/h;
           }
+          if(formation&&(ev[0]==='pillar'||ev[0]==='cinders')){
+            const x=formation.x-dx;
+            ev=ev.slice();ev[4]=mirror?1-x/w:x/w;ev[5]=(formation.ground-dy)/h;
+          }
           const plume=ev[0]==='wake';if(plume)c.save();
           if(!plume||mobility.maskPlume(c,ev[1],f,w,h,bodyHeight))PrimeMaterials.paint(c,ev,f,front,A,{width:w,height:h});
           if(plume)c.restore();
@@ -742,8 +758,18 @@ PrimeInk={"pages":["ink-00.webp","ink-01.webp","ink-02.webp","ink-03.webp","ink-
       }
     }c.restore();
   }
+  // Use the same painted ink as the release frame for secondary rows in the live field.
+  function contactInk(frame){
+    const events=emitted[frame]||[];
+    let best=null;
+    for(const e of events)if(!best||Math.abs(e[2]-frame)<Math.abs(best[2]-frame))best=e;
+    const kind=best?.[0];
+    if(['fissure','groundchain','spike','spit','seed','pillar','cinders','burst','collapse','gravity'].includes(kind))return 'plume';
+    if(['sweep','wheel','hook','dome','returnArc','ring','ringAir'].includes(kind))return 'sweep';
+    return 'cut';
+  }
   const layers=['rear','actor','front','cutin'];
-  AwakenedPrime={registration:PrimeRegistration,model,place,paint,
+  AwakenedPrime={registration:PrimeRegistration,model,place,paint,contactInk,sampleInk:PrimeMaterials.sample,
     frameAt,bounds,duration,rate,score:S,layers,requiem,previewHeight,layerVisible,mobility};
 })();
 
