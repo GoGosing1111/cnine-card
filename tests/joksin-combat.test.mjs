@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import {cards,fighter,snapshot,team,scenarios} from './helpers/helios-king-balance-20261106.mjs';
 import {buildFighter,createPveBattleV2,createPvpBattleV2,simulateBattleV2Preview} from '../functions/_battle_v2_preview.js';
 import {applyMercenaryCombatLink,mercenaryEffectiveAttack} from '../shared/mercenary-combat-link-v2103.mjs';
+import {resolveJoksin} from '../functions/_mercenary_lightning_saint.js';
 import {buildMercenaryFighter,mercenaryCombat} from '../functions/_mercenary_combat.js';
 import {mercenaryFixture} from './helpers/mercenary-db.mjs';
 import {loadMercenaryBattleSnapshot,saveMercenaryLoadout,mercenaryAccountState} from '../functions/_mercenary_account.js';
@@ -68,7 +69,7 @@ test('twelve server casts spend damage on authored frames and both texture sizes
       assert.equal(s.name,c.label);assert.equal(s.durationMs,c.frameCount*1000/c.fps);
       assert.deepEqual(e.beats.map(b=>b.atMs),s.contactsMs);
       assert(s.contactsMs.every(ms=>contactFrames.has(Math.round(ms*c.fps/1000))));
-      const hits=s.targetRule==='all'?3:1;
+      const hits=(mode==='PVE'?s.pveTargetRule:s.targetRule)==='all'?3:1;
       assert.equal(e.targetIds.length,hits);assert.equal(e.damage,30*s.contactsMs.length*hits);
       assert.equal(e.absorbed,20*s.contactsMs.length*hits);
     }
@@ -113,4 +114,34 @@ test('identical incoming packets and matched boss opening casts go through the p
   assert.deepEqual(receipts,{[J]:50_000,[H]:1_000_000,[R]:150_000});
   assert(opening[J]>3*opening[H]&&opening[J]>3*opening[R]);
   console.log(JSON.stringify({incoming:1_000_000,receipts,bossPower:160e9,level:1,seeds:64,firstCastMean:opening}));
+});
+
+
+test('PvE crowd size never dilutes the damage coefficient or cap of an individual target',()=>{
+ function cast(mode,s,n){
+  const actor=fighter(J,'A',mode),enemies=Array.from({length:n},(_,slot)=>({id:'B:'+slot,side:'B',slot,hp:1e12,alive:true}));
+  const packets=[];
+  const dead={...enemies[0],id:'dead',hp:0},untargetable={...enemies[0],id:'safe',untargetable:true},suit={...enemies[0],id:'suit',isBattleSuit:true};
+  const beats=resolveJoksin({actor,skill:s,targets:[...enemies,enemies[0],dead,untargetable,suit,actor],
+    hit:(_actor,target,ratio,options)=>{packets.push({target:target.id,ratio,cap:mode==='PVE'?options.pveCapScale:options.capScale});return {damage:10};},
+    damage:()=>({hpDamage:7,absorbed:3}),knockout(){},emit(){}});
+  return {packets,beats};
+ }
+ for(const s of JOKSIN_SKILLS){
+  const alone=cast('PVE',s,1),wave=cast('PVE',s,12),duel=cast('PVP',s,5);
+  const pveTargets=s.key==='descent'?1:12,pvpTargets=['descent','riser','relay'].includes(s.key)?1:5;
+  for(const beat of wave.beats)assert.equal(new Set(beat.hits.map(h=>h.targetId)).size,pveTargets,s.name);
+  for(const beat of duel.beats)assert.equal(beat.hits.length,pvpTargets,s.name);
+  for(const packet of wave.packets){assert.equal(packet.ratio,alone.packets[0].ratio);assert.equal(packet.cap,alone.packets[0].cap);}
+  const count=s.contactsMs.length;
+  assert(Math.abs(alone.packets[0].ratio*count-s.balance.damageRatio*1.25)<1e-8);
+  assert(Math.abs(alone.packets[0].cap*count-s.balance.damageRatio*1.25/18)<1e-8);
+  assert(Math.abs(duel.packets[0].ratio*count*pvpTargets-s.balance.damageRatio*.12)<1e-8);
+  assert(Math.abs(duel.packets[0].cap*count*pvpTargets-4)<1e-8);
+ }
+ for(const [mode,expected] of [['PVE',5500],['PVP',4400]]){
+  const a=fighter(J,'A',mode),t={id:'B:1',slot:1,side:'B',alive:true,hp:1e10};
+  const runtime=mercenaryCombat({teams:{A:[a],B:[t]}});
+  assert.equal(runtime.beforeBasicDamage(a,t,1000),expected);
+ }
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sampleSilhouette,fieldTiming,nearestStroke,emissionPlacement,travelPose} from '../preview/project-v-v3/source/battle/JoksinField.mjs';
+import {sampleSilhouette,areaBeatRows,fieldTiming,nearestStroke,emissionPlacement,travelPose} from '../preview/project-v-v3/source/battle/JoksinField.mjs';
 import {JOKSIN_ART_ROOT,JOKSIN_SKILLS} from '../shared/mercenary-joksin-v1.mjs';
 
 test('the visible monster is located inside asymmetric, hollow and transparent sprite plates',()=>{
@@ -33,6 +33,9 @@ test('combat keeps every painted blade and shoe registered, with the full cast a
     assert(timing.rate<=1&&timing.cast===skill.durationMs/1000);
     assert(timing.entry>=.3&&timing.exit>=.3);
     assert.equal(fieldTiming(skill,false,8).rate,8);
+    const pve=fieldTiming(skill,false,0,true);
+    assert(pve.entry<timing.entry&&pve.exit<timing.exit&&pve.hold<timing.hold);
+    assert(pve.rate>=1.08&&pve.rate<=1.12&&pve.cast===timing.cast);
   }
   assert.equal(travelPose(0,false),-1);assert.equal(travelPose(1,true),-1);
   assert.equal(travelPose(.5,false),1);
@@ -41,4 +44,13 @@ test('combat keeps every painted blade and shoe registered, with the full cast a
     const e=emissionPlacement(skill,frame,hit,.44,viewport);
     assert.deepEqual(e.pivot,pivot);assert.deepEqual([e.x,e.y],[hit.x,hit.ground]);
   }
+});
+
+test('a released PvE slash spans front and rear rows while the attached blade keeps its registration',()=>{
+ const points=[{x:210,y:300,ground:335},{x:410,y:320,ground:345},{x:555,y:440,ground:480}],viewport={width:740,height:510};
+ const rows=areaBeatRows([...points].reverse(),62);assert.deepEqual(rows,[points.slice(0,2),points.slice(2)]);
+ assert.equal(emissionPlacement('orbit',194,points[0],.35,viewport,points),null);
+ const wave=emissionPlacement('orbit',195,points[0],.35,viewport,points);
+ assert.equal(wave.x,(210+555)/2);assert.equal(wave.y,370);assert(wave.scale>.35);
+ assert.equal(emissionPlacement('orbit',195,points[0],.35,viewport),null);
 });

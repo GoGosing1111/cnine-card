@@ -1,5 +1,5 @@
 import {AWAKENED_PRIME_CODE,AWAKENED_PRIME_ART,AWAKENED_PRIME_SKILLS,AWAKENED_PRIME_MECHANIC,isAwakenedPrime,isPrimeFamily,primeFamilyActionCredit} from '../shared/mercenary-awakened-prime-v1.mjs';
-import {JOKSIN_CODE,JOKSIN_ART,JOKSIN_SKILLS,JOKSIN_COMBAT,JOKSIN_MECHANIC,isJoksin,joksinActionCredit} from '../shared/mercenary-joksin-v1.mjs';
+import {JOKSIN_CODE,JOKSIN_ART,joksinSkillsForMode,JOKSIN_COMBAT,JOKSIN_MECHANIC,isJoksin,joksinActionCredit} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_ART,ODIN_CODE,ODIN_SKILLS,ODIN_COMBAT,ODIN_MECHANIC,isOdin,odinActionCredit} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_ART,SERKA_CODE,SERKA_SKILLS,SERKA_COMBAT,SERKA_MECHANIC,isSerka,serkaActionCredit} from '../shared/mercenary-serka-v1.mjs';
 import {SAINT_ART,SAINT_CODE,SAINT_SKILLS,SAINT_COMBAT,SAINT_MECHANIC,isLightningSaint,saintActionCredit} from '../shared/mercenary-lightning-saint-v1.mjs';
@@ -237,7 +237,7 @@ export function buildMercenaryFighter(snapshot,side,mode,buildCardFighter){
  const joksin=snapshot.code===JOKSIN_CODE;
  if(joksin)snapshot={...snapshot,name:JOKSIN_ART.name,title:'',rank:JOKSIN_ART.rank,edition:JOKSIN_ART.edition,
   basePower:JOKSIN_COMBAT.basePower,statMode:'RANK_FIXED',position:JOKSIN_ART.position,role:JOKSIN_ART.role,
-  attackStyle:'MELEE',controlImmune:true,counterImmune:true,poisonImmune:true,skills:structuredClone(JOKSIN_SKILLS)};
+  attackStyle:'MELEE',controlImmune:true,counterImmune:true,poisonImmune:true,skills:joksinSkillsForMode(mode)};
  const odin=snapshot.code===ODIN_CODE;
  if(odin)snapshot={...snapshot,name:ODIN_ART.name,title:'',rank:ODIN_ART.rank,edition:ODIN_ART.edition,basePower:ODIN_COMBAT.basePower,
   statMode:'RANK_FIXED',position:ODIN_ART.position,role:ODIN_ART.role,attackStyle:'RANGED',skills:structuredClone(ODIN_SKILLS)};
@@ -720,7 +720,7 @@ export function mercenaryCombat({teams,citadelHealing=false,hit,damage,knockout,
   beforeBasicDamage(a,t,amount){const buff=table(buffs,t),d=table(debuffs,a);
    // These named basic forms receive one stronger packet, including capped hits.
    // Keep the bonus outside the intrinsic cap clamp, before target protections.
-   const formScale=isCardgu(a)?CARDGU_COMBAT.basicDamageScale:isHakuya(a)?HAKUYA_COMBAT.basicDamageScale:isRevan(a)?REVAN_COMBAT.basicDamageScale:isKamishiro(a)?KAMISHIRO_COMBAT.basicDamageScale:isJinJokro(a)?JIN_JOKRO_COMBAT.basicDamageScale:isSerka(a)?SERKA_COMBAT.basicDamageScale:isJoksin(a)?JOKSIN_COMBAT.basicDamageScale:isOdin(a)?ODIN_COMBAT.basicDamageScale:isLightningSaint(a)?SAINT_COMBAT.basicDamageScale:isRyujin(a)?RYUJIN_COMBAT.basicDamageScale:isHeliosKing(a)?HELIOS_KING_COMBAT.basicDamageScale:isHeukmu(a)?HEUKMU_COMBAT.basicDamageScale:isGeneralJok(a)?GENERAL_JOK_COMBAT.basicDamageScale:isShiranui(a)?SHIRANUI_COMBAT.basicDamageScale:isPrimeFamily(a)?PRIME_COMBAT.basicDamageScale:isZero(a)?ZERO_COMBAT.basicDamageScale:1;
+   const formScale=isCardgu(a)?CARDGU_COMBAT.basicDamageScale:isHakuya(a)?HAKUYA_COMBAT.basicDamageScale:isRevan(a)?REVAN_COMBAT.basicDamageScale:isKamishiro(a)?KAMISHIRO_COMBAT.basicDamageScale:isJinJokro(a)?JIN_JOKRO_COMBAT.basicDamageScale:isSerka(a)?SERKA_COMBAT.basicDamageScale:isJoksin(a)?JOKSIN_COMBAT.basicDamageScale*(a.battleMode==='PVE'?JOKSIN_COMBAT.pveDamageScale:1):isOdin(a)?ODIN_COMBAT.basicDamageScale:isLightningSaint(a)?SAINT_COMBAT.basicDamageScale:isRyujin(a)?RYUJIN_COMBAT.basicDamageScale:isHeliosKing(a)?HELIOS_KING_COMBAT.basicDamageScale:isHeukmu(a)?HEUKMU_COMBAT.basicDamageScale:isGeneralJok(a)?GENERAL_JOK_COMBAT.basicDamageScale:isShiranui(a)?SHIRANUI_COMBAT.basicDamageScale:isPrimeFamily(a)?PRIME_COMBAT.basicDamageScale:isZero(a)?ZERO_COMBAT.basicDamageScale:1;
    if(formScale!==1)amount=Math.floor(amount*formScale);
    const basicScale=imperialArcherBasicScale(a)*azantPvpBasicDamageScale(a)*berkanPvpBasicDamageScale(a)*cryvernPvpBasicDamageScale(a);if(basicScale!==1)amount=Math.floor(amount*basicScale);
    if(d.oath){const oath=d.oath;delete d.oath;if(oath.actorId===t.id&&a.actions<oath.expires)amount=Math.floor(amount*(1-oath.percent/100));}

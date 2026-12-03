@@ -74,7 +74,7 @@ export async function loadJoksinV3(PIXI, manifestURL=new URL('./v3/manifest.json
      sprite.scale.set(k*facing,k);
      sprite.position.set(width*.5+(cell[1]-480)*k*facing,height*.5+(cell[2]-270)*k);
     }else{
-     const detached=!body&&field.emission;
+     const detached=!body&&field.emission&&(!field.emission.layer||field.emission.layer===name);
      const k=detached?field.emission.scale:scale;
      const px=detached?field.emission.x:x,py=detached?field.emission.y:y;
      const sx=detached?field.emission.pivot[0]:ax,sy=detached?field.emission.pivot[1]:ay;

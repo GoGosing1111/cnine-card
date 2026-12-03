@@ -12,7 +12,7 @@ export const JOKSIN_COMBAT = Object.freeze({
   link: Object.freeze({attackPercent: 14_700, hpPercent: 9_400, shieldPercent: 5_400}),
   basicDamageScale: 4.4, basicCapScale: 16, damageTakenScale: 0.05,
   pvp: Object.freeze({version:'20261202-joksin', attackScale:1.65, durabilityScale:7.5}),
-  pvpSkillCap: 4
+  pveDamageScale:1.25, pvpSkillCap:4
 });
 export const isJoksin = actor => actor?.isMercenary === true && (actor.code || actor.cardId) === JOKSIN_CODE;
 export const joksinActionCredit = team =>
@@ -34,12 +34,20 @@ const casts = [
   ['MS-1451','finale','뇌광 종결','all',200,251,[13,37,52,62,70,80,85,103,138,146,152,158,172,212,224,241]]
 ];
 export const JOKSIN_SKILLS = Object.freeze(casts.map(([id,key,name,targetRule,damageRatio,frames,contacts]) =>
-  Object.freeze({id,key,name,targetRule,target:targetRule==='all'?'ALL_ENEMIES':'ENEMY',role:'VANGUARD',
+  Object.freeze({id,key,name,targetRule,pveTargetRule:['riser','relay'].includes(key)?'all':targetRule,target:targetRule==='all'?'ALL_ENEMIES':'ENEMY',role:'VANGUARD',
     mechanic:JOKSIN_MECHANIC,ready:true,durationMs:frames*1000/30,
     contactsMs:Object.freeze(contacts.map(frame=>Math.round(frame*1000/30))),
     balance:Object.freeze({damageRatio,cooldownTurns:2,cost:10})
   })
 ));
+export function joksinSkillsForMode(mode){
+  const skills=structuredClone(JOKSIN_SKILLS);
+  if(mode==='PVE')for(const s of skills){
+    s.targetRule=s.pveTargetRule;
+    s.target=s.targetRule==='all'?'ALL_ENEMIES':'ENEMY';
+  }
+  return skills;
+}
 export const JOKSIN_ART = Object.freeze({
   code:JOKSIN_CODE,name:'족신',title:'',titleStatus:'DEFERRED_BY_USER',rank:'SSS',edition:'LIMITED',
   role:'VANGUARD',position:'FRONT',sourceArt:JOKSIN_ART_ROOT+'illustration.webp',
@@ -48,7 +56,7 @@ export const JOKSIN_ART = Object.freeze({
   artWindow:Object.freeze({left:5.957,top:5.794,width:88.086,height:88.086}),accent:'#ffe373',basePower,
   artOnly:false,releaseStatus:'BATTLE_RELEASED_ACQUISITION_LOCKED',acquisition:'LOCKED',
   acquisitionEnabled:false,packAcquisitionEnabled:false,craftAcquisitionEnabled:false,deploymentEnabled:true,
-  combatLinkDescription:'기본 전투력 5,000,000. 일반 공격 피해 440%, 기본 피격 피해 95% 경감. PvE와 PvP에서 단일기 3종과 광역기 9종을 순환합니다. 광역 피해는 생존한 적에게 나누며 검격마다 방어·회피·보호막을 적용합니다.',
+  combatLinkDescription:'기본 전투력 5,000,000. 일반 공격 피해는 PvE 550%, PvP 440%이며 기본 피격 피해를 95% 경감합니다. PvE에서는 공중 낙섬이 단일 대상, 나머지 11종이 적 전체를 타격하며 각 적에게 기술 계수를 온전히 적용합니다. PvP는 단일기 3종과 총 피해를 나누는 광역기 9종을 사용합니다.',
   skills:JOKSIN_SKILLS
 });
 export function joksinDeploymentSnapshot(){
@@ -57,8 +65,8 @@ export function joksinDeploymentSnapshot(){
     skills:structuredClone(JOKSIN_SKILLS),pendingSkillIds:[],deploymentVersion:'joksin-20261202-v1'};
 }
 export const joksinCodexSkills=()=>JOKSIN_SKILLS.map(skill=>({...skill,
-  target:skill.targetRule==='all'?'적 전체':'적 1명',
-  effect:`총 ${skill.contactsMs.length}타. PvE 계수 ${skill.balance.damageRatio*100}%, PvP 계수 ${Math.round(skill.balance.damageRatio*JOKSIN_PVP_RATIO*100)}%. ${skill.targetRule==='all'?'생존한 적 전체에 총 피해를 나눕니다.':'선택한 적 한 명에게 집중합니다.'}`,
+  target:skill.targetRule===skill.pveTargetRule?(skill.targetRule==='all'?'적 전체':'적 1명'):'PvE 적 전체 · PvP 적 1명',
+  effect:`총 ${skill.contactsMs.length}타. PvE는 ${skill.pveTargetRule==='all'?'생존한 적 각각에':'선택한 적 1명에게'} ${Math.round(skill.balance.damageRatio*JOKSIN_COMBAT.pveDamageScale*100)}%. PvP는 ${Math.round(skill.balance.damageRatio*JOKSIN_PVP_RATIO*100)}%의 피해를 ${skill.targetRule==='all'?'적 전체에 나눕니다.':'적 1명에게 입힙니다.'}`,
   trigger:'에너지 10 · 공통 재사용 2행동',bossRule:'보스 포함',counterplay:'방어·회피·보호막 적용',
   procRule:'각 검격과 낙뢰의 적중 시점마다 서버가 피해를 한 번 적용합니다.'
 }));

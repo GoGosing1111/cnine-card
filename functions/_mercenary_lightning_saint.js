@@ -11,7 +11,7 @@ const odinVolley={skills:ODIN_SKILLS,mechanic:ODIN_MECHANIC,event:ODIN_EVENT,pvp
 export const resolveOdin=args=>resolveTimedVolley(args,odinVolley);
 const awakenedPrimeVolley={skills:AWAKENED_PRIME_SKILLS,mechanic:AWAKENED_PRIME_MECHANIC,event:AWAKENED_PRIME_EVENT,pvpRatio:SAINT_PVP_RATIO,accepts:isAwakenedPrime,ranged:false};
 export const resolveAwakenedPrime=args=>resolveTimedVolley(args,awakenedPrimeVolley);
-const joksinVolley={skills:JOKSIN_SKILLS,mechanic:JOKSIN_MECHANIC,event:JOKSIN_EVENT,pvpRatio:JOKSIN_PVP_RATIO,pvpCap:JOKSIN_COMBAT.pvpSkillCap,accepts:isJoksin,ranged:false};
+const joksinVolley={skills:JOKSIN_SKILLS,mechanic:JOKSIN_MECHANIC,event:JOKSIN_EVENT,pvpRatio:JOKSIN_PVP_RATIO,pvpCap:JOKSIN_COMBAT.pvpSkillCap,pveDamagePerTarget:true,pveDamageScale:JOKSIN_COMBAT.pveDamageScale,accepts:isJoksin,ranged:false};
 export const resolveJoksin=args=>resolveTimedVolley(args,joksinVolley);
 const saintVolley={skills:SAINT_SKILLS,mechanic:SAINT_MECHANIC,event:SAINT_EVENT,pvpRatio:SAINT_PVP_RATIO,accepts:isLightningSaint,ranged:false};
 const serkaVolley={skills:SERKA_SKILLS,mechanic:SERKA_MECHANIC,event:SERKA_EVENT,pvpRatio:SERKA_PVP_RATIO,accepts:isSerka,ranged:true};
@@ -24,10 +24,13 @@ function resolveTimedVolley({actor,skill,targets,hit,damage,intercept,knockout,e
   const budget=skill.balance?.damageRatio;
   if(!Number.isFinite(budget)||budget<0||budget>10000||!Number.isFinite(damageScale)||damageScale<0)return [];
   const enemies=[...new Map(targets.filter(t=>eligible(t)&&t.side!==actor.side).map(t=>[t.id,t])).values()];
-  const selected=def.targetRule==='all'?enemies:enemies.slice(0,1);
+  const pvp=actor.battleMode==='PVP';
+  const area=(pvp?def.targetRule:(def.pveTargetRule??def.targetRule))==='all';
+  const selected=area?enemies:enemies.slice(0,1);
   if(!selected.length)return [];
-  const count=def.contactsMs.length,pvp=actor.battleMode==='PVP',share=1/(selected.length*count);
-  const ratio=budget*damageScale*share*(pvp?profile.pvpRatio:1);
+  const targetDivisor=!pvp&&profile.pveDamagePerTarget?1:selected.length;
+  const share=1/(targetDivisor*def.contactsMs.length),pveScale=profile.pveDamageScale??1;
+  const ratio=budget*damageScale*share*(pvp?profile.pvpRatio:pveScale);
   const totals=new Map(),beats=[];
   for(const atMs of def.contactsMs){
     if(!eligible(actor))break;
@@ -35,9 +38,9 @@ function resolveTimedVolley({actor,skill,targets,hit,damage,intercept,knockout,e
     for(const target of selected){
       if(!eligible(target))continue;
       const roll=ratio>0?hit(actor,target,ratio,{rangedSkill:profile.ranged,castShare:share,
-        pveCapScale:share*(def.balance.damageRatio/18),capScale:share*(profile.pvpCap??2)*damageScale}):{damage:0,dodge:false};
+        pveCapScale:share*(def.balance.damageRatio/18)*(pvp?1:pveScale),capScale:share*(profile.pvpCap??2)*damageScale}):{damage:0,dodge:false};
       let amount=roll.dodge?0:Math.max(0,roll.damage);
-      if(amount&&def.targetRule==='single'&&intercept)amount=intercept(actor,target,amount);
+      if(amount&&!area&&intercept)amount=intercept(actor,target,amount);
       const receipt=amount?damage(target,amount):{hpDamage:0,absorbed:0};
       const row={targetId:target.id,damage:receipt.hpDamage,absorbed:receipt.absorbed,dodge:!!roll.dodge,
         targetHpAfter:target.hp,targetMaxHp:target.maxHp,targetShieldAfter:target.shield||0,targetMaxShield:target.maxShield||0};
