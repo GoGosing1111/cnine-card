@@ -19,8 +19,8 @@ test('Astra is standard SSS 1.25m, exclusive Blue Gear, three trusted skills; Ra
 });
 test('legacy pack odds move one identity only, retain the exact probability, price, schedule and stock',()=>{
  const next=doc(),legacy=structuredClone(next);legacy.settings.cardRatesPpm['V-058']=legacy.settings.cardRatesPpm[ASTRA_CODE];delete legacy.settings.cardRatesPpm[ASTRA_CODE];
- assert.deepEqual(blueGearAstraDocument(legacy),next);assert.equal(blueGearAstraDocument(next),next);assert.equal(next.settings.cardRatesPpm[ASTRA_CODE],400);assert.equal(next.settings.cardRatesPpm['V-058'],undefined);assert.equal(next.settings.normalSssRatePpm,997098);assert.equal(next.settings.stockLimits[ASTRA_CODE],undefined);
- const stocks=Object.entries(next.settings.stockLimits).map(([code,stock_limit])=>({code:BLUE_GEAR_STOCK_PREFIX+code,stock_limit,issued:0}));const state=blueGearState(legacy,stocks,[],'2026-11-20T00:00:00Z');assert.equal(state.effectiveCardPercents[ASTRA_CODE],'0.000032');assert.equal(state.previewCards.length,8);assert.equal(BLUE_GEAR_DRAW_POLICY.pool.some(c=>c.code==='V-058'),false);
+ assert.deepEqual(blueGearAstraDocument(legacy),next);assert.equal(blueGearAstraDocument(next),next);assert.equal(next.settings.cardRatesPpm[ASTRA_CODE],400);assert.equal(next.settings.cardRatesPpm['V-058'],undefined);assert.equal(next.settings.normalSssRatePpm,997096);assert.equal(next.settings.stockLimits[ASTRA_CODE],undefined);
+ const stocks=Object.entries(next.settings.stockLimits).map(([code,stock_limit])=>({code:BLUE_GEAR_STOCK_PREFIX+code,stock_limit,issued:0}));const state=blueGearState(legacy,stocks,[],'2026-11-20T00:00:00Z');assert.equal(state.effectiveCardPercents[ASTRA_CODE],'0.000032');assert.equal(state.previewCards.length,10);assert.equal(BLUE_GEAR_DRAW_POLICY.pool.some(c=>c.code==='V-058'),false);
 });
 test('canonical combat ignores forged power, keeps SSS growth/gear and permits only two PVP skills',()=>{
  for(const level of [1,11,21])for(const mode of ['PVE','PVP']){

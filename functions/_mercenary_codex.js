@@ -8,7 +8,7 @@ import {ASTRA_ART} from '../shared/mercenary-astra-v1.mjs';
 import {JIN_JOKRO_ART,jinJokroCodexSkills} from '../shared/mercenary-jin-jokro-v1.mjs';
 import {HELIOS_KING_ART,heliosKingCodexSkills} from '../shared/mercenary-helios-king-v1.mjs';
 import {HAKUYA_ART,hakuyaCodexSkills} from '../shared/mercenary-hakuya-v1.mjs';
-import {BLUE_GEAR_CODES,BLUE_GEAR_LEGEND_LIMITS} from '../shared/mercenary-blue-gear-catalog-v1.mjs';
+import {BLUE_GEAR_CODES,BLUE_GEAR_LEGEND_LIMITS,BLUE_GEAR_LEGEND_REFERENCES} from '../shared/mercenary-blue-gear-catalog-v1.mjs';
 import {HEUKMU_ART,heukmuCodexSkills} from '../shared/mercenary-heukmu-v1.mjs';
 import {KAMISHIRO_ART,kamishiroCodexSkills} from '../shared/mercenary-kamishiro-v1.mjs';
 import {COMPANION_RELEASE} from '../shared/companion-loadout-v2.mjs';
@@ -48,7 +48,7 @@ import {MERCENARY_RANK_GROWTH_DESCRIPTION} from '../shared/mercenary-rank-growth
 
 // Public, read-only projection. Never publish operator notes, audit records,
 // account ownership, acquisition drafts, or unassigned skill associations.
-export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true}={}){
+export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true,blueGearLegends=true}={}){
   const document=expandMercenarySkillCatalog(JSON.parse(row.payload_json),seed.document,seed.catalog);
   const blueGearLimits=row.blue_gear_pack?JSON.parse(row.blue_gear_pack)?.settings?.stockLimits:null;
   const skills=new Map(document.skills.map(skill=>[skill.id,skill]));
@@ -103,6 +103,8 @@ export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=
     const legendLimit=BLUE_GEAR_LEGEND_LIMITS[card.code];
     if(!legendLimit&&!BLUE_GEAR_CODES.includes(card.code))continue;
     const configured=blueGearLimits?.[card.code];
+    // Cached codices require the original acquisition flags for Hatsu and Serka.
+    if(Object.hasOwn(BLUE_GEAR_LEGEND_REFERENCES,card.code)&&(!blueGearLegends||!Number.isSafeInteger(configured)))continue;
     card.serverLimit=Number.isSafeInteger(configured)&&configured>=0?configured:legendLimit??card.serverLimit;
     card.acquisitionDescription='블루기어팩 발행 한도는 총 '+card.serverLimit+'장입니다. 현재 잔여 수량은 상점에서 확인하세요.';
     if(legendLimit){
@@ -127,6 +129,7 @@ export async function handleMercenaryCodex({path,request,env,deps}){
   const crafts=EVOLUTION_RECIPES.map((recipe,index)=>`(SELECT value FROM app_meta WHERE key='mercenary_evolution_craft_v1:${recipe.code}') AS evolution_${index}`);
   const row=await env.DB.prepare(`SELECT payload_json,revision,updated_at,(SELECT value FROM app_meta WHERE key='mercenary_blue_gear_pack_v1') AS blue_gear_pack,${crafts.join(',')} FROM mercenary_cms_documents_v1 WHERE doc_key='config'`).first();
   if(!row)return deps.json({error:'용병 정보를 준비하고 있습니다.'},503);
-  const evolutionAcquisition=Boolean(request.url&&new URL(request.url).searchParams.get('evolutionCraft')==='1');
-  return deps.json(mercenaryCodexDocument(row,Date.now(),{evolutionAcquisition}),200,{'cache-control':'no-store'});
+  const params=request.url?new URL(request.url).searchParams:null;
+  return deps.json(mercenaryCodexDocument(row,Date.now(),{evolutionAcquisition:params?.get('evolutionCraft')==='1',
+    blueGearLegends:params?.get('blueGearLegends')==='1'}),200,{'cache-control':'no-store'});
 }

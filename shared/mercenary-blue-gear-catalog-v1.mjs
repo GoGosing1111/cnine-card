@@ -4,7 +4,9 @@ import {BLUE_GEAR_RESOURCES} from './mercenary-blue-gear-resources-v1.mjs';
 export const BLUE_GEAR_MEDIA='assets/ui/project-v/mercenaries/blue-gear-live-v1/';
 export const BLUE_GEAR_PACK_ART='assets/ui/packs/blue-gear-live-v1/';
 const ssLimit=60;
-export const BLUE_GEAR_LEGEND_LIMITS=Object.freeze({'V-967':7,'V-976':9});
+// Reference rates come from the saved Blue Gear pack, including any operator edits.
+export const BLUE_GEAR_LEGEND_REFERENCES=Object.freeze({'V-957':'V-976','V-956':'V-967'});
+export const BLUE_GEAR_LEGEND_LIMITS=Object.freeze({'V-967':7,'V-976':9,'V-957':3,'V-956':5});
 export const BLUE_GEAR_MERCENARIES=Object.freeze(Object.values(BLUE_GEAR).map(profile=>{
  const {code,id,name,variantId,position,role,attackStyle,basePower,weapon}=profile;
  const art=BLUE_GEAR_PACK_ART+id;

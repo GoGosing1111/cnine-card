@@ -29,7 +29,7 @@ test('account failure does not discard a successful public catalog, and public f
 test('public request is made once without player credentials or account-sync retry',async()=>{
   let calls=0;
   const result=await requestPublicCodex({fetchImpl:async(url,options)=>{
-    calls++;assert.equal(url,'/api/mercenary-codex?evolutionCraft=1');assert.equal(options.credentials,'omit');assert.equal(options.headers,undefined);
+    calls++;assert.equal(url,'/api/mercenary-codex?evolutionCraft=1&blueGearLegends=1');assert.equal(options.credentials,'omit');assert.equal(options.headers,undefined);
     return {ok:true,json:async()=>({version:1})};
   }});
   assert.equal(calls,1);assert.equal(result.version,1);

@@ -40,7 +40,7 @@ export function validateCatalog(data,{forDisplay=false}={}){
       const hasPackLimit=Number.isSafeInteger(c.serverLimit)&&c.serverLimit>=0;
       const blue=BLUE_GEAR[c.code],blueReady=Boolean(blue)&&c.season==='BLUE_GEAR'&&c.rank==='SS'&&c.basePower===blue.basePower&&c.deploymentEnabled===true&&c.acquisition==='BLUE_GEAR_PACK'&&hasPackLimit&&c.skills.length===2&&c.skills.every((skill,i)=>skill.id===blue.skills[i].id&&skill.visualMode===blue.skills[i].visualMode);
       if(blue&&!blueReady)throw Error('블루기어의 전투력·기술·발행 한도를 확인하세요.');
-      const blueLegend=['V-976',HAKUYA_CODE].includes(c.code)&&c.releaseStatus==='BATTLE_RELEASED'&&c.acquisition==='BLUE_GEAR_PACK'&&c.packAcquisitionEnabled===true&&hasPackLimit;
+      const blueLegend=['V-976',HAKUYA_CODE,SAINT_CODE,SERKA_CODE].includes(c.code)&&c.releaseStatus==='BATTLE_RELEASED'&&c.acquisition==='BLUE_GEAR_PACK'&&c.packAcquisitionEnabled===true&&hasPackLimit;
       const blackcrown=BLACKCROWN_CODEX_DETAILS[c.code];
       const blackcrownReady=Boolean(blackcrown)&&c.season==='BLACKCROWN'&&c.rank==='SS'&&c.artOnly===false&&c.releaseStatus==='BATTLE_RELEASED'&&c.acquisition==='BLACKCROWN_PACK'&&c.acquisitionEnabled===true&&c.packAcquisitionEnabled===true&&c.deploymentEnabled===true&&c.serverLimit===BLACKCROWN_SERVER_LIMIT&&c.basePower===356400&&c.battleSprite===blackcrown.battleSprite&&c.skills.length===2&&c.skills.every((s,i)=>s.id===blackcrown.skills[i].id&&s.ready===true&&s.codexOnly===false&&JSON.stringify(s.balance)===JSON.stringify(blackcrown.skills[i].balance))&&c.battlePresentation?.facing==='RIGHT_TOWARD_ENEMY'&&c.battlePresentation?.motionSpeed===2;
       if((blackcrown||c.season==='BLACKCROWN')&&!blackcrownReady)throw Error('블랙크라운 도감의 스킬·전투 준비 상태를 확인하세요.');
@@ -58,8 +58,8 @@ export function validateCatalog(data,{forDisplay=false}={}){
         (c.acquisition==='CRAFT_ONLY'&&c.releaseStatus==='CRAFT_ONLY_RELEASED'&&typeof c.craftAcquisitionEnabled==='boolean'&&c.acquisitionEnabled===c.craftAcquisitionEnabled));
       const jinJokroReady=c.code===JIN_JOKRO_CODE&&c.name==='진 족로'&&c.rank==='SSS'&&evolutionAcquisition&&c.artOnly===false&&c.deploymentEnabled===true&&c.basePower===JIN_JOKRO_COMBAT.basePower&&c.skills.length===6&&c.skills.every((skill,i)=>skill.id===JIN_JOKRO_ART.skills[i].id&&skill.ready===true&&JSON.stringify(skill.balance)===JSON.stringify(JIN_JOKRO_ART.skills[i].balance));
       const serkaReady=c.code===SERKA_CODE&&c.name===SERKA_ART.name&&c.title===''&&c.position===SERKA_ART.position&&c.role===SERKA_ART.role&&c.rank===SERKA_ART.rank&&c.edition===SERKA_ART.edition&&
-        c.basePower===SERKA_ART.basePower&&c.deploymentEnabled===true&&c.acquisition==='LOCKED'&&c.acquisitionEnabled===false&&
-        c.packAcquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.artOnly===false&&c.releaseStatus===SERKA_ART.releaseStatus&&
+        c.basePower===SERKA_ART.basePower&&c.deploymentEnabled===true&&c.acquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.artOnly===false&&
+        (blueLegend||(c.acquisition==='LOCKED'&&c.packAcquisitionEnabled===false&&c.releaseStatus===SERKA_ART.releaseStatus))&&
         c.skills.length===SERKA_SKILLS.length&&c.skills.every((skill,i)=>skill.id===SERKA_SKILLS[i].id&&skill.ready===true);
       if(c.code===SERKA_CODE&&!serkaReady)throw Error(`${SERKA_ART.name}의 등급·전투력·스킬 정보를 확인하세요.`);
       const joksinReady=c.code===JOKSIN_CODE&&c.name===JOKSIN_ART.name&&c.rank===JOKSIN_ART.rank&&c.edition===JOKSIN_ART.edition&&
@@ -73,8 +73,8 @@ export function validateCatalog(data,{forDisplay=false}={}){
         c.skills.length===ODIN_SKILLS.length&&c.skills.every((skill,i)=>skill.id===ODIN_SKILLS[i].id&&skill.ready===true);
       if(c.code===ODIN_CODE&&!odinReady)throw Error(`${ODIN_ART.name}의 등급·전투력·스킬 정보를 확인하세요.`);
       const saintReady=c.code===SAINT_CODE&&c.name===SAINT_ART.name&&c.rank===SAINT_ART.rank&&c.edition===SAINT_ART.edition&&
-        c.basePower===SAINT_ART.basePower&&c.deploymentEnabled===true&&c.acquisition==='LOCKED'&&c.acquisitionEnabled===false&&
-        c.packAcquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.artOnly===false&&c.releaseStatus===SAINT_ART.releaseStatus&&
+        c.basePower===SAINT_ART.basePower&&c.deploymentEnabled===true&&c.acquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.artOnly===false&&
+        (blueLegend||(c.acquisition==='LOCKED'&&c.packAcquisitionEnabled===false&&c.releaseStatus===SAINT_ART.releaseStatus))&&
         c.skills.length===SAINT_SKILLS.length&&c.skills.every((skill,i)=>skill.id===SAINT_SKILLS[i].id&&skill.ready===true);
       if(c.code===SAINT_CODE&&!saintReady)throw Error(`${SAINT_ART.name}의 등급·전투력·스킬 정보를 확인하세요.`);
       const ryujinReady=c.code===RYUJIN_CODE&&c.name==='류진'&&c.rank==='SSS'&&c.releaseStatus===RYUJIN_ART.releaseStatus&&c.artOnly===false&&c.acquisition==='LOCKED'&&c.deploymentEnabled===true&&c.basePower===RYUJIN_COMBAT.basePower&&c.acquisitionEnabled===false&&c.packAcquisitionEnabled===false&&c.craftAcquisitionEnabled===false&&c.skills.length===6&&c.skills.every((skill,i)=>skill.id===RYUJIN_ART.skills[i].id&&skill.ready===true&&JSON.stringify(skill.balance)===JSON.stringify(RYUJIN_ART.skills[i].balance));

@@ -39,5 +39,5 @@ test('Blue Gear shows both results and selects the SSS film',()=>{
  assert.equal((markup.match(/class="bwp-result is-limited"/g)||[]).length,2);
  const gallery=bloodmoonCollectionMarkup(BLUE_GEAR_DRAW_POLICY.pool,[],{},{edition:'블루기어',legendTitle:'SSS 리미티드',legendLabel:'각 3장'});
  assert.equal((gallery.match(/data-rank="SS"/g)||[]).length,5);
- assert.equal((gallery.match(/data-rank="SSS"/g)||[]).length,3);
+ assert.equal((gallery.match(/data-rank="SSS"/g)||[]).length,5);
 });

@@ -18,7 +18,7 @@ test('KST midnight, original registration odds, price and distinct ownership',()
  const s=blueGearState(doc,rows,[],after);for(const code of policy.ssCodes){assert.equal(s.effectiveCardPercents[code],'0.00004');assert.equal(ALL_LIMITED_MERCENARIES.filter(c=>c.code===code).length,1);assert.equal(limitedDeploymentSnapshot(code).basePower,1000000);assert.equal(limitedDeploymentSnapshot(code).skills.length,2);}
  for(const code of ['V-976','V-967'])assert.equal(s.effectiveCardPercents[code],'0.00000008');
  assert.equal(s.effectiveCardPercents['V-059'],'0.000032');
- assert.equal(s.settings.normalSssRatePpm,997098);
+ assert.equal(s.settings.normalSssRatePpm,997096);
  rows[4].issued=rows[4].stock_limit;const other=blueGearState(doc,rows,[],after,['V-701','V-703']);assert.equal(other.effectiveCardPercents['V-701'],'0');assert.equal(other.effectiveCardPercents['V-702'],'0.00002');assert.equal(other.effectiveCardPercents['V-705'],'0');
  assert.equal(blueGearCatalog(doc,rows.slice(1),after).drawEnabled,false);
 });
