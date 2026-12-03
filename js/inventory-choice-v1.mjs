@@ -1,12 +1,20 @@
 import {AWAKENING_MATERIAL_PACK} from '../shared/awakening-material-pack-v1.mjs';
 
 const emperor='EMPEROR_EQUIPMENT_CHOICE_15';
+const genesis='MERCENARY_GENESIS_TIER10_CHOICE_BOX';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slotNames={TOP:'상의',BOTTOM:'하의',SHOES:'신발',ACCESSORY:'듀얼디스크'};
 const art=index=>`<span class="choice-part part-${Number(index)}" aria-hidden="true"></span>`;
 const imagePath=path=>escape('/'+path.replace(/^\/+/, ''));
 const cardPortrait=card=>`<img class="choice-portrait" src="${imagePath(card.image)}" alt="">`;
 const tileViews={
+  [genesis]:{
+    title:'유니크 10단계 창세 장비 선택상자',group:'창세 장비 부위',prompt:'받을 부위를 선택하세요.',empty:'현재 선택할 창세 장비가 없습니다.',
+    button:'상자 1개 사용하고 받기',summary:c=>c.name+' +0 · 1개',result:c=>c.name+' 획득',
+    resultText:'용병 장비함에 강화 +0 장비 1개가 들어왔습니다.',
+    art:c=>`<img class="choice-gear-icon" src="${imagePath(c.image)}" alt="">`,
+    label:c=>`<b>${escape(c.name.replace('창세의 왕관 ',''))}</b>`
+  },
   [emperor]:{
     title:'엠퍼러 +15 장비 선택상자',group:'받을 장비',prompt:'받을 장비를 선택하세요.',empty:'현재 선택할 장비가 없습니다.',
     button:'상자 1개 사용하고 받기',summary:c=>c.name+' +15 1개',result:c=>c.name+' +15 획득',
@@ -31,9 +39,10 @@ export async function openInventoryChoice({itemCode,userId,token,apiRequest,host
   const active=()=>dialog.open&&dialog.isConnected&&token()===auth;
   if(!document.getElementById('inventory-choice-styles')){
     const style=document.createElement('link');
-    style.id='inventory-choice-styles';style.rel='stylesheet';style.href='/css/inventory-choice-v1.css?v=awakening-pack-v1';document.head.append(style);
+    style.id='inventory-choice-styles';style.rel='stylesheet';style.href='/css/inventory-choice-v1.css?v=20261203-genesis';document.head.append(style);
   }
   dialog.className=awakening?'inventory-choice awakening-choice cn-command-ui':'inventory-choice';dialog.setAttribute('aria-label',title);host.append(dialog);
+  if(itemCode===genesis)dialog.classList.add('genesis-choice');
   const cleanup=()=>{controller.abort();dialog.remove();onClose?.();};
   dialog.addEventListener('close',cleanup,{once:true});
   dialog.addEventListener('click',event=>{if(event.target===dialog||event.target.closest('[data-choice-close]'))dialog.close();});

@@ -34,5 +34,20 @@ export const MERCENARY_GENESIS_TIER10_BOX = Object.freeze({
   equipment: genesisEquipment
 });
 
-export const MERCENARY_EQUIPMENT_BOXES = Object.freeze([MERCENARY_UNIQUE_TIER1_BOX, MERCENARY_GENESIS_TIER10_BOX]);
+export const MERCENARY_GENESIS_TIER10_CHOICE_BOX = Object.freeze({
+  code: 'MERCENARY_GENESIS_TIER10_CHOICE_BOX',
+  name: '유니크 10단계 창세 장비 선택상자',
+  family: genesisSet.name,
+  category: 'SUPPLY_BOX',
+  rarity: 'UNIQUE',
+  sortOrder: 63,
+  image: 'assets/items/mercenary-genesis-tier10-choice-box-v1.webp',
+  description: '창세의 왕관 무기·상의·하의·신발·장신구 중 원하는 한 부위를 선택해 강화 +0 장비 1개를 받습니다. 획득한 장비는 경매장에 등록할 수 없습니다.',
+  equipment: genesisEquipment,
+  requiresChoice: true
+});
+
+export const MERCENARY_EQUIPMENT_BOXES = Object.freeze([
+  MERCENARY_UNIQUE_TIER1_BOX, MERCENARY_GENESIS_TIER10_BOX, MERCENARY_GENESIS_TIER10_CHOICE_BOX
+]);
 export const mercenaryEquipmentBox = code => MERCENARY_EQUIPMENT_BOXES.find(box => box.code === code);

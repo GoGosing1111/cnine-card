@@ -28,6 +28,7 @@ export const isolatedQaFixtures=new Set(['admin-forge-ticket-fixture','auction-f
 isolatedQaFixtures.add('tests/fixtures/tower-expansion-20261102.json');
 isolatedQaFixtures.add('tests/helpers/hideout-raid-rewards.mjs');
 isolatedQaFixtures.add('tests/fixtures/pingdu-bread-v1.mjs');
+isolatedQaFixtures.add('tests/fixtures/inventory-ui-v2125.mjs');
 // Keep local mercenary QA inputs in Git; reserve their Pages slots for polish UI assets.
 isolatedQaFixtures.add('tests/fixtures/mercenary-operating-roster-20260922.json');
 isolatedQaFixtures.add('tests/fixtures/jokro-craft-three-grant-20261027.json');

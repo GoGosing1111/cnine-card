@@ -43,3 +43,12 @@
 .awakening-choice .choice-parts b { padding-inline: 2px; line-height: 1.4; word-break: keep-all; }
 .awakening-choice .choice-parts button[aria-pressed=true] { outline: 2px solid #efc46d; outline-offset: -1px; }
 .awakening-choice .choice-result .choice-portrait { width: min(160px, 48vw); height: auto; }
+
+.genesis-choice .choice-parts { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.genesis-choice .choice-parts button { min-width: 0; align-content: center; }
+.genesis-choice .choice-gear-icon { width: min(100%,64px); height: 62px; object-fit: contain; }
+.genesis-choice .choice-result .choice-gear-icon { width: 120px; height: 120px; }
+@media (max-width: 440px) {
+  .genesis-choice .choice-parts { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .genesis-choice .choice-gear-icon { height: 50px; }
+}

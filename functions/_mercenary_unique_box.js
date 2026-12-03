@@ -5,7 +5,7 @@ import {jointInventoryChange, runJointOperation} from './_joint_transactions.js'
 import {mercenaryRandomInt} from './_mercenary_draw_accounting.js';
 import {ensureRuntimeFoundation} from './_runtime_foundation.js';
 
-const catalogKey = 'mercenary_equipment_boxes_genesis_v1';
+const catalogKey = 'mercenary_equipment_boxes_genesis_choice_v1';
 
 export function ensureMercenaryEquipmentBoxCatalog(env) {
   return ensureRuntimeFoundation(env, catalogKey, [catalogKey], () => env.DB.batch([
@@ -21,6 +21,7 @@ export function grantMercenaryEquipmentBox(env, admin, body, box = MERCENARY_UNI
 }
 
 export async function openMercenaryEquipmentBox(env, user, {requestId, count = 1}, {box = MERCENARY_UNIQUE_TIER1_BOX, randomInt = mercenaryRandomInt} = {}) {
+  if (box.requiresChoice) throw jointError('ITEM_CHOICE_REQUIRED', '인벤토리에서 받을 장비를 선택하세요.', 400);
   if (count !== 1) throw jointError('MERCENARY_BOX_COUNT', '장비 상자는 한 번에 1개씩 열 수 있습니다.');
   await ensureMercenaryEquipmentBoxCatalog(env);
   const db = env.DB;

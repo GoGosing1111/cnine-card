@@ -8,6 +8,8 @@ import {readJointOperation,runJointOperation,jointInventoryChange} from './_join
 import {jointError,jointResponseError,readJointBody} from './_joint_request.js';
 import {AWAKENING_MATERIAL_PACK,AWAKENING_MATERIAL_CHOICES} from '../shared/awakening-material-pack-v1.mjs';
 import {awakeningRewardStatements,ensureAwakeningMaterialPackCatalog} from './_awakening_material_pack.js';
+import {MERCENARY_GENESIS_TIER10_CHOICE_BOX as genesisBox} from '../shared/mercenary-unique-box-v1.mjs';
+import {ensureMercenaryEquipmentBoxCatalog} from './_mercenary_unique_box.js';
 
 export const EMPEROR_BOX={
   code:'EMPEROR_EQUIPMENT_CHOICE_15',name:'엠퍼러 +15 장비 선택상자',category:'SUPPLY_BOX',rarity:'EMPEROR',
@@ -19,8 +21,11 @@ export const LEVEL_TICKET={
   subtitle:'MERCENARY ASCENSION',image:'assets/items/mercenary-breakthrough-21-v1.webp',
   description:'영구 보유한 용병 1명을 현재 레벨과 경험치에 관계없이 21레벨까지 즉시 성장시킵니다. 5·10·15·20레벨 돌파가 모두 적용됩니다.'
 };
-const items=new Map([EMPEROR_BOX,LEVEL_TICKET,AWAKENING_MATERIAL_PACK].map(item=>[item.code,item]));
-const parts=Object.values(EQUIPMENT_SET_PARTS.EMPEROR);
+const items=new Map([EMPEROR_BOX,LEVEL_TICKET,AWAKENING_MATERIAL_PACK,genesisBox].map(item=>[item.code,item]));
+const equipmentParts = new Map([
+  [EMPEROR_BOX.code, Object.entries(EQUIPMENT_SET_PARTS.EMPEROR).map(([slot,code],artIndex) => ({code,slot,artIndex,level:15}))],
+  [genesisBox.code, genesisBox.equipment.map(({code,slot,image,tier}) => ({code,slot,image,tier,quantity:1,level:0}))]
+]);
 const fail=(message,status=409)=>Object.assign(jointError('JOINT_CHOICE_UNAVAILABLE',message,status),{terminal:true});
 
 async function ticketState(db,userId,code){
@@ -30,12 +35,12 @@ async function ticketState(db,userId,code){
   return {enabled:Number(row?.is_active)===1,quantity:Number(row?.quantity||0),pendingRequestId:row?.pending||null};
 }
 
-async function equipmentTargets(db){
+async function equipmentTargets(db,parts){
   const {results}=await db.prepare(`SELECT id,code,name,slot FROM character_equipment_items
-    WHERE code IN (?,?,?,?) AND is_active=1 AND is_public=1`).bind(...parts).all();
-  return parts.flatMap((code,index)=>{
-    const row=results.find(r=>r.code===code&&EQUIPMENT_SET_PARTS.EMPEROR[r.slot]===code);
-    return row?[{code,name:row.name,slot:row.slot,artIndex:index,equipmentId:String(row.id),level:15}]:[];
+    WHERE code IN (${parts.map(()=>'?').join(',')}) AND is_active=1 AND is_public=1`).bind(...parts.map(part=>part.code)).all();
+  return parts.flatMap(part=>{
+    const row=results.find(r=>r.code===part.code&&r.slot===part.slot);
+    return row?[{...part,name:row.name,equipmentId:String(row.id)}]:[];
   });
 }
 
@@ -58,24 +63,29 @@ async function mercenaryTargets(env,userId,code){
 
 function selectedReward(target,item){
   if(item===AWAKENING_MATERIAL_PACK)return {...target,quantity:1};
-  return item===EMPEROR_BOX?{code:target.code,name:target.name,level:15,slot:target.slot,artIndex:target.artIndex}:
-    {code:target.code,name:target.name,rank:target.rank,identityLabel:target.identityLabel,beforeLevel:target.level,level:21,breakthroughMask:15};
+  if(equipmentParts.has(item.code)){
+    const {equipmentId,...reward}=target;
+    return reward;
+  }
+  return {code:target.code,name:target.name,rank:target.rank,identityLabel:target.identityLabel,beforeLevel:target.level,level:21,breakthroughMask:15};
 }
 
 function currentTarget(db,userId,item,target){
   if(item===AWAKENING_MATERIAL_PACK)return null; // Fixed choices do not depend on the player's roster.
-  if(item===EMPEROR_BOX)return db.prepare('SELECT id FROM character_equipment_items WHERE id=? AND code=? AND slot=? AND is_active=1 AND is_public=1')
+  if(equipmentParts.has(item.code))return db.prepare('SELECT id FROM character_equipment_items WHERE id=? AND code=? AND slot=? AND is_active=1 AND is_public=1')
     .bind(target.equipmentId,target.code,target.slot).first();
   return db.prepare(`SELECT c.total_copies,COALESCE(l.revision,0) AS revision,COALESCE(l.breakthrough_mask,0) AS mask
     FROM user_mercenary_cards_v1 c LEFT JOIN user_mercenary_levels_v1 l ON l.user_id=c.user_id AND l.mercenary_code=c.mercenary_code
     WHERE c.user_id=? AND c.mercenary_code=?`).bind(userId,target.code).first();
 }
 
-function equipmentGrant(db,userId,requestId,target){
+function equipmentGrant(db,userId,requestId,target,item){
   const p=(sql,...values)=>db.prepare(sql).bind(...values);
-  const token=crypto.randomUUID(),values=[userId,target.equipmentId,EMPEROR_BOX.code,requestId];
-  const insert="INSERT INTO user_equipment_instances(user_id,equipment_id,source_type,source_id,request_id) VALUES(?,?,'CHOICE_BOX',?,?)";
+  const token=crypto.randomUUID(),sourceType=item===genesisBox?'SUPPLY_BOX':'CHOICE_BOX';
+  const values=[userId,target.equipmentId,sourceType,item.code,requestId];
+  const insert='INSERT INTO user_equipment_instances(user_id,equipment_id,source_type,source_id,request_id) VALUES(?,?,?,?,?)';
   const guard=jointGuard(db,token,'EXISTS(SELECT 1 FROM character_equipment_items WHERE id=? AND code=? AND slot=? AND is_active=1 AND is_public=1)',[target.equipmentId,target.code,target.slot]);
+  if(item===genesisBox)return [guard,p(insert,...values),jointGuardEnd(db,token)];
   // The production instances table is large. Carry the new ID directly to its forge row.
   const grant=db.dialect==='postgres'?[p(`WITH granted AS (${insert} RETURNING id,user_id)
     INSERT INTO equipment_forge_states_v1(instance_id,user_id,level,revision) SELECT id,user_id,15,1 FROM granted`,...values)]:
@@ -118,14 +128,17 @@ export async function handleInventoryChoice({path,request,env,deps}){
     if(!user)throw jointError('JOINT_AUTH','로그인이 필요합니다.',401);
     const db=env.DB;
     if(item===AWAKENING_MATERIAL_PACK)await ensureAwakeningMaterialPackCatalog(env);
+    if(item===genesisBox)await ensureMercenaryEquipmentBoxCatalog(env);
+    const parts=equipmentParts.get(code);
     const targets=targetCode=>{
       if(item===AWAKENING_MATERIAL_PACK)return AWAKENING_MATERIAL_CHOICES;
-      if(item===EMPEROR_BOX)return equipmentTargets(db);
+      if(parts)return equipmentTargets(db,parts);
       return mercenaryTargets(env,user.id,targetCode);
     };
     if(action==='options'){
       const [state,choices]=await Promise.all([ticketState(db,user.id,code),targets()]);
-      return reply({userId:Number(user.id),item,...state,choices:choices.map(({equipmentId,...choice})=>choice)});
+      const {equipment,...displayItem}=item;
+      return reply({userId:Number(user.id),item:displayItem,...state,choices:choices.map(({equipmentId,...choice})=>choice)});
     }
     if(action==='receipt'){
       const op=await readJointOperation(env,user.id,new URL(request.url).searchParams.get('requestId'),code);
@@ -135,7 +148,7 @@ export async function handleInventoryChoice({path,request,env,deps}){
     const body=await readJointBody(request,{fields:promoting?['requestId','targetCode','revision']:['requestId','targetCode']});
     const validTarget=promoting
       ? typeof body.targetCode==='string'&&/^V-\d{3}$/.test(body.targetCode)&&Number.isSafeInteger(body.revision)&&body.revision>=0
-      : item===EMPEROR_BOX?parts.includes(body.targetCode):AWAKENING_MATERIAL_CHOICES.some(card=>card.code===body.targetCode);
+      : (parts||AWAKENING_MATERIAL_CHOICES).some(choice=>choice.code===body.targetCode);
     if(!validTarget)
       throw fail('사용할 대상을 다시 선택하세요.',400);
     const input={itemCode:code,targetCode:body.targetCode,...(item===LEVEL_TICKET?{revision:body.revision}:{})};
@@ -166,10 +179,10 @@ export async function handleInventoryChoice({path,request,env,deps}){
           if(!current||Number(current.total_copies)<1||Number(current.mask)===15||Number(current.revision)!==target.revision)throw fail('용병의 보유 또는 성장 상태가 바뀌었습니다. 다시 선택하세요.');
           if(db.dialect==='postgres')locks.push(p('SELECT mercenary_code FROM user_mercenary_cards_v1 WHERE user_id=? AND mercenary_code=? FOR UPDATE',user.id,target.code));
           grant=mercenaryPromotion(db,user.id,target,reward);
-        }else if(item===EMPEROR_BOX){
+        }else if(parts){
           if(!current)throw fail('선택한 장비의 등록 상태가 바뀌었습니다. 다시 선택하세요.');
           if(db.dialect==='postgres')locks.push(p('SELECT id FROM character_equipment_items WHERE id=? FOR SHARE',target.equipmentId));
-          grant=equipmentGrant(db,user.id,body.requestId,target);
+          grant=equipmentGrant(db,user.id,body.requestId,target,item);
         }else{
           grant=awakeningRewardStatements(db,user.id,body.requestId,target.code);
         }
