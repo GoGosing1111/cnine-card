@@ -4,7 +4,7 @@ import {ODIN_ART,odinCodexSkills} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_ART,serkaCodexSkills} from '../shared/mercenary-serka-v1.mjs';
 import {EVOLUTION_CRAFT,EVOLUTION_RECIPES,evolutionDescription} from '../shared/mercenary-evolution-craft-v1.mjs';
 import {SAINT_ART,saintCodexSkills} from '../shared/mercenary-lightning-saint-v1.mjs';
-import {RYUJIN_ART,ryujinCodexSkills} from '../shared/mercenary-ryujin-v1.mjs';
+import {RYUJIN_ART,RYUJIN_CRAFT,ryujinCodexSkills} from '../shared/mercenary-ryujin-v1.mjs';
 import {ASTRA_ART} from '../shared/mercenary-astra-v1.mjs';
 import {JIN_JOKRO_ART,jinJokroCodexSkills} from '../shared/mercenary-jin-jokro-v1.mjs';
 import {HELIOS_KING_ART,heliosKingCodexSkills} from '../shared/mercenary-helios-king-v1.mjs';
@@ -49,7 +49,7 @@ import {MERCENARY_RANK_GROWTH_DESCRIPTION} from '../shared/mercenary-rank-growth
 
 // Public, read-only projection. Never publish operator notes, audit records,
 // account ownership, acquisition drafts, or unassigned skill associations.
-export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true,blueGearLegends=true}={}){
+export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true,blueGearLegends=true,ryujinCraft=true}={}){
   const document=expandMercenarySkillCatalog(JSON.parse(row.payload_json),seed.document,seed.catalog);
   const blueGearLimits=row.blue_gear_pack?JSON.parse(row.blue_gear_pack)?.settings?.stockLimits:null;
   const skills=new Map(document.skills.map(skill=>[skill.id,skill]));
@@ -80,7 +80,14 @@ export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=
   projection.cards.push({...JOKSIN_ART,skills:joksinCodexSkills()});
   projection.cards.push({...ODIN_ART,skills:odinCodexSkills()});
   projection.cards.push({...SAINT_ART,skills:saintCodexSkills()});
-  projection.cards.push({...RYUJIN_ART,skills:ryujinCodexSkills()});
+  const ryujin={...RYUJIN_ART,skills:ryujinCodexSkills()};
+  const ryujinPolicy=JSON.parse(row.ryujin_craft||'null');
+  if(ryujinPolicy?.isPublic){
+    Object.assign(ryujin,{workshopRecipe:RYUJIN_CRAFT.recipeCode,acquisitionDescription:RYUJIN_CRAFT.description});
+    if(ryujinCraft)Object.assign(ryujin,{acquisition:'CRAFT_ONLY',releaseStatus:'CRAFT_ONLY_RELEASED',
+      acquisitionEnabled:ryujinPolicy.isActive===true,craftAcquisitionEnabled:ryujinPolicy.isActive===true});
+  }
+  projection.cards.push(ryujin);
   projection.cards.push({...HELIOS_KING_ART,skills:heliosKingCodexSkills()});
   projection.cards.push({...HAKUYA_ART,skills:hakuyaCodexSkills()});
   projection.cards.push(blackcrownSssCodexCard({...REVAN_ART,skills:revanCodexSkills()}));
@@ -129,9 +136,9 @@ export async function handleMercenaryCodex({path,request,env,deps}){
   if(path!=='mercenary-codex')return null;
   if(request.method!=='GET')return deps.json({error:'도감은 조회만 가능합니다.'},405,{Allow:'GET'});
   const crafts=EVOLUTION_RECIPES.map((recipe,index)=>`(SELECT value FROM app_meta WHERE key='mercenary_evolution_craft_v1:${recipe.code}') AS evolution_${index}`);
-  const row=await env.DB.prepare(`SELECT payload_json,revision,updated_at,(SELECT value FROM app_meta WHERE key='mercenary_blue_gear_pack_v1') AS blue_gear_pack,${crafts.join(',')} FROM mercenary_cms_documents_v1 WHERE doc_key='config'`).first();
+  const row=await env.DB.prepare(`SELECT payload_json,revision,updated_at,(SELECT value FROM app_meta WHERE key='mercenary_blue_gear_pack_v1') AS blue_gear_pack,(SELECT value FROM app_meta WHERE key='${RYUJIN_CRAFT.key}') AS ryujin_craft,${crafts.join(',')} FROM mercenary_cms_documents_v1 WHERE doc_key='config'`).first();
   if(!row)return deps.json({error:'용병 정보를 준비하고 있습니다.'},503);
   const params=request.url?new URL(request.url).searchParams:null;
   return deps.json(mercenaryCodexDocument(row,Date.now(),{evolutionAcquisition:params?.get('evolutionCraft')==='1',
-    blueGearLegends:params?.get('blueGearLegends')==='1'}),200,{'cache-control':'no-store'});
+    blueGearLegends:params?.get('blueGearLegends')==='1',ryujinCraft:params?.get('ryujinCraft')==='1'}),200,{'cache-control':'no-store'});
 }

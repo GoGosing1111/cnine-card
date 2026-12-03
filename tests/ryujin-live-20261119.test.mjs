@@ -23,10 +23,17 @@ import {mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
 import {MERCENARY_CMS_SEED} from '../functions/_mercenary_cms_seed.js';
 import {validateCatalog} from '../mercenary-codex/model.mjs';
 import {RYUJIN_CODE,RYUJIN_ART} from '../shared/mercenary-ryujin-v1.mjs';
-test('all acquisition pools remain closed and catalog lists six ready skills',()=>{
+test('Ryujin is workshop-only and the catalog preserves six ready skills',()=>{
  const rules={cardWeights:{[RYUJIN_CODE]:1000000}},cards=[{code:RYUJIN_CODE,name:'류진',rank:'SSS'},{code:'V-001',name:'일반',rank:'SSS'}];
  assert.equal(mercenaryAcquisitionEnabled(RYUJIN_CODE,rules),false);assert.throws(()=>assertMercenaryAcquisitionEnabled(RYUJIN_CODE,rules),{code:'MERCENARY_ACQUISITION_DISABLED'});assert.deepEqual(mercenaryGradePools(cards,cards.map(c=>c.code),rules).SSS,['V-001']);assert.equal(mercenaryCardChances(1e6,[RYUJIN_CODE],rules)[0].percent,0);
- for(const pool of [ALL_LIMITED_MERCENARIES,HALLOWEEN_PACK_CARDS,BLOODMOON_PACK_CARDS,MERCENARY_CMS_SEED.catalog.cards,MERCENARY_CRAFTS])assert(!pool.some(c=>(c.code||c.mercenaryCode)===RYUJIN_CODE));
+ for(const pool of [ALL_LIMITED_MERCENARIES,HALLOWEEN_PACK_CARDS,BLOODMOON_PACK_CARDS,MERCENARY_CMS_SEED.catalog.cards])assert(!pool.some(c=>(c.code||c.mercenaryCode)===RYUJIN_CODE));
+ assert.deepEqual(MERCENARY_CRAFTS.filter(c=>c.code===RYUJIN_CODE).map(c=>c.recipeCode),['WORKSHOP_RYUJIN']);
+ const publicRow={payload_json:JSON.stringify(MERCENARY_CMS_SEED.document),revision:1,ryujin_craft:JSON.stringify({isPublic:true,isActive:true})};
+ const lookup=options=>validateCatalog(mercenaryCodexDocument(publicRow,Date.now(),options)).cards.find(c=>c.code===RYUJIN_CODE);
+ const released=lookup({ryujinCraft:true});
+ assert.equal(released.acquisition,'CRAFT_ONLY');assert.equal(released.craftAcquisitionEnabled,true);
+ assert.equal(released.workshopRecipe,'WORKSHOP_RYUJIN');assert.match(released.acquisitionDescription,/10% · 천장 없음/);
+ assert.equal(lookup({ryujinCraft:false}).acquisitionEnabled,false);
  const data=validateCatalog(mercenaryCodexDocument({payload_json:JSON.stringify(MERCENARY_CMS_SEED.document),revision:1})),card=data.cards.find(c=>c.code===RYUJIN_CODE);assert.equal(card.name,'류진');assert.equal(card.edition,'LIMITED');assert.equal(card.basePower,4000000);assert.deepEqual(card.skills.map(s=>s.name),['횡베기','이단 연격','혼령 찌르기','검붉은 검압','쌍월 검무','종결']);assert(card.skills.every(s=>s.ready));
 });
 test('only fixture ownership enables PVE and PVP through the regular loadout path',async t=>{

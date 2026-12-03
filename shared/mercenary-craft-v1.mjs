@@ -1,6 +1,7 @@
 import {AWAKENED_OMEGA_CODE,AWAKENED_OMEGA_ART,AWAKENED_OMEGA_COMBAT} from './mercenary-awakened-omega-v1.mjs';
 import {KAIRON_CODE,KAIRON_ART,KAIRON_COMBAT} from './mercenary-kairon-v1.mjs';
 import {JOKRO_CODE,JOKRO_ART,JOKRO_COMBAT} from './mercenary-jokro-v1.mjs';
+import {RYUJIN_ART,RYUJIN_CRAFT,RYUJIN_CODE} from './mercenary-ryujin-v1.mjs';
 import {LIMITED_SHARD_CRAFTS,LIMITED_CRAFT_STOCK_MAX,LIMITED_CRAFT_STOCK_STEP,isLimitedShardCraft} from './mercenary-limited-shard-craft-v1.mjs';
 import {PRIME_CODE,PRIME_ART,PRIME_COMBAT} from './mercenary-prime-requiem-v1.mjs';
 import {PRIME_MATERIAL,PRIME_CRAFT_RELEASE_ENABLED} from './mercenary-prime-material-v1.mjs';
@@ -29,6 +30,9 @@ export const MERCENARY_CRAFTS=Object.freeze([
    key:'mercenary_evolution_craft_v1:'+recipe.code,prefix:recipe.recipeCode,sort:992+index,
    limit:null,masterStarMax:EVOLUTION_CRAFT.masterStarCost});
  }),
+ Object.freeze({key:RYUJIN_CRAFT.key,recipeCode:RYUJIN_CRAFT.recipeCode,code:RYUJIN_CODE,art:RYUJIN_ART,
+  name:RYUJIN_ART.name,power:RYUJIN_ART.basePower,description:RYUJIN_CRAFT.description,
+  prefix:'RYUJIN',scope:'RYUJIN',sort:995,limit:null,masterStarMax:RYUJIN_CRAFT.masterStarCost,releaseEnabled:true}),
  ...LIMITED_SHARD_CRAFTS
 ]);
 export function mercenaryCraftDefinition(recipe){
@@ -45,7 +49,17 @@ export const kaironCraftStock=crafted=>mercenaryCraftStock(MERCENARY_CRAFTS[0],c
 export const isMercenaryCraft=r=>r?.category==='MERCENARY_CRAFT'||(r?.outputType||r?.output_type)==='MERCENARY'||MERCENARY_CRAFTS.some(d=>d.recipeCode===r?.code);
 export function kaironCraftDraft(){return {revision:0,coinCost:null,masterStarCost:null,successRate:null,materials:[],isActive:false,isPublic:false};}
 export function jokroCraftDraft(){return {revision:0,coinCost:1000000000000,masterStarCost:10000000,successRate:1,materials:[{itemCode:'MERCENARY_SSS_CARD_SHARD',quantity:15}],isActive:false,isPublic:false};}
-export const mercenaryCraftDraft=definition=>definition.scope==='EVOLUTION'?evolutionCraftDraft():isAwakenedOmegaCraft(definition)?awakenedOmegaCraftDraft():definition.recipeCode===PRIME_RECIPE_CODE?{...kaironCraftDraft(),materials:[{itemCode:PRIME_MATERIAL.code,quantity:null}],isPublic:true}:isLimitedShardCraft(definition)?{...kaironCraftDraft(),stockLimit:LIMITED_CRAFT_STOCK_STEP,materials:[{itemCode:definition.requiredMaterial,quantity:null}]}:definition.recipeCode===JOKRO_RECIPE_CODE?jokroCraftDraft():kaironCraftDraft();
+export function mercenaryCraftDraft(definition){
+ if(definition.scope==='RYUJIN'){
+  const {coinCost,masterStarCost,successRate,materials}=RYUJIN_CRAFT;
+  return {...kaironCraftDraft(),coinCost,masterStarCost,successRate,materials:materials.map(m=>({...m}))};
+ }
+ if(definition.scope==='EVOLUTION')return evolutionCraftDraft();
+ if(isAwakenedOmegaCraft(definition))return awakenedOmegaCraftDraft();
+ if(definition.recipeCode===PRIME_RECIPE_CODE)return {...kaironCraftDraft(),materials:[{itemCode:PRIME_MATERIAL.code,quantity:null}],isPublic:true};
+ if(isLimitedShardCraft(definition))return {...kaironCraftDraft(),stockLimit:LIMITED_CRAFT_STOCK_STEP,materials:[{itemCode:definition.requiredMaterial,quantity:null}]};
+ return definition.recipeCode===JOKRO_RECIPE_CODE?jokroCraftDraft():kaironCraftDraft();
+}
 export function validateMercenaryCraft(raw,definition){
  const number=(v,label,max,integer=true)=>{
   if(v===null||v===undefined||v==='')return null;
@@ -61,7 +75,13 @@ export function validateMercenaryCraft(raw,definition){
   if(!/^[A-Z0-9_:-]{1,100}$/.test(itemCode)||itemCode==='MASTER_STAR'||next.materials.some(m=>m.itemCode===itemCode)||quantity===0)throw Error('중복되지 않는 재료와 1개 이상의 수량을 입력하세요. 마스터의 별은 비용에 설정하세요.');
   next.materials.push({itemCode,quantity});
  }
- if(definition.scope==='EVOLUTION'){
+ if(definition.scope==='RYUJIN'){
+  const c=RYUJIN_CRAFT;
+  const exactMaterials=next.materials.length===c.materials.length&&c.materials.every(
+   required=>next.materials.some(m=>m.itemCode===required.itemCode&&m.quantity===required.quantity));
+  if(!exactMaterials||next.coinCost!==c.coinCost||next.masterStarCost!==c.masterStarCost||next.successRate!==c.successRate||raw.pityAfter!=null)
+   throw Error('류진 제작의 재료·비용·성공률 10%·천장 없음은 고정됩니다.');
+ }else if(definition.scope==='EVOLUTION'){
   const c=EVOLUTION_CRAFT;
   if(next.coinCost!==c.coinCost||next.masterStarCost!==c.masterStarCost||next.successRate!==c.successRate||
      next.materials.length!==1||next.materials[0].itemCode!==c.energyCode||next.materials[0].quantity!==c.energyQuantity||
@@ -95,7 +115,7 @@ export function mercenaryCraftRecipe(definition,policy,row={},stock=null){
   extension_draft:true,craftRevision:policy.revision,craftLocked:!active,craftReleaseLocked:releaseLocked,craftStock:stock,craftMasterStarMax:definition.masterStarMax,
   craftPityAfter:policy.pityAfter??null,craftScope:definition.scope||'ORDINARY',craftRequiredMaterial:definition.requiredMaterial||null,
   ...(definition.scope==='EVOLUTION'?{evolutionInput:{code:definition.inputCode,name:definition.inputName,image:definition.inputImage,level:EVOLUTION_CRAFT.level}}:{}),
-  craftStockLabel:definition.scope==='EVOLUTION'?'21레벨 용병 진화 제작':isAwakenedOmegaCraft(definition)?'오메가-X 카드 제작':definition.recipeCode===PRIME_RECIPE_CODE?'프라임 재료 카드 제작':isLimitedShardCraft(definition)?'SSS 리미티드 조각 발행수량':'일반 조각 제작수량',
+  craftStockLabel:definition.scope==='RYUJIN'?'종언 레이드 재료 제작':definition.scope==='EVOLUTION'?'21레벨 용병 진화 제작':isAwakenedOmegaCraft(definition)?'오메가-X 카드 제작':definition.recipeCode===PRIME_RECIPE_CODE?'프라임 재료 카드 제작':isLimitedShardCraft(definition)?'SSS 리미티드 조각 발행수량':'일반 조각 제작수량',
   craftConfiguredActive:policy.isActive,
   lockReason:releaseLocked?'제작 조건 추후 결정 · 현재 제작 잠금':stock?.soldOut?`서버 전체 ${stock.limit}장 제작 완료 · 한정 수량 소진`:!ready?'제작 조건 설정 전 · 제작 잠금':!active?'제작 운영 OFF':'',
   materials:policy.materials.map(m=>({...row.materials?.find(x=>x.item_code===m.itemCode),...(m.itemCode===AWAKENED_OMEGA_CRAFT.materialCode?{item_name:AWAKENED_OMEGA_CRAFT.inputName,image_url:AWAKENED_OMEGA_CRAFT.inputImage,rarity:'SSS'}:{}),...(m.itemCode===PRIME_MATERIAL.code?{item_name:PRIME_MATERIAL.name,image_url:PRIME_MATERIAL.image,rarity:PRIME_MATERIAL.rarity}:{}),item_code:m.itemCode,quantity:m.quantity}))};

@@ -108,7 +108,7 @@ test('codex keeps public catalog browsing while account writes are limited to th
   assert.doesNotMatch(client, /mercenaries\/v3\/(?:open|draw|train)|new Audio|AudioContext/);
   assert.match(client, /storageKey='cnine\.mercenaryCodex\.public\.v1'/);
   assert.match(client, /catalog:\(\)=>requestPublicCodex\(\)/);
-  assert.match(read('mercenary-codex/loading.mjs'), /fetchImpl\('\/api\/mercenary-codex\?evolutionCraft=1&blueGearLegends=1'/);
+  assert.match(read('mercenary-codex/loading.mjs'), /fetchImpl\('\/api\/mercenary-codex\?evolutionCraft=1&blueGearLegends=1&ryujinCraft=1'/);
   assert.match(client, /c\.skills\.map\(skillHtml\)/);
 });
 

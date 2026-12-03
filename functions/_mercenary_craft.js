@@ -11,9 +11,8 @@ export async function readMercenaryCraftStock(env,definition,policy=null){
 }
 export const readKaironCraftStock=env=>readMercenaryCraftStock(env,MERCENARY_CRAFTS[0]);
 export function mercenaryCraftStockGuard(DB,guardId,definition){
- // Prime consumes its finite inventory materials; it has no separate craft-stock pool.
- // Preserve any failed cost/material/policy guard instead of resetting it to success.
- if(definition.recipeCode===PRIME_RECIPE_CODE&&definition.releaseEnabled===true&&definition.limit===null)return DB.prepare('UPDATE workshop_craft_guards_v1668 SET verified=verified WHERE guard_id=?').bind(guardId);
+ // Material-only contracts consume inventory; preserve the result of the cost and policy checks.
+ if((definition.recipeCode===PRIME_RECIPE_CODE||definition.scope==='RYUJIN')&&definition.releaseEnabled===true&&definition.limit===null)return DB.prepare('UPDATE workshop_craft_guards_v1668 SET verified=verified WHERE guard_id=?').bind(guardId);
  if(definition.releaseEnabled===false||definition.limit===null)return DB.prepare('UPDATE workshop_craft_guards_v1668 SET verified=0 WHERE guard_id=?').bind(guardId);
  return DB.prepare(`UPDATE workshop_craft_guards_v1668 SET verified=0 WHERE guard_id=? AND (${CRAFTED_SQL})>=?`).bind(guardId,definition.code,definition.recipeCode,definition.limit);
 }

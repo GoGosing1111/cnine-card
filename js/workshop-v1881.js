@@ -467,9 +467,23 @@
       <button id="wsMaterialCraft" type="button" class="ws76-primary cn-ui-button primary" ${workshopBusy||!info.recovering&&!info.ready?'disabled':''}>${info.recovering?'이전 제작 결과 확인':name+' 제작 · '+rate+'%'}</button></div></section>`;
   }
 
+  function ryujinCraftPanel(recipe) {
+    const info=materialCraftInfo(recipe),name=esc(recipe.output_name);
+    const locked=recipe.craftLocked||!recipe.is_active;
+    const available=info.recovering||(!locked&&info.ready);
+    const button=info.recovering?'이전 제작 결과 확인':locked?'제작 잠금':info.ready?'류진 제작':'재료 또는 재화 부족';
+    return `<section class="ws-kairon-forge cn-command-ui" aria-label="${name} 용병 제작">
+      <div class="ws-kairon-art"><img src="${esc(asset(recipe.output_image))}" alt="${name}"><span>SSS <small>LIMITED</small></span></div>
+      <div class="ws-kairon-contract cn-ui-panel"><h2>${name}</h2><p>종언의 주파수 레이드 재료로 제작하는 SSS 리미티드 용병입니다.</p>
+      <div class="ws-kairon-condition"><b>1회 제작 조건</b><span>성공률 ${Number(recipe.success_rate)}% · 천장 없음</span></div>
+      ${window.WorkshopRecipes.costRows(info.rows)}
+      <p class="ws-kairon-note">성공하면 류진 1장을 획득합니다. 실패해도 표시된 재료와 재화를 모두 소모합니다.</p>
+      <button id="wsMaterialCraft" type="button" class="ws76-primary" ${workshopBusy||!available?'disabled':''}>${workshopBusy?'제작 결과 확인 중':button}</button></div></section>`;
+  }
+
   function mercenaryCraftSelector(recipes,selectedId) {
     if(!recipes.length)return '';
-    return `<nav class="ws-mercenary-select cn-command-ui" aria-label="제작할 용병 선택">${recipes.map(r=>`<button type="button" class="cn-ui-button${Number(r.id)===selectedId?' primary':''}" data-material-recipe="${r.id}" aria-pressed="${Number(r.id)===selectedId}"><img src="/${esc(r.output_image)}" alt="" loading="lazy" decoding="async"><span><b>${esc(r.output_name)}</b><small>${r.evolutionInput?'21레벨 '+esc(r.evolutionInput.name):r.craftScope==='AWAKENED_OMEGA'?'오메가-X 카드':r.craftScope==='PRIME_MATERIAL'?'기운잃은 프라임 카드':r.craftScope==='SSS_LIMITED_SHARD'?'리미티드 조각':r.craftScope==='PRIME_MATERIAL'?'프라임 재료':'일반 조각'}</small><small>${r.craftStock?.soldOut?'한정 수량 소진':r.craftLocked?'제작 OFF':r.evolutionInput?(materialCraftInfo(r).ready?'제작 가능':'제작 조건 확인'):['AWAKENED_OMEGA','PRIME_MATERIAL'].includes(r.craftScope)?'제작 가능':`남은 ${fmt(r.craftStock?.remaining)} / ${fmt(r.craftStock?.limit)}장`}</small></span></button>`).join('')}</nav>`;
+    return `<nav class="ws-mercenary-select cn-command-ui" aria-label="제작할 용병 선택">${recipes.map(r=>`<button type="button" class="cn-ui-button${Number(r.id)===selectedId?' primary':''}" data-material-recipe="${r.id}" aria-pressed="${Number(r.id)===selectedId}"><img src="/${esc(r.output_image)}" alt="" loading="lazy" decoding="async"><span><b>${esc(r.output_name)}</b><small>${r.evolutionInput?'21레벨 '+esc(r.evolutionInput.name):r.craftScope==='AWAKENED_OMEGA'?'오메가-X 카드':r.craftScope==='PRIME_MATERIAL'?'기운잃은 프라임 카드':r.craftScope==='SSS_LIMITED_SHARD'?'리미티드 조각':r.craftScope==='RYUJIN'?'종언 레이드 재료':'일반 조각'}</small><small>${r.craftStock?.soldOut?'한정 수량 소진':r.craftLocked?'제작 OFF':(r.evolutionInput||r.craftScope==='RYUJIN')?(materialCraftInfo(r).ready?'제작 가능':'제작 조건 확인'):['AWAKENED_OMEGA','PRIME_MATERIAL'].includes(r.craftScope)?'제작 가능':`남은 ${fmt(r.craftStock?.remaining)} / ${fmt(r.craftStock?.limit)}장`}</small></span></button>`).join('')}</nav>`;
   }
 
   function limitedShardCraftPanel(recipe) {
@@ -488,7 +502,7 @@
     if (pending && ['COIN', 'MASTER_STAR'].includes(pendingPayment)) payment = pendingPayment;
     const recipe = recipes.find(row => String(row.id) === pendingId) || recipes.find(row => Number(row.id) === selectedMaterialRecipe) || recipes[0];
     if (category === 'MERCENARY_CRAFT' && !recipe) return all.length ? noRecipeMatch() : '<section class="ws22-empty"><h2>용병 제작 준비 중</h2><p>공개된 용병 제작 레시피가 없습니다.</p></section>';
-    if (category === 'MERCENARY_CRAFT') { if(recipe)selectedMaterialRecipe=Number(recipe.id);return mercenaryCraftSelector(recipes,selectedMaterialRecipe)+(recipe?.evolutionInput?evolutionCraftPanel(recipe):recipe?.code==='WORKSHOP_AWAKENED_OMEGA'?awakenedOmegaCraftPanel(recipe):recipe?.code==='WORKSHOP_PRIME_REQUIEM'?primeCraftPanel(recipe):recipe?.craftScope==='SSS_LIMITED_SHARD'?limitedShardCraftPanel(recipe):recipe?.code==='WORKSHOP_JOKRO'?jokroCraftPanel(recipe):kaironCraftPanel(recipe)); }
+    if (category === 'MERCENARY_CRAFT') { if(recipe)selectedMaterialRecipe=Number(recipe.id);return mercenaryCraftSelector(recipes,selectedMaterialRecipe)+(recipe?.craftScope==='RYUJIN'?ryujinCraftPanel(recipe):recipe?.evolutionInput?evolutionCraftPanel(recipe):recipe?.code==='WORKSHOP_AWAKENED_OMEGA'?awakenedOmegaCraftPanel(recipe):recipe?.code==='WORKSHOP_PRIME_REQUIEM'?primeCraftPanel(recipe):recipe?.craftScope==='SSS_LIMITED_SHARD'?limitedShardCraftPanel(recipe):recipe?.code==='WORKSHOP_JOKRO'?jokroCraftPanel(recipe):kaironCraftPanel(recipe)); }
     if (!recipe) {
       if (all.length) return noRecipeMatch();
       const core = category === 'SUIT_CORE_SYNTHESIS';
@@ -972,6 +986,7 @@
     const prompt = recovering
       ? `${outputName} 제작 결과를 동일 요청번호로 안전하게 재확인합니다.`
       : info.evolution ? `${outputName} 제작 · 이번 성공률 ${info.pity.guaranteed?100:recipe.success_rate}%\n${info.rows.map(row=>row.name+' '+fmt(row.required)).join(' + ')}\n성공하면 두 카드가 모두 소모됩니다. 실패하면 21레벨 ${recipe.evolutionInput.name}은 보존되고 같은 용병에 즉시 재도전할 수 있습니다. 제작하시겠습니까?`
+      : recipe.craftScope==='RYUJIN' ? `${outputName} 1장 제작\n${info.rows.map(row=>row.name+' '+fmt(row.required)).join(' + ')}\n성공률 ${Number(recipe.success_rate)}% · 천장 없음. 실패해도 재료와 재화를 모두 소모합니다. 제작하시겠습니까?`
       : info.omega ? `각성 오메가 제작\n오메가-X 50장 + 100조 코인\n이번 성공률 ${info.pity.guaranteed?100:10}% · 실패 누적 ${info.pity.failures} / 10회\n10회 연속 실패 후 11회째 확정 성공, 성공 시 누적 초기화.\n성공·실패 모두 카드 50장과 코인이 소모됩니다.${workshopState.awakenedOmegaCraft.quantity===50?' 보유한 오메가-X 50장 전부를 소모합니다.':''} 제작하시겠습니까?`
       : info.equipment ? `${outputName} 장비 제작\n이번 성공 확률 ${info.pity.guaranteed ? 100 : 10}% · 실패 누적 ${fmt(info.pity.failures)} / ${fmt(info.pity.pityAfter)}회\n투입 장비 #${info.instanceId} · +${Number(recipe.equipmentCraft.requiredLevel??10)} ${inputName}\n${info.rows.filter(row=>row.code!=='EQUIPMENT').map(row=>`${row.name} ${fmt(row.required)}`).join(' + ')}\n${recipe.equipmentCraft.failureInputPolicy==='CONSUME'?(recipe.equipmentCraft.failureRepairable?`실패하면 투입한 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비가 소모되며 리페어권으로 복구할 수 있습니다. 복구 비용은 강화 센터에서 확인하세요. 제작 재료·재화는 반환되지 않습니다.`:`주의: 실패하면 투입한 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비도 영구 소모됩니다. 재료·재화도 소모됩니다.`):`실패 시 +${Number(recipe.equipmentCraft.requiredLevel??10)} 장비는 보존되고 나머지 재료·재화는 소모됩니다.`} 성공 시 투입 장비를 소모하고 결과 장비 +0을 획득합니다.\n제작하시겠습니까?`
       : `${outputName} ${fmt(attempts)}회 제작\n1회 성공 시 ${fmt(recipe.output_quantity || 1)}개 획득 · 매회 성공 확률 ${Number(recipe.success_rate ?? 100)}%\n총 ${info.rows.map(row => `${row.name} ${fmt(row.required)}`).join(' + ')}를 사용합니다.\n실패 시 투입 재료·재화는 반환되지 않으며, 동일한 제작 요청은 중복 차감되지 않습니다. 제작하시겠습니까?`;
