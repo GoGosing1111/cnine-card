@@ -1,0 +1,1270 @@
+{
+  "capturedAt": "2026-12-03T17:20:44.314Z",
+  "firstDay": "2026-11-27",
+  "endDay": "2026-12-04",
+  "timezone": "Asia/Seoul",
+  "source": "Latest recorded raid entry per active USER in ordinary, completed public world raids; users deduplicated before anonymization. userId is the incoming-damage residue only.",
+  "includedRooms": 493,
+  "excludedMixedOrInvalidRooms": 1,
+  "observed": {
+    "YORIICHI": {
+      "1": {
+        "rooms": 6,
+        "clears": 3
+      },
+      "2": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "3": {
+        "rooms": 2,
+        "clears": 2
+      },
+      "4": {
+        "rooms": 8,
+        "clears": 8
+      },
+      "5": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "6": {
+        "rooms": 9,
+        "clears": 9
+      },
+      "7": {
+        "rooms": 8,
+        "clears": 8
+      },
+      "8": {
+        "rooms": 9,
+        "clears": 9
+      },
+      "9": {
+        "rooms": 8,
+        "clears": 8
+      },
+      "10": {
+        "rooms": 13,
+        "clears": 13
+      },
+      "11": {
+        "rooms": 7,
+        "clears": 7
+      },
+      "12": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "13": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "14": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "15": {
+        "rooms": 1,
+        "clears": 1
+      },
+      "16": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "18": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "20": {
+        "rooms": 52,
+        "clears": 52
+      }
+    },
+    "ICHIGO": {
+      "1": {
+        "rooms": 3,
+        "clears": 2
+      },
+      "2": {
+        "rooms": 9,
+        "clears": 9
+      },
+      "3": {
+        "rooms": 10,
+        "clears": 10
+      },
+      "4": {
+        "rooms": 8,
+        "clears": 8
+      },
+      "5": {
+        "rooms": 7,
+        "clears": 7
+      },
+      "6": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "7": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "8": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "9": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "10": {
+        "rooms": 1,
+        "clears": 1
+      },
+      "11": {
+        "rooms": 6,
+        "clears": 6
+      },
+      "12": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "13": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "15": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "16": {
+        "rooms": 5,
+        "clears": 5
+      },
+      "17": {
+        "rooms": 5,
+        "clears": 5
+      },
+      "18": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "19": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "20": {
+        "rooms": 52,
+        "clears": 52
+      }
+    },
+    "NAGATO": {
+      "1": {
+        "rooms": 11,
+        "clears": 11
+      },
+      "2": {
+        "rooms": 7,
+        "clears": 7
+      },
+      "3": {
+        "rooms": 5,
+        "clears": 5
+      },
+      "4": {
+        "rooms": 7,
+        "clears": 7
+      },
+      "5": {
+        "rooms": 12,
+        "clears": 12
+      },
+      "6": {
+        "rooms": 8,
+        "clears": 8
+      },
+      "7": {
+        "rooms": 10,
+        "clears": 10
+      },
+      "8": {
+        "rooms": 12,
+        "clears": 12
+      },
+      "9": {
+        "rooms": 12,
+        "clears": 12
+      },
+      "10": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "11": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "12": {
+        "rooms": 7,
+        "clears": 7
+      },
+      "13": {
+        "rooms": 8,
+        "clears": 8
+      },
+      "14": {
+        "rooms": 13,
+        "clears": 13
+      },
+      "15": {
+        "rooms": 5,
+        "clears": 5
+      },
+      "16": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "17": {
+        "rooms": 4,
+        "clears": 4
+      },
+      "18": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "19": {
+        "rooms": 3,
+        "clears": 3
+      },
+      "20": {
+        "rooms": 68,
+        "clears": 68
+      }
+    }
+  },
+  "players": [
+    {
+      "userId": 25,
+      "totalPower": 1903142
+    },
+    {
+      "userId": 11,
+      "totalPower": 7933006
+    },
+    {
+      "userId": 16,
+      "totalPower": 12835619
+    },
+    {
+      "userId": 24,
+      "totalPower": 13023110
+    },
+    {
+      "userId": 3,
+      "totalPower": 20503574
+    },
+    {
+      "userId": 29,
+      "totalPower": 31913818
+    },
+    {
+      "userId": 5,
+      "totalPower": 34600719
+    },
+    {
+      "userId": 27,
+      "totalPower": 36225591
+    },
+    {
+      "userId": 25,
+      "totalPower": 36550478
+    },
+    {
+      "userId": 23,
+      "totalPower": 37459226
+    },
+    {
+      "userId": 18,
+      "totalPower": 37794836
+    },
+    {
+      "userId": 19,
+      "totalPower": 38739471
+    },
+    {
+      "userId": 30,
+      "totalPower": 39123206
+    },
+    {
+      "userId": 2,
+      "totalPower": 39352126
+    },
+    {
+      "userId": 19,
+      "totalPower": 40205897
+    },
+    {
+      "userId": 19,
+      "totalPower": 40652983
+    },
+    {
+      "userId": 3,
+      "totalPower": 42575736
+    },
+    {
+      "userId": 9,
+      "totalPower": 42625986
+    },
+    {
+      "userId": 28,
+      "totalPower": 47536978
+    },
+    {
+      "userId": 17,
+      "totalPower": 49063784
+    },
+    {
+      "userId": 15,
+      "totalPower": 49362627
+    },
+    {
+      "userId": 12,
+      "totalPower": 50331173
+    },
+    {
+      "userId": 17,
+      "totalPower": 51760825
+    },
+    {
+      "userId": 6,
+      "totalPower": 52423037
+    },
+    {
+      "userId": 1,
+      "totalPower": 61131429
+    },
+    {
+      "userId": 23,
+      "totalPower": 63685474
+    },
+    {
+      "userId": 12,
+      "totalPower": 64280056
+    },
+    {
+      "userId": 30,
+      "totalPower": 66430846
+    },
+    {
+      "userId": 29,
+      "totalPower": 90163386
+    },
+    {
+      "userId": 19,
+      "totalPower": 90202726
+    },
+    {
+      "userId": 15,
+      "totalPower": 91919736
+    },
+    {
+      "userId": 5,
+      "totalPower": 93798247
+    },
+    {
+      "userId": 5,
+      "totalPower": 95397916
+    },
+    {
+      "userId": 16,
+      "totalPower": 97757352
+    },
+    {
+      "userId": 9,
+      "totalPower": 99930046
+    },
+    {
+      "userId": 29,
+      "totalPower": 101462979
+    },
+    {
+      "userId": 28,
+      "totalPower": 102077192
+    },
+    {
+      "userId": 25,
+      "totalPower": 103187479
+    },
+    {
+      "userId": 0,
+      "totalPower": 104904244
+    },
+    {
+      "userId": 6,
+      "totalPower": 106566572
+    },
+    {
+      "userId": 10,
+      "totalPower": 107516311
+    },
+    {
+      "userId": 6,
+      "totalPower": 107749365
+    },
+    {
+      "userId": 14,
+      "totalPower": 107856075
+    },
+    {
+      "userId": 18,
+      "totalPower": 108106822
+    },
+    {
+      "userId": 30,
+      "totalPower": 108405154
+    },
+    {
+      "userId": 27,
+      "totalPower": 108692710
+    },
+    {
+      "userId": 17,
+      "totalPower": 109029326
+    },
+    {
+      "userId": 20,
+      "totalPower": 109060344
+    },
+    {
+      "userId": 9,
+      "totalPower": 109549539
+    },
+    {
+      "userId": 7,
+      "totalPower": 109994609
+    },
+    {
+      "userId": 4,
+      "totalPower": 110088837
+    },
+    {
+      "userId": 30,
+      "totalPower": 110380423
+    },
+    {
+      "userId": 25,
+      "totalPower": 110391225
+    },
+    {
+      "userId": 22,
+      "totalPower": 110919625
+    },
+    {
+      "userId": 26,
+      "totalPower": 111348269
+    },
+    {
+      "userId": 21,
+      "totalPower": 111390972
+    },
+    {
+      "userId": 26,
+      "totalPower": 111484563
+    },
+    {
+      "userId": 5,
+      "totalPower": 112004032
+    },
+    {
+      "userId": 2,
+      "totalPower": 112024719
+    },
+    {
+      "userId": 15,
+      "totalPower": 112584018
+    },
+    {
+      "userId": 10,
+      "totalPower": 113324380
+    },
+    {
+      "userId": 16,
+      "totalPower": 113616116
+    },
+    {
+      "userId": 10,
+      "totalPower": 114085863
+    },
+    {
+      "userId": 16,
+      "totalPower": 114690146
+    },
+    {
+      "userId": 1,
+      "totalPower": 116310632
+    },
+    {
+      "userId": 8,
+      "totalPower": 117784905
+    },
+    {
+      "userId": 24,
+      "totalPower": 118718449
+    },
+    {
+      "userId": 25,
+      "totalPower": 119619305
+    },
+    {
+      "userId": 21,
+      "totalPower": 120359851
+    },
+    {
+      "userId": 30,
+      "totalPower": 121040709
+    },
+    {
+      "userId": 1,
+      "totalPower": 121465026
+    },
+    {
+      "userId": 29,
+      "totalPower": 122204014
+    },
+    {
+      "userId": 11,
+      "totalPower": 122253251
+    },
+    {
+      "userId": 13,
+      "totalPower": 122736122
+    },
+    {
+      "userId": 26,
+      "totalPower": 122884566
+    },
+    {
+      "userId": 22,
+      "totalPower": 123250671
+    },
+    {
+      "userId": 15,
+      "totalPower": 125968705
+    },
+    {
+      "userId": 24,
+      "totalPower": 127331980
+    },
+    {
+      "userId": 17,
+      "totalPower": 128117440
+    },
+    {
+      "userId": 4,
+      "totalPower": 128678069
+    },
+    {
+      "userId": 13,
+      "totalPower": 129598734
+    },
+    {
+      "userId": 10,
+      "totalPower": 131449235
+    },
+    {
+      "userId": 25,
+      "totalPower": 134920083
+    },
+    {
+      "userId": 8,
+      "totalPower": 135592993
+    },
+    {
+      "userId": 9,
+      "totalPower": 138123727
+    },
+    {
+      "userId": 9,
+      "totalPower": 141021620
+    },
+    {
+      "userId": 11,
+      "totalPower": 141559896
+    },
+    {
+      "userId": 3,
+      "totalPower": 145152983
+    },
+    {
+      "userId": 14,
+      "totalPower": 149077679
+    },
+    {
+      "userId": 20,
+      "totalPower": 152669258
+    },
+    {
+      "userId": 18,
+      "totalPower": 156249669
+    },
+    {
+      "userId": 1,
+      "totalPower": 195903732
+    }
+  ],
+  "bosses": {
+    "NAGATO": {
+      "enabled": true,
+      "ownerOnlyTest": false,
+      "userOpenEnabled": true,
+      "title": "월드 레이드",
+      "maxParticipants": 20,
+      "minParticipants": 1,
+      "lobbySeconds": 180,
+      "battleSeconds": 720,
+      "dailyEntries": 6,
+      "autoStartOnFull": true,
+      "showNicknames": true,
+      "showRepresentativeCard": true,
+      "showDamageLog": true,
+      "showPersonalDamage": true,
+      "showLiveRanking": true,
+      "rankingSize": 15,
+      "attackIntervalMs": 800,
+      "damageMultiplier": 1,
+      "criticalEnabled": true,
+      "criticalChance": 10,
+      "criticalMultiplier": 2,
+      "participationCoin": 3000000,
+      "clearCoin": 100000000000,
+      "rewardShards": 80,
+      "deckHpMultiplier": 12,
+      "bossAttackPower": 7000000,
+      "bossAttackIntervalMs": 25000,
+      "bossAttackVariance": 24,
+      "enrageEnabled": true,
+      "enrageHpPercent": 30,
+      "enrageMultiplier": 2,
+      "showBattleStage": true,
+      "showParticipantHp": true,
+      "scheduleMode": "SCHEDULED",
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        0
+      ],
+      "openTime": "12:00",
+      "closeTime": "14:00",
+      "entryCloseMinutes": 3,
+      "showOpenCountdown": true,
+      "ownerScheduleBypass": true,
+      "timeSlots": [
+        {
+          "id": "A",
+          "label": "1부",
+          "enabled": true,
+          "openTime": "12:00",
+          "closeTime": "14:00",
+          "entriesPerSlot": 3,
+          "bossId": 0
+        },
+        {
+          "id": "B",
+          "label": "2부",
+          "enabled": true,
+          "openTime": "20:30",
+          "closeTime": "22:00",
+          "entriesPerSlot": 3,
+          "bossId": 0
+        }
+      ],
+      "phase2Enabled": true,
+      "phase2StartHpPercent": 70,
+      "phase2EndHpPercent": 30,
+      "phase2ShieldPercent": 50,
+      "phase2BreakDamageMultiplier": 2,
+      "phase3EnrageEnabled": true,
+      "phase3EnrageMultiplier": 2,
+      "clearMysticEnergy": 3,
+      "rewards": {
+        "participation": [
+          {
+            "type": "COIN",
+            "amount": 3000000
+          }
+        ],
+        "clear": [
+          {
+            "type": "COIN",
+            "amount": 100000000000
+          },
+          {
+            "type": "CARD_SHARD",
+            "amount": 80
+          },
+          {
+            "type": "MASTER_STAR",
+            "amount": 100000
+          },
+          {
+            "type": "CORE_RAID_ENTRY_TICKET",
+            "amount": 1
+          }
+        ],
+        "damageMilestones": [
+          {
+            "damage": 5000000,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "damage": 15000000,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "damage": 30000000,
+            "rewards": [
+              {
+                "type": "CORE_RAID_ENTRY_TICKET",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "rankRewards": [
+          {
+            "from": 1,
+            "to": 1,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "from": 4,
+            "to": 10,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "rareDrops": [
+          {
+            "type": "CORE_RAID_ENTRY_TICKET",
+            "amount": 1,
+            "chance": 8
+          }
+        ],
+        "minionClear": [
+          {
+            "type": "COIN",
+            "amount": 2640000
+          },
+          {
+            "type": "MAGIC_CARD_PACK",
+            "amount": 1
+          }
+        ]
+      },
+      "bossProfile": {
+        "weekday": 1,
+        "dayLabel": "월",
+        "code": "NAGATO",
+        "name": "나가토",
+        "title": "천도의 지배자",
+        "accent": "#b77cff",
+        "powerRating": 5000000,
+        "maxHp": 1600000000,
+        "defenseRate": 65,
+        "sourceArt": "/assets/ui/project-v/monsters/weekly-raid-v1/nagato-source.jpg",
+        "battleSprite": "/assets/ui/project-v/monsters/weekly-raid-v1/nagato-sd-v2-768.webp",
+        "minionGuardRatio": 0.65,
+        "minions": [
+          {
+            "code": "PAIN_ANIMAL",
+            "name": "축생도 소환체",
+            "sprite": "/assets/responsive/project-v/monsters/hunt-030-black-ops-boss-sd-v1-768.webp",
+            "maxHp": 112000000,
+            "spawnAtHpPct": 1,
+            "hpPercent": 0.122,
+            "rewardType": "MAGIC_CARD_PACK"
+          },
+          {
+            "code": "PAIN_ASURA",
+            "name": "수라도 기갑체",
+            "sprite": "/assets/responsive/project-v/monsters/hunt-015-crimson-eye-boss-sd-v1-768.webp",
+            "maxHp": 128000000,
+            "spawnAtHpPct": 0.5529999999999999,
+            "hpPercent": 0.144,
+            "rewardType": "EQUIPMENT_SUPPLY_BOX"
+          }
+        ],
+        "ultimate": {
+          "code": "CELESTIAL_GRAVITY",
+          "name": "초신성 천도",
+          "everyAttacks": 3,
+          "multiplier": 1.95,
+          "atlas": "/assets/ui/project-v/fx/weekly-raid-v1/nagato-impact-atlas-v1.json",
+          "framePrefix": "nagato_"
+        }
+      }
+    },
+    "YORIICHI": {
+      "enabled": true,
+      "ownerOnlyTest": false,
+      "userOpenEnabled": true,
+      "title": "월드 레이드",
+      "maxParticipants": 20,
+      "minParticipants": 1,
+      "lobbySeconds": 180,
+      "battleSeconds": 720,
+      "dailyEntries": 6,
+      "autoStartOnFull": true,
+      "showNicknames": true,
+      "showRepresentativeCard": true,
+      "showDamageLog": true,
+      "showPersonalDamage": true,
+      "showLiveRanking": true,
+      "rankingSize": 15,
+      "attackIntervalMs": 800,
+      "damageMultiplier": 1,
+      "criticalEnabled": true,
+      "criticalChance": 10,
+      "criticalMultiplier": 2,
+      "participationCoin": 3400000,
+      "clearCoin": 100000000000,
+      "rewardShards": 80,
+      "deckHpMultiplier": 12,
+      "bossAttackPower": 7000000,
+      "bossAttackIntervalMs": 25000,
+      "bossAttackVariance": 24,
+      "enrageEnabled": true,
+      "enrageHpPercent": 30,
+      "enrageMultiplier": 2,
+      "showBattleStage": true,
+      "showParticipantHp": true,
+      "scheduleMode": "SCHEDULED",
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        0
+      ],
+      "openTime": "12:00",
+      "closeTime": "14:00",
+      "entryCloseMinutes": 3,
+      "showOpenCountdown": true,
+      "ownerScheduleBypass": true,
+      "timeSlots": [
+        {
+          "id": "A",
+          "label": "1부",
+          "enabled": true,
+          "openTime": "12:00",
+          "closeTime": "14:00",
+          "entriesPerSlot": 3,
+          "bossId": 0
+        },
+        {
+          "id": "B",
+          "label": "2부",
+          "enabled": true,
+          "openTime": "20:30",
+          "closeTime": "22:00",
+          "entriesPerSlot": 3,
+          "bossId": 0
+        }
+      ],
+      "phase2Enabled": true,
+      "phase2StartHpPercent": 70,
+      "phase2EndHpPercent": 30,
+      "phase2ShieldPercent": 50,
+      "phase2BreakDamageMultiplier": 2,
+      "phase3EnrageEnabled": true,
+      "phase3EnrageMultiplier": 2,
+      "clearMysticEnergy": 3,
+      "rewards": {
+        "participation": [
+          {
+            "type": "COIN",
+            "amount": 3400000
+          }
+        ],
+        "clear": [
+          {
+            "type": "COIN",
+            "amount": 100000000000
+          },
+          {
+            "type": "CARD_SHARD",
+            "amount": 80
+          },
+          {
+            "type": "MASTER_STAR",
+            "amount": 100000
+          },
+          {
+            "type": "CORE_RAID_ENTRY_TICKET",
+            "amount": 1
+          }
+        ],
+        "damageMilestones": [
+          {
+            "damage": 5000000,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "damage": 15000000,
+            "rewards": [
+              {
+                "type": "MASTER_STAR",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "damage": 30000000,
+            "rewards": [
+              {
+                "type": "CORE_RAID_ENTRY_TICKET",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "rankRewards": [
+          {
+            "from": 1,
+            "to": 1,
+            "rewards": [
+              {
+                "type": "MASTER_STAR",
+                "amount": 2
+              }
+            ]
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "rewards": [
+              {
+                "type": "MASTER_STAR",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "from": 4,
+            "to": 10,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "rareDrops": [
+          {
+            "type": "MAGIC_CARD_PACK",
+            "amount": 1,
+            "chance": 4
+          },
+          {
+            "type": "CORE_RAID_ENTRY_TICKET",
+            "amount": 1,
+            "chance": 8
+          }
+        ],
+        "minionClear": [
+          {
+            "type": "COIN",
+            "amount": 2880000
+          },
+          {
+            "type": "MASTER_STAR",
+            "amount": 1
+          }
+        ]
+      },
+      "bossProfile": {
+        "weekday": 2,
+        "dayLabel": "화",
+        "code": "YORIICHI",
+        "name": "요리이치",
+        "title": "태양의 검성",
+        "accent": "#ff9d4c",
+        "powerRating": 5000000,
+        "maxHp": 1750000000,
+        "defenseRate": 65,
+        "sourceArt": "/assets/ui/project-v/monsters/weekly-raid-v1/yoriichi-source.jpg",
+        "battleSprite": "/assets/ui/project-v/monsters/weekly-raid-v1/yoriichi-sd-v1-768.webp",
+        "minionGuardRatio": 0.65,
+        "minions": [
+          {
+            "code": "FLAME_DISCIPLE",
+            "name": "해의 검귀",
+            "sprite": "/assets/responsive/project-v/monsters/hunt-026-flame-pillar-boss-sd-v1-768.webp",
+            "maxHp": 122500000,
+            "spawnAtHpPct": 1,
+            "hpPercent": 0.125,
+            "rewardType": "MAGIC_CARD_PACK"
+          },
+          {
+            "code": "MOON_DISCIPLE",
+            "name": "달의 검귀",
+            "sprite": "/assets/responsive/project-v/monsters/hunt-031-moon-demon-boss-sd-v1-768.webp",
+            "maxHp": 140000000,
+            "spawnAtHpPct": 0.55,
+            "hpPercent": 0.151,
+            "rewardType": "MASTER_STAR"
+          }
+        ],
+        "ultimate": {
+          "code": "SUN_THIRTEENTH",
+          "name": "해의 호흡·십삼형",
+          "everyAttacks": 3,
+          "multiplier": 1.95,
+          "atlas": "/assets/ui/project-v/fx/weekly-raid-v1/yoriichi-impact-atlas-v1.json",
+          "framePrefix": "yoriichi_"
+        }
+      }
+    },
+    "ICHIGO": {
+      "enabled": true,
+      "ownerOnlyTest": false,
+      "userOpenEnabled": true,
+      "title": "월드 레이드",
+      "maxParticipants": 20,
+      "minParticipants": 1,
+      "lobbySeconds": 180,
+      "battleSeconds": 720,
+      "dailyEntries": 6,
+      "autoStartOnFull": true,
+      "showNicknames": true,
+      "showRepresentativeCard": true,
+      "showDamageLog": true,
+      "showPersonalDamage": true,
+      "showLiveRanking": true,
+      "rankingSize": 15,
+      "attackIntervalMs": 800,
+      "damageMultiplier": 1,
+      "criticalEnabled": true,
+      "criticalChance": 10,
+      "criticalMultiplier": 2,
+      "participationCoin": 3800000,
+      "clearCoin": 100000000000,
+      "rewardShards": 80,
+      "deckHpMultiplier": 12,
+      "bossAttackPower": 6000000,
+      "bossAttackIntervalMs": 25000,
+      "bossAttackVariance": 24,
+      "enrageEnabled": true,
+      "enrageHpPercent": 30,
+      "enrageMultiplier": 2,
+      "showBattleStage": true,
+      "showParticipantHp": true,
+      "scheduleMode": "SCHEDULED",
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        0
+      ],
+      "openTime": "12:00",
+      "closeTime": "14:00",
+      "entryCloseMinutes": 3,
+      "showOpenCountdown": true,
+      "ownerScheduleBypass": true,
+      "timeSlots": [
+        {
+          "id": "A",
+          "label": "1부",
+          "enabled": true,
+          "openTime": "12:00",
+          "closeTime": "14:00",
+          "entriesPerSlot": 3,
+          "bossId": 0
+        },
+        {
+          "id": "B",
+          "label": "2부",
+          "enabled": true,
+          "openTime": "20:30",
+          "closeTime": "22:00",
+          "entriesPerSlot": 3,
+          "bossId": 0
+        }
+      ],
+      "phase2Enabled": true,
+      "phase2StartHpPercent": 70,
+      "phase2EndHpPercent": 30,
+      "phase2ShieldPercent": 50,
+      "phase2BreakDamageMultiplier": 2,
+      "phase3EnrageEnabled": true,
+      "phase3EnrageMultiplier": 2,
+      "clearMysticEnergy": 3,
+      "rewards": {
+        "participation": [
+          {
+            "type": "COIN",
+            "amount": 3800000
+          }
+        ],
+        "clear": [
+          {
+            "type": "COIN",
+            "amount": 100000000000
+          },
+          {
+            "type": "CARD_SHARD",
+            "amount": 80
+          },
+          {
+            "type": "MASTER_STAR",
+            "amount": 100000
+          },
+          {
+            "type": "CORE_RAID_ENTRY_TICKET",
+            "amount": 2
+          }
+        ],
+        "damageMilestones": [
+          {
+            "damage": 5000000,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          },
+          {
+            "damage": 30000000,
+            "rewards": [
+              {
+                "type": "CORE_RAID_ENTRY_TICKET",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "rankRewards": [
+          {
+            "from": 4,
+            "to": 10,
+            "rewards": [
+              {
+                "type": "MAGIC_CARD_PACK",
+                "amount": 1
+              }
+            ]
+          }
+        ],
+        "rareDrops": [
+          {
+            "type": "MAGIC_CARD_PACK",
+            "amount": 1,
+            "chance": 4
+          },
+          {
+            "type": "CORE_RAID_ENTRY_TICKET",
+            "amount": 1,
+            "chance": 8
+          }
+        ],
+        "minionClear": [
+          {
+            "type": "COIN",
+            "amount": 3120000
+          }
+        ]
+      },
+      "bossProfile": {
+        "weekday": 3,
+        "dayLabel": "수",
+        "code": "ICHIGO",
+        "name": "이치고",
+        "title": "검은 월아",
+        "accent": "#ff596f",
+        "powerRating": 5000000,
+        "maxHp": 1900000000,
+        "defenseRate": 65,
+        "sourceArt": "/assets/ui/project-v/monsters/weekly-raid-v1/ichigo-source.jpg",
+        "battleSprite": "/assets/ui/project-v/monsters/weekly-raid-v1/ichigo-sd-v1-768.webp",
+        "minionGuardRatio": 0.65,
+        "minions": [
+          {
+            "code": "HOLLOW_REAPER",
+            "name": "호로우 사신",
+            "sprite": "/assets/responsive/project-v/monsters/tower-027-moon-wraith-sd-v1-768.webp",
+            "maxHp": 133000000,
+            "spawnAtHpPct": 1,
+            "hpPercent": 0.127,
+            "rewardType": "MAGIC_CARD_PACK"
+          },
+          {
+            "code": "SOUL_CAPTAIN",
+            "name": "영혼 대장",
+            "sprite": "/assets/responsive/project-v/monsters/hunt-029-flower-captain-boss-sd-v1-768.webp",
+            "maxHp": 152000000,
+            "spawnAtHpPct": 0.55,
+            "hpPercent": 0.152,
+            "rewardType": ""
+          }
+        ],
+        "ultimate": {
+          "code": "MUGETSU",
+          "name": "무월·검은 월아",
+          "everyAttacks": 3,
+          "multiplier": 1.95,
+          "atlas": "/assets/ui/project-v/fx/weekly-raid-v1/ichigo-impact-atlas-v1.json",
+          "framePrefix": "ichigo_"
+        }
+      }
+    }
+  },
+  "cmsHashes": {
+    "raid_settings_v1": "147af5a85a01712d0b26bb2b3b8ceb684986a2e52eef129a8dc4c6cabbfe4cde",
+    "raid_weekly_boss_settings_v2141": "5eb01fa2bceafe370c1c85d9934b42bb2cf8a338548cb5a3f5dda0eae5c0b9bc"
+  }
+}

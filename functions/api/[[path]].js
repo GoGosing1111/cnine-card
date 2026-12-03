@@ -1505,22 +1505,28 @@ async function raidParticipantDisplayDataV1311(env,{instanceId,participants,uniq
 }
 
 async function cancelRaidForInsufficientPlayers(env,instance,participants){
-  const existing=await env.DB.prepare('SELECT status FROM raid_room_cancellations WHERE instance_id=?').bind(instance.id).first();
-  if(existing?.status==='COMPLETED')return;
-  if(!existing)await env.DB.prepare("INSERT OR IGNORE INTO raid_room_cancellations(instance_id,reason,status) VALUES(?,'MIN_PARTICIPANTS','PENDING')").bind(instance.id).run();
   const opener=await env.DB.prepare("SELECT user_id AS userId,cost FROM raid_open_requests WHERE instance_id=? AND status='COMPLETED' ORDER BY created_at LIMIT 1").bind(instance.id).first();
   const dateKey=kstDateKey(Date.parse(instance.created_at||Date.now()));
-  const statements=[env.DB.prepare("UPDATE raid_instances SET status='ENDED',ends_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='LOBBY'").bind(instance.id)];
-  for(const row of participants){
-    statements.push(env.DB.prepare("INSERT OR IGNORE INTO raid_daily_entry_restores(user_id,entry_date,instance_id,reason) VALUES(?,?,?,'MIN_PARTICIPANTS')").bind(row.user_id,dateKey,instance.id));
-  }
+  // CANCELLING exists only inside this transaction. Concurrent polls cannot refund the same lobby twice.
+  const cancelling="EXISTS(SELECT 1 FROM raid_instances WHERE id=? AND status='CANCELLING')";
+  const statements=[
+    env.DB.prepare("UPDATE raid_instances SET status='CANCELLING' WHERE id=? AND status='LOBBY'").bind(instance.id),
+    env.DB.prepare(`INSERT OR IGNORE INTO raid_daily_entry_restores(user_id,entry_date,instance_id,reason)
+      SELECT user_id,?,instance_id,'MIN_PARTICIPANTS' FROM raid_participants
+      WHERE instance_id=? AND COALESCE(is_active,1)=1 AND ${cancelling}`).bind(dateKey,instance.id,instance.id)
+  ];
   const refund=Math.max(0,Number(opener?.cost||0));
   if(opener?.userId&&refund>0){
-    statements.push(env.DB.prepare('UPDATE users SET coin=coin+CAST(? AS BIGINT) WHERE id=?').bind(refund,opener.userId));
-    statements.push(env.DB.prepare("INSERT INTO coin_logs(user_id,change_amount,balance_after,reason) SELECT id,?,coin,'RAID_OPEN_REFUND' FROM users WHERE id=?").bind(refund,opener.userId));
+    statements.push(env.DB.prepare(`UPDATE users SET coin=coin+CAST(? AS BIGINT) WHERE id=? AND ${cancelling}`).bind(refund,opener.userId,instance.id));
+    statements.push(env.DB.prepare(`INSERT INTO coin_logs(user_id,change_amount,balance_after,reason) SELECT id,?,coin,'RAID_OPEN_REFUND' FROM users WHERE id=? AND ${cancelling}`).bind(refund,opener.userId,instance.id));
   }
-  statements.push(env.DB.prepare("UPDATE raid_room_cancellations SET status='COMPLETED',refund_user_id=?,refund_coin=?,restored_entries=?,updated_at=CURRENT_TIMESTAMP WHERE instance_id=?").bind(opener?.userId||null,refund,participants.length,instance.id));
-  await env.DB.batch(statements);
+  statements.push(
+    env.DB.prepare(`INSERT INTO raid_room_cancellations(instance_id,reason,status,refund_user_id,refund_coin,restored_entries)
+      SELECT id,'MIN_PARTICIPANTS','COMPLETED',?,?,? FROM raid_instances WHERE id=? AND status='CANCELLING'`).bind(opener?.userId||null,refund,participants.length,instance.id),
+    env.DB.prepare("UPDATE raid_instances SET status='ENDED',ends_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='CANCELLING'").bind(instance.id)
+  );
+  const results=await env.DB.batch(statements);
+  return Number(results.at(-1)?.meta?.changes)===1;
 }
 
 function raidCombatSnapshot(participants,instance,cfg,nowMs=Date.now()){return raidCombatSnapshotV1293(participants,instance,cfg,nowMs);}
@@ -1546,10 +1552,8 @@ async function refreshRaidForOwner(env,instance,cfg){
   const now=Date.now(),startMs=instance.starts_at?Date.parse(instance.starts_at):0,endMs=instance.ends_at?Date.parse(instance.ends_at):0;
   if(instance.status==='LOBBY'&&startMs&&now>=startMs){
     const participants=(await env.DB.prepare(`SELECT rp.id,rp.user_id,rp.total_power,rp.total_damage,UPPER(TRIM(COALESCE(u.role,'USER'))) AS user_role FROM raid_participants rp JOIN users u ON u.id=rp.user_id WHERE rp.instance_id=? AND COALESCE(rp.is_active,1)=1`).bind(instance.id).all()).results;
-    // OWNER가 실제 참가한 방은 접근 모드와 관계없이 운영 테스트가 가능해야 한다.
-    // 일반 유저만 참가한 공개 방에는 기존 최소 참가 인원 규칙을 그대로 적용한다.
-    const ownerParticipantPresent=participants.some(row=>String(row.user_role||'').trim().toUpperCase()==='OWNER');
-    const effectiveMinParticipants=ownerParticipantPresent?1:Number(cfg.minParticipants||1);
+    const ownerTest=cfg.ownerOnlyTest===true&&participants.some(row=>row.user_role==='OWNER');
+    const effectiveMinParticipants=ownerTest?1:Number(cfg.minParticipants||1);
     if(participants.length>=effectiveMinParticipants){
       const startWrites=participants.filter(row=>Number(row.total_damage||0)<=0).map(row=>env.DB.prepare('UPDATE raid_participants SET total_damage=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND COALESCE(total_damage,0)<=0').bind(raidProjectedDamage(row.total_power,cfg),row.id));
       startWrites.push(env.DB.prepare("UPDATE raid_instances SET status='BATTLE',current_hp=?,participant_count=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='LOBBY'").bind(Math.max(0,Number(instance.max_hp||0)),participants.length,instance.id));
@@ -1559,8 +1563,8 @@ async function refreshRaidForOwner(env,instance,cfg){
       if(Number(transitioned?.meta?.changes||0)!==1)return env.DB.prepare('SELECT * FROM raid_instances WHERE id=?').bind(instance.id).first();
       instance.status='BATTLE';instance.current_hp=Math.max(0,Number(instance.max_hp||0));instance.participant_count=participants.length;
     }else{
-      const cancelled=await env.DB.prepare("UPDATE raid_instances SET status='ENDED',ends_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='LOBBY'").bind(instance.id).run();
-      if(Number(cancelled?.meta?.changes||0)===1)await cancelRaidForInsufficientPlayers(env,instance,participants);
+      const cancelled=await cancelRaidForInsufficientPlayers(env,instance,participants);
+      if(!cancelled)return env.DB.prepare('SELECT * FROM raid_instances WHERE id=?').bind(instance.id).first();
       instance.status='ENDED';instance.ends_at=new Date().toISOString();
     }
   }
