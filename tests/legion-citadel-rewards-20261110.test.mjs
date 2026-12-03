@@ -59,7 +59,7 @@ test('RC display boosts its owner’s numbered unique equipment rolls at all fou
  const home={...emptyHideout(),level:4,rooms:['main']};home.facilities.armory=2;
  await saveMeta(f,HIDEOUT_KEY(1),home);
  const [armory,teammate]=await citadelLoot(f.env,users);
- for(const [i,extra] of [5,10,20,30].entries()){
+ for(const [i,extra] of [10,20,30,40].entries()){
   home.facilities['rc-car-display']=i+1;await saveMeta(f,HIDEOUT_KEY(1),home);
   const [owner,other]=await citadelLoot(f.env,users);
   for(const [tier,base] of teammate.unique.entries()){

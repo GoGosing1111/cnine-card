@@ -222,7 +222,9 @@ test('RC display preserves old stock, unlocks one tier per residence and charges
  home=hideoutState(home);
  assert.equal(home.facilities[target],0);assert.equal(home.parts.RC_SERVO,0);
  home.parts={...Object.fromEntries(Object.keys(home.parts).map(code=>[code,100000])),RC_SERVO:10};
- for(const [index,bonus] of [5,10,20,30].entries()){
+ const tierBonuses=[10,20,30,40];
+ assert.deepEqual(publicHideout(home).facilities.find(f=>f.code===target).levelBonuses,tierBonuses);
+ for(const [index,bonus] of tierBonuses.entries()){
   const upgrade=()=>changeHideout(home,'upgrade',{target,revision:home.revision});
   assert.throws(upgrade,/은신처 레벨/);
   home=changeHideout(home,'upgrade',{target:'room',revision:home.revision});
