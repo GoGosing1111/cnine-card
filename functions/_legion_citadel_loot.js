@@ -185,7 +185,8 @@ export async function citadelLoot(env,users,drops=defaultCitadelPolicy().drops,t
  const {normalPercent,elitePercent,bossPercent,bossMultiplier}=drops;
  return bonuses.map(({totals,hideout},i)=>{
   const {coinPercent,dropPercent}=totals;
-  const uniqueBase=tier10?ascendantBossPercent(tier10.expectedRuns,miracle,dropPercent+(hideout?.mercenaryEquipmentPercent||0))*uniqueScale:0;
+  const uniqueBonus=dropPercent+(hideout?.mercenaryEquipmentPercent||0)+(hideout?.uniqueEquipmentPercent||0);
+  const uniqueBase=tier10?ascendantBossPercent(tier10.expectedRuns,miracle,uniqueBonus)*uniqueScale:0;
   const {revision,cap,referenceUnits,multiplier}=createLegionCoins('coast','calamity',{bonusPercent:coinPercent});
   return {...parties[i],...(resourceMultiplier?{resourceMultiplier,challengerResourceCodes}:{}),itemMultiplier,supplyDropMultiplier:miracle===100?2:1,rates:{normalPercent,elitePercent,bossPercent,bossMultiplier},
    calamity:regions.length?calamityPartyDrops(regions,calamity,ascendant,gear,material(stoneRow),(base,item)=>legionDropPercent(base,miracle,dropPercent+(item?.type==='EQUIPMENT'?(hideout?.mercenaryEquipmentPercent||0):0)),itemMultiplier,tuningParts):null,

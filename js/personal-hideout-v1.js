@@ -104,7 +104,7 @@
   const label=f.name+(p.kind==='facility'?' · Lv.'+data.state.facilities[p.code]:p.code==='trophy'?' · '+trophyCodes(p).filter(Boolean).length+'/6':'');
   return '<button type="button" class="ph-prop ph-prop-'+esc(p.code)+(selected===p.id?' selected':'')+'" data-ph-prop="'+esc(p.id)+'" style="'+placementStyle(p)+'" aria-label="'+esc(label)+'" aria-pressed="'+(selected===p.id)+'"><span class="ph-prop-art" style="transform:scaleX('+(p.flipped?-1:1)+')">'+(p.code==='trophy'?cabinetArt(p):'<img src="'+esc(data.skins?.find(s=>s.code===p.skin)?.image||f.image)+'" draggable="false" alt="">')+'</span><span class="ph-prop-label">'+esc(label)+'</span></button>';
  }
- function benefitsHtml(){const b=data.benefits;return '<dl class="ph-benefits"><div><dt>군단 행동력</dt><dd>+'+b.legionEnergy+'</dd></div><div><dt>파티 행동력</dt><dd>+'+b.partyEnergy+'</dd></div><div><dt>용병 장비 드랍</dt><dd>+'+b.mercenaryEquipmentPercent+'%</dd></div><div><dt>카드 고등급 가중치</dt><dd>+'+b.cardWeightPercent+'%</dd></div></dl>';}
+ function benefitsHtml(){const b=data.benefits;return '<dl class="ph-benefits"><div><dt>군단 행동력</dt><dd>+'+b.legionEnergy+'</dd></div><div><dt>파티 행동력</dt><dd>+'+b.partyEnergy+'</dd></div><div><dt>용병 장비 드랍</dt><dd>+'+b.mercenaryEquipmentPercent+'%</dd></div><div><dt>유니크 추가 드랍률</dt><dd>+'+(b.uniqueEquipmentPercent??0)+'%</dd></div><div><dt>카드 고등급 가중치</dt><dd>+'+b.cardWeightPercent+'%</dd></div></dl>';}
  function skinHtml(p){
   const skin=data.skins?.find(s=>s.target===p.code);if(!skin)return '';
   const owned=data.state.unlockedSkins?.includes(skin.code),equipped=p.skin===skin.code;
@@ -119,12 +119,14 @@
   return '<section class="ph-selected ph-panel"><h3>'+esc(f.name)+'</h3><label>배치 공간<select data-ph-room-select '+(!editing?'disabled':'')+'>'+data.state.rooms.map(r=>'<option value="'+r+'" '+(p.room===r?'selected':'')+'>'+esc(data.rooms.find(v=>v.code===r).name)+'</option>').join('')+'<option value="storage" '+(p.room===null?'selected':'')+'>보관함</option></select></label><div class="ph-actions">'+button('flip','방향 전환','',!editing)+button('target',targeting?'방에서 위치 선택':'위치 지정','aria-pressed="'+targeting+'"',!editing)+button('store',p.room===null?'현재 방에 꺼내기':'보관하기','',!editing)+(p.code==='trophy'?button('trophies','진열장 크게 보기','',dirty):'')+'</div><p class="ph-help">가구를 끌거나 방향키로 배치합니다. 빈 공간을 끌면 화면이 이동합니다.</p>'+skinHtml(p)+'</section>';
  }
  function facilityHtml(f){
-  const title=!f.cost?'최대 레벨':f.level===0?'시설 설치':'시설 업그레이드';
-  const disabled=!allowed(f.cost)||coinShort(f.coinCost)||f.level>=data.facilityMaximum||dirty;
+  const locked=f.level>=(f.availableLevel??data.facilityMaximum);
+  const title=!f.cost?'최대 레벨':locked&&f.levelBonuses?data.stages[f.level].name+'에서 개방':f.level===0?'시설 설치':'시설 업그레이드';
+  const disabled=!allowed(f.cost)||coinShort(f.coinCost)||locked||dirty;
+  const tiers=f.levelBonuses?.map((value,i)=>'Lv.'+(i+1)+' +'+value+'%').join(' · ');
   return `<article class="ph-panel ph-facility">
    <div class="ph-facility-head"><img src="${esc(f.image)}" width="84" height="84" loading="lazy" decoding="async" alt="">
     <div><h3>${esc(f.name)} <small>Lv.${f.level}</small></h3><p>${esc(f.description)}</p>
-     <strong>${esc(f.effect)} ${f.code==='workbench'?'-':'+'}${f.level*f.step}${f.unit}</strong></div>
+     <strong>${esc(f.effect)} ${f.code==='workbench'?'-':'+'}${f.effectValue??f.level*f.step}${f.unit}</strong>${tiers?'<p>'+esc(tiers)+'</p>':''}</div>
    </div>
    ${costHtml(f.cost,f.coinCost)}
    ${button('upgrade',title,'data-target="'+f.code+'"',disabled)}
@@ -172,7 +174,7 @@
   }
   if(tab==='facilities')return residenceUpgradeHtml()+data.facilities.map(facilityHtml).join('');
   if(tab==='decor')return '<p class="ph-help">가구를 추가 제작해 자유롭게 꾸미세요. 장식 복제와 위치 변경은 시설 혜택을 중복시키지 않습니다.</p>'+data.decor.filter(f=>!f.defense).map(f=>'<article class="ph-panel ph-facility"><div class="ph-facility-head"><img src="'+esc(f.image)+'" width="84" height="84" loading="lazy" decoding="async" alt=""><h3>'+esc(f.name)+'</h3></div>'+costHtml(f.cost)+button('decorate','추가 제작','data-item="'+f.code+'"',!data.state.level||!allowed(f.cost)||dirty||draft.filter(p=>p.kind==='decor').length>=114)+'</article>').join('')+'<h3>보관한 가구</h3><div class="ph-storage">'+draft.filter(p=>p.room===null).map(p=>button('select',definition(p)?.name||p.code,'data-id="'+esc(p.id)+'"')).join('')+'</div>';
-  if(tab==='rooms')return '<p class="ph-help">새 구역이 집 옆으로 이어집니다. 이동하면서 구역마다 꾸밀 수 있습니다. 시설 6개와 장식 114개를 보관·배치할 수 있습니다.</p>'+data.rooms.map(r=>'<article class="ph-panel"><h3>'+esc(r.name)+'</h3><p>은신처 Lv.'+r.requiredLevel+'부터 확장 가능</p>'+costHtml(r.cost)+button('expand',data.state.rooms.includes(r.code)?'개방 완료':'공간 확장','data-room="'+r.code+'"',data.state.rooms.includes(r.code)||data.state.level<r.requiredLevel||!allowed(r.cost)||dirty)+'</article>').join('');
+  if(tab==='rooms')return '<p class="ph-help">새 구역이 집 옆으로 이어집니다. 이동하면서 구역마다 꾸밀 수 있습니다. 시설 '+data.facilities.length+'개와 장식 114개를 보관·배치할 수 있습니다.</p>'+data.rooms.map(r=>'<article class="ph-panel"><h3>'+esc(r.name)+'</h3><p>은신처 Lv.'+r.requiredLevel+'부터 확장 가능</p>'+costHtml(r.cost)+button('expand',data.state.rooms.includes(r.code)?'개방 완료':'공간 확장','data-room="'+r.code+'"',data.state.rooms.includes(r.code)||data.state.level<r.requiredLevel||!allowed(r.cost)||dirty)+'</article>').join('');
   const stand=draft.find(p=>p.id===selected&&p.code==='trophy');
   return '<p class="ph-help">'+(stand?'선택한 칸: '+slotNames[selectedSlot]+'. 보유 트로피를 놓으세요.':'방의 대형 트로피 진열장을 먼저 선택하세요. 가구·장식에서 제작할 수 있습니다.')+' 트로피 소유권과 기존 효과는 그대로 유지됩니다.</p>'+(trophies===null?button('load-trophies','보유 트로피 불러오기'):trophies.length?'<div class="ph-trophy-list">'+trophies.map(t=>'<article class="ph-panel"><img src="'+esc(t.image)+'" width="120" height="120" alt="" loading="lazy"><h3>'+esc(t.name)+'</h3><p>'+n(t.count)+'개 보유</p>'+button('trophy','진열하기','data-trophy="'+esc(t.code)+'"',!stand||dirty||trophyAvailable(t,stand)<1)+'</article>').join('')+'</div>':'<p>아직 진열할 트로피가 없습니다. 업적과 시즌 보상으로 획득할 수 있습니다.</p>')+(stand?button('trophy','선택한 칸 비우기','data-trophy=""',dirty):'');
  }

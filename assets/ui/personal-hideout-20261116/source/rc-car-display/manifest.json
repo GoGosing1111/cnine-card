@@ -1,0 +1,69 @@
+{
+  "generator": "OpenAI ImageGen",
+  "inputs": [
+    {
+      "file": "rc-car-display-atlas.png",
+      "prompt": "Use case: stylized-concept. Production transparent furniture sprite atlas for a Korean mercenary RPG hideout. One modular RC race-car display cabinet, supplied as FOUR interlocking horizontal single-car showcase modules, exploded vertically into four separated rows for a game asset builder. Portrait 2:3 or square canvas. Every module is the SAME width and height (wide aspect 3.6:1), centered on the same vertical axis, fully visible, with generous zero-alpha horizontal gutters between rows, and clear outside margins. Each module is a freestanding opaque navy-gray steel open-front shadowbox with a straight flat top, identical square brushed metal sides and base lip, subtle warm-white interior light, dark solid backing and just one large recognizable RC car seen exactly in SIDE PROFILE with two chunky wheels facing left. From top row to bottom: vermilion red off-road racing buggy with visible coilovers and whip aerial; yellow rally hatch with dark diagonal stripes; teal drift coupe with a white stripe and spoiler; pearl white and violet prototype racing car. Collector scale models, visible small radio receivers or aerials, restrained industrial craftsmanship. All horizontal shelf edges horizontal; absolute head-on front elevation of rack, orthographic, no visible side planes, absolutely no isometric perspective. Identical modules can stack flat without legs, narrow steel frame and iconic color silhouettes easily read in a small mobile game sprite. Actual transparent alpha outside each case and between rows, no floor or drop shadows, fully opaque case backs inside. No text, no emblems, no logos, no lettering, no numbers, no UI, no watermark."
+    },
+    {
+      "file": "precision-rc-servo.png",
+      "prompt": "Use case: stylized-concept. A single production inventory icon for a Korean sci-fi mercenary RPG: a rare precision metal-gear steering servo for a miniature RC racing car. One compact indigo-anodized rectangular servo housing with two small mounting ears, a distinct machined brass output horn on a circular brass toothed shaft, three connected short twisted lead wires ending in a small black three-pin RC connector, integrated as a single clear silhouette. Close three-quarter product view, softly painted realistic brushed metal and satin finish, warm edge highlights, crisp bold shapes that remain recognizable at 48px, centered square canvas, fills ~82% of frame. Actual transparent background outside the item, no drop shadow, no card/frame, no glow cloud, no text, numbers, logos or watermark."
+    }
+  ],
+  "furniture": {
+    "source": "rc-car-display-atlas.png",
+    "frames": [
+      [
+        173,
+        22,
+        910,
+        299
+      ],
+      [
+        173,
+        340,
+        910,
+        294
+      ],
+      [
+        173,
+        652,
+        910,
+        291
+      ],
+      [
+        173,
+        962,
+        910,
+        282
+      ]
+    ],
+    "frameFormat": [
+      "left",
+      "top",
+      "width",
+      "height"
+    ],
+    "moduleSize": [
+      480,
+      154
+    ],
+    "verticalOverlap": 2,
+    "stackOrder": "Add each new shelf above the previous car.",
+    "outputs": [
+      "furniture-rc-car-display-1.webp",
+      "furniture-rc-car-display-2.webp",
+      "furniture-rc-car-display-3.webp",
+      "furniture-rc-car-display-4.webp"
+    ]
+  },
+  "part": {
+    "source": "precision-rc-servo.png",
+    "output": "part-rc-servo.webp",
+    "size": [
+      160,
+      160
+    ],
+    "padding": 4
+  }
+}

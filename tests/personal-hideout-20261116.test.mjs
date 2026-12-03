@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {SeasonSQLiteDB} from './helpers/season-s1-db.mjs';
 import {__postgresCompatTest} from '../functions/_postgres_d1_compat.js';
-import {emptyHideout,HIDEOUT_KEY,HIDEOUT_FURNITURE,HIDEOUT_STOCK_LIMITS,changeHideout,hideoutBenefits,hideoutCardRates,hideoutAward,hideoutDailyAward,hideoutCost,hideoutState,publicHideout} from '../shared/personal-hideout-v1.mjs';
+import {emptyHideout,HIDEOUT_KEY,HIDEOUT_FURNITURE,HIDEOUT_STOCK_LIMITS,changeHideout,hideoutBenefits,hideoutCardRates,hideoutAward,hideoutDailyAward,hideoutCost,hideoutState,publicHideout,raidResidenceSnapshot} from '../shared/personal-hideout-v1.mjs';
 import {hideoutPartyEnergy} from '../shared/personal-hideout-energy-v1.mjs';
 import {LEGION_RECOVERY_EVENT} from '../shared/legion-hunt-energy-v1.mjs';
 import {hideoutAwardStatements,mutateHideout,readHideout,handlePersonalHideout} from '../functions/_personal_hideout.js';
@@ -51,7 +51,7 @@ test('free unlock, level-gated facilities and rooms, independent decorative copi
  let s=changeHideout(funded(),'upgrade',{revision:0,target:'room'});
  assert.equal(hideoutBenefits(s).legionEnergy,1);assert.equal(hideoutBenefits(s).partyEnergy,1);
  for(const target of ['workbench','fridge','garage','armory','sofa','lamp'])s=changeHideout(s,'upgrade',{revision:s.revision,target});
- assert.deepEqual(hideoutBenefits(s),{unlocked:true,level:1,legionEnergy:2,partyEnergy:2,mercenaryEquipmentPercent:5,cardWeightPercent:2,coinPercent:2,materialDiscountPercent:3});
+ assert.deepEqual(hideoutBenefits(s),{unlocked:true,level:1,legionEnergy:2,partyEnergy:2,mercenaryEquipmentPercent:5,uniqueEquipmentPercent:0,cardWeightPercent:2,coinPercent:2,materialDiscountPercent:3});
  assert.throws(()=>changeHideout(s,'upgrade',{revision:s.revision,target:'fridge'}),/레벨/);
  assert.throws(()=>changeHideout(s,'expand',{revision:s.revision,room:'gallery'}),/레벨/);
  const before={...s.parts},cost=hideoutCost(s,'room');s=changeHideout(s,'upgrade',{revision:s.revision,target:'room'});assert.equal(before.STEEL-s.parts.STEEL,cost.STEEL);
@@ -67,7 +67,7 @@ test('free unlock, level-gated facilities and rooms, independent decorative copi
  assert.throws(()=>changeHideout(s,'arrange',{revision:s.revision,placements:[]}),/전체/);
  assert.throws(()=>changeHideout(s,'upgrade',{revision:0,target:'room'}),/갱신/);
 });
-test('all six facility tracks and three residence upgrades expose exact coin prices',()=>{
+test('facility tracks and three residence upgrades expose exact coin prices',()=>{
  let state=funded();
  for(const cost of ['0','1000000000000000','5000000000000000','10000000000000000']){
   assert.equal(publicHideout(state).roomCoinCost,cost);
@@ -75,7 +75,9 @@ test('all six facility tracks and three residence upgrades expose exact coin pri
  }
  assert.equal(publicHideout(state).roomCoinCost,null);
  for(const {code} of HIDEOUT_FURNITURE){
-  for(const cost of ['1000000000000000','2500000000000000','5000000000000000','7500000000000000','10000000000000000']){
+  state.parts=Object.fromEntries(Object.keys(state.parts).map(code=>[code,100000]));
+  const prices=['1000000000000000','2500000000000000','5000000000000000','7500000000000000','10000000000000000'];
+  for(const cost of prices.slice(0,code==='rc-car-display'?4:5)){
    assert.equal(publicHideout(state).facilities.find(f=>f.code===code).coinCost,cost);
    state=changeHideout(state,'upgrade',{revision:state.revision,target:code});
   }
@@ -213,19 +215,70 @@ test('four residences expand continuous space while preserving furniture, trophi
  assert.throws(()=>hideoutState({...emptyHideout(),facilities:{workbench:1}}),/시설/);
 });
 
-test('core salvage rolls once per legion clear and three times independently per raid clear',()=>{
+test('RC display preserves old stock, unlocks one tier per residence and charges attainable recipes',()=>{
+ const target='rc-car-display',totals={};
+ let home=funded();
+ delete home.facilities[target];delete home.parts.RC_SERVO;
+ home=hideoutState(home);
+ assert.equal(home.facilities[target],0);assert.equal(home.parts.RC_SERVO,0);
+ home.parts={...Object.fromEntries(Object.keys(home.parts).map(code=>[code,100000])),RC_SERVO:10};
+ for(const [index,bonus] of [5,10,20,30].entries()){
+  const upgrade=()=>changeHideout(home,'upgrade',{target,revision:home.revision});
+  assert.throws(upgrade,/은신처 레벨/);
+  home=changeHideout(home,'upgrade',{target:'room',revision:home.revision});
+  const cost=hideoutCost(home,target),tier=index+1;
+  for(const [code,cap] of Object.entries(HIDEOUT_STOCK_LIMITS))assert.ok(cost[code]<=cap);
+  for(const [key,amount] of Object.entries(cost))totals[key]=(totals[key]??0)+amount;
+  const short=structuredClone(home);short.parts.RC_SERVO=cost.RC_SERVO-1;
+  assert.throws(()=>changeHideout(short,'upgrade',{target,revision:short.revision}),e=>e.code==='HIDEOUT_PARTS');
+  const before={...home.parts};
+  home=upgrade();for(const [code,n] of Object.entries(cost))assert.equal(before[code]-home.parts[code],n);
+  const dto=publicHideout(home),facility=dto.facilities.find(f=>f.code===target);
+  assert.equal(facility.effectValue,bonus);assert.equal(dto.benefits.uniqueEquipmentPercent,bonus);
+  assert.equal(home.placements.filter(p=>p.code===target).length,1);
+  assert.ok(facility.image.endsWith('furniture-rc-car-display-'+tier+'.webp'));
+  assert.equal(raidResidenceSnapshot(home).pieces.find(p=>p.code===target).art,facility.image.split('/').pop());
+ }
+ assert.deepEqual(totals,{STEEL:2880,WIRE:1700,CIRCUIT:30000,COOLANT:18000,DRIVE:12000,CORE:215,HOUSING_PLAN:177,STRUCTURE:63,ALLOY_PANEL:70,LEATHER_KIT:32,RC_SERVO:10});
+ assert.equal(home.parts.RC_SERVO,0);assert.equal(hideoutCost(home,target),null);
+ assert.throws(()=>changeHideout(home,'upgrade',{target,revision:home.revision}),/최대 레벨/);
+ assert.throws(()=>hideoutState({...home,facilities:{...home.facilities,[target]:5}}),/시설/);
+ home.facilities.workbench=5;home.facilities[target]=3;
+ assert.deepEqual(hideoutCost(home,target),{STEEL:884,WIRE:553,CIRCUIT:9775,COOLANT:6375,DRIVE:4250,CORE:85,HOUSING_PLAN:81,STRUCTURE:29,ALLOY_PANEL:28,LEATHER_KIT:17,RC_SERVO:4});
+});
+
+test('an existing fully furnished home has room for the seventh facility',()=>{
+ let home={...funded(),level:4,rooms:['main']};
+ for(const {code} of HIDEOUT_FURNITURE.filter(f=>f.code!=='rc-car-display'))home=changeHideout(home,'upgrade',{target:code,revision:home.revision});
+ const prop={kind:'decor',code:'safe',room:'main',x:500,y:800,flipped:false,trophyCode:null};
+ for(let i=0;i<114;i++)home.placements.push({...prop,id:'decor-'+i});
+ home=changeHideout(home,'upgrade',{target:'rc-car-display',revision:home.revision});
+ assert.equal(home.placements.length,121);assert.equal(home.placements.filter(p=>p.kind==='decor').length,114);
+});
+
+test('core and servo rolls are independent, including three raid core rolls and exactly one servo roll',()=>{
  const legion=event('legion','LEGION'),raid=event('raid','RAID');
  const failIfDrawn=()=>assert.fail('unexpected core draw');
- for(const e of [event('hunt'),{...legion,won:false},{...raid,won:false},{...legion,eligible:false},{...raid,seasonReplay:true},event('other','TOWER')])assert.equal(hideoutAward(e,failIfDrawn)?.CORE,undefined);
- let hits=0;
+ for(const e of [event('hunt','HUNT'),event('plunder','PLUNDER'),{...legion,won:false},{...raid,won:false},{...legion,eligible:false},{...raid,seasonReplay:true},event('other','TOWER')])assert.equal(hideoutAward(e,failIfDrawn)?.CORE,undefined);
+ let hits=0,servos=0;
  for(let ticket=0;ticket<10_000;ticket++){
   let calls=0;const gains=hideoutAward(legion,total=>{assert.equal(total,10_000);calls++;return ticket;});
-  assert.equal(calls,1);assert.equal(gains.CORE??0,ticket<175?1:0);hits+=gains.CORE??0;
+  assert.equal(calls,2);assert.equal(gains.CORE??0,ticket<175?1:0);hits+=gains.CORE??0;
+  assert.equal(gains.RC_SERVO??0,ticket<10?1:0);servos+=gains.RC_SERVO??0;
  }
- assert.equal(hits,175);
+ assert.equal(hits,175);assert.equal(servos,10);
  for(const [rolls,cores] of [[[175,9999,500],0],[[174,175,176],1],[[0,9999,174],2],[[174,174,174],3]]){
-  const tickets=[...rolls];const gains=hideoutAward(raid,()=>{assert(tickets.length);return tickets.shift();});
-  assert.equal(tickets.length,0);assert.deepEqual(gains,{CIRCUIT:6,COOLANT:4,DRIVE:4,...(cores?{CORE:cores}:{})});
+  for(const ticket of [9,10]){
+   const tickets=[...rolls,ticket];const gains=hideoutAward(raid,()=>{assert(tickets.length);return tickets.shift();});
+   assert.equal(tickets.length,0);assert.deepEqual(gains,{CIRCUIT:6,COOLANT:4,DRIVE:4,...(cores?{CORE:cores}:{}),...(ticket<10?{RC_SERVO:1}:{})});
+  }
+ }
+ for(const source of ['NIGHTMARE','APOCALYPSE','LEGION','RAID','TOWER']){
+  const e={...event('material',source),startedAt:Date.now()};
+  for(const [ticket,expected] of [[9,1],[10,0]]){
+   const pieces=source==='TOWER'?hideoutDailyAward(e,()=>ticket).gains:hideoutAward(e,()=>ticket);
+   assert.equal(pieces.RC_SERVO??0,expected);
+  }
  }
 });
 
@@ -237,10 +290,10 @@ for(const postgres of [false,true]){
    const e=event(id,'LEGION'),plan=hideoutAwardStatements(f.env,e,{randomInt:()=>first});
    await f.DB.batch(plan);
    const readReceipt=async()=>JSON.parse((await f.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(plan.hideoutReceipt).first()).value);
-   const receipt=await readReceipt();assert.equal(receipt.applied,true);assert.equal(receipt.gains.CORE??0,cores);
+   const receipt=await readReceipt();assert.equal(receipt.applied,true);assert.equal(receipt.gains.CORE??0,cores);assert.equal(receipt.gains.RC_SERVO??0,cores);
    await f.DB.batch(hideoutAwardStatements(f.env,e,{randomInt:()=>second}));assert.deepEqual(await readReceipt(),receipt);
   }
-  const saved=await f.state();assert.equal(saved.parts.CORE,1);assert.equal(saved.parts.STEEL,0);assert.equal(saved.parts.CIRCUIT,4);assert.equal(saved.revision,2);
+  const saved=await f.state();assert.equal(saved.parts.CORE,1);assert.equal(saved.parts.RC_SERVO,1);assert.equal(saved.parts.STEEL,0);assert.equal(saved.parts.CIRCUIT,4);assert.equal(saved.revision,2);
   assert(!Object.hasOwn(JSON.parse((await readHideout(f.env,7)).raw),'activityDates'));
  });
  test(engine+' all residence tiers can be built immediately from materials, with one debit per upgrade',async t=>{
@@ -267,6 +320,12 @@ for(const postgres of [false,true]){
    state=await f.state();assert.equal(state.parts.STEEL,result.state.parts.STEEL);
   }
   assert.equal(state.level,4);assert(!Object.hasOwn(JSON.parse((await readHideout(f.env,7)).raw),'activityDates'));
+ });
+ test(engine+' tower grants at most one servo roll on the first eligible victory each Korean date',async t=>{
+  const f=await fixture(t,postgres),start=Date.parse('2026-12-04T23:59:59+09:00');
+  const settle=async(id,offset,ticket)=>f.DB.batch(hideoutAwardStatements(f.env,{...event(id,'TOWER'),startedAt:start+offset},{randomInt:()=>ticket}));
+  await settle('miss',0,10);await settle('same-day',100,0);assert.equal((await f.state()).parts.RC_SERVO,0);
+  await settle('next-day',1000,9);await settle('same-day-again',2000,0);assert.equal((await f.state()).parts.RC_SERVO,1);
  });
 }
 

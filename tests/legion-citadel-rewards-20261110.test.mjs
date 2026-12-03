@@ -15,6 +15,7 @@ import {createLegionCoins,advanceLegionCoins} from '../shared/legion-hunt-coins-
 import {UNIQUE_MERCENARY_EQUIPMENT as equipment} from '../shared/mercenary-unique-equipment-v1.mjs';
 import {COW_AREA} from '../shared/legion-cow-room.mjs';
 import {DOCKYARD} from '../functions/_legion_citadel_tiers.js';
+import {emptyHideout,HIDEOUT_KEY} from '../shared/personal-hideout-v1.mjs';
 
 const stages=['gate','keep','throne'],users=[{id:1},{id:2}];
 // Synthetic CMS inputs; live odds belong to the private operator catalog.
@@ -49,6 +50,25 @@ test('each party form, respawn and boss uses a separate alpha WebP',async()=>{
   const bytes=await readFile(new URL('..'+form.battleSprite,import.meta.url));
   assert.equal(bytes.toString('ascii',8,16),'WEBPVP8X');assert.ok(bytes[20]&16);
   assert.equal(form.projectVMonsterArt.primaryUrl,form.battleSprite);
+ }
+});
+
+test('RC display boosts its owner’s numbered unique equipment rolls at all four tiers',async t=>{
+ const f=await citadelFixture();t.after(()=>f.close());
+ await seedGear(f);f.env.PERSONAL_HIDEOUT_ENABLED='1';
+ const home={...emptyHideout(),level:4,rooms:['main']};home.facilities.armory=2;
+ await saveMeta(f,HIDEOUT_KEY(1),home);
+ const [armory,teammate]=await citadelLoot(f.env,users);
+ for(const [i,extra] of [5,10,20,30].entries()){
+  home.facilities['rc-car-display']=i+1;await saveMeta(f,HIDEOUT_KEY(1),home);
+  const [owner,other]=await citadelLoot(f.env,users);
+  for(const [tier,base] of teammate.unique.entries()){
+   assert.ok(Math.abs(owner.unique[tier].percent-base.percent*(1+(10+extra)/100))<1e-12);
+   assert.equal(other.unique[tier].percent,base.percent);
+  }
+  assert.deepEqual(owner.calamity,armory.calamity);
+  assert.deepEqual(owner.coins,armory.coins);
+  assert.equal(owner.supplyDropMultiplier,armory.supplyDropMultiplier);
  }
 });
 

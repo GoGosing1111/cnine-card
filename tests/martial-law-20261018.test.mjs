@@ -23,8 +23,9 @@ test('only martial authoring and isolated fixture are omitted from delivery; eve
 test('omitted isolated QA fixtures have no deployed JavaScript or preview consumers',()=>{
  const pattern=[...isolatedQaFixtures].map(f=>f.split('/').at(-1).replaceAll('.','\\.')).join('|');
  let matches='';try{matches=execFileSync('rg',['-l',pattern,'scripts','preview','js','shared','functions','admin','workers','world','--glob','*.mjs','--glob','*.js','--glob','*.html','--glob','*.json'],{encoding:'utf8',maxBuffer:1e6})}catch(error){if(error.status!==1)throw error}
- const consumers=matches.trim().split(/\r?\n/).map(p=>p.replaceAll('\\','/')).filter(p=>p&&p!=='scripts/prepare-production-assets.mjs');
- assert.deepEqual(consumers,[],'only the packaging exclusion list may name isolated test fixtures');
+ const consumers=matches.trim().split(/\r?\n/).map(p=>p.replaceAll('\\','/'))
+  .filter(p=>p&&(!p.startsWith('scripts/')||isProductionFile(p)));
+ assert.deepEqual(consumers,[],'deployed scripts and previews must not depend on excluded fixtures');
  for(const file of isolatedQaFixtures){assert.ok(readFileSync(file).length);assert.equal(isProductionFile(file),false);}
  assert.equal(isProductionFile('tests/helpers/apocalypse-fixture.mjs'),false,'the current distribution excludes local test fixtures');
  assert.equal(isProductionFile('js/miracle-burning-v1.js'),true,'the live event dialog is packaged');

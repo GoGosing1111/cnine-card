@@ -32,6 +32,10 @@ isolatedQaFixtures.add('tests/fixtures/inventory-ui-v2125.mjs');
 // Keep local mercenary QA inputs in Git; reserve their Pages slots for polish UI assets.
 isolatedQaFixtures.add('tests/fixtures/mercenary-operating-roster-20260922.json');
 isolatedQaFixtures.add('tests/fixtures/jokro-craft-three-grant-20261027.json');
+// Keep the encounter test inputs in Git and use their five Pages slots for the RC display art.
+for(const file of ['apocalypse-playback-20261012','cooperative-mixed-speed-20261004','limited-shard-all-plus5-20261027','pve-reform-baseline-20261008','ss-limited-unchanged-20261010']){
+ isolatedQaFixtures.add('tests/fixtures/'+file+'.json');
+}
 // scripts/qa-* are Node/Playwright runners, not browser imports. Keep them in Git
 // alongside the other unshipped runners so new game art fits the Pages file cap.
 // One-off scripts/ops tools and receipts also run only from the repository;

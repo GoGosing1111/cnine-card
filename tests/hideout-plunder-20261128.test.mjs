@@ -71,7 +71,8 @@ test('Korean date, exact opening and closing, stock conservation at capacity and
 test('production includes the turning atlas and a distinct item image for every residence material',()=>{
   const paths=HIDEOUT_PARTS.map(p=>p.image.slice(1));
   assert.equal(new Set(paths).size,paths.length);
-  for(const file of [...paths,'assets/ui/personal-hideout-20261116/turret-turn-v3.json','assets/ui/personal-hideout-20261116/turret-turn-v3.webp']){
+  const displayArt=[1,2,3,4].map(tier=>'assets/ui/personal-hideout-20261116/furniture-rc-car-display-'+tier+'.webp');
+  for(const file of [...paths,...displayArt,'assets/ui/personal-hideout-20261116/turret-turn-v3.json','assets/ui/personal-hideout-20261116/turret-turn-v3.webp']){
     assert(isProductionFile(file),file);
     assert(readFileSync(new URL('../'+file,import.meta.url)).length>0,file);
   }
