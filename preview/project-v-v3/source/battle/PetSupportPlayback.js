@@ -1,6 +1,5 @@
 import {Assets,Container,Sprite,Text,Texture,Rectangle} from 'pixi.js';
 import {petBuffVisual} from '../../../../shared/pet-buff-visuals-v1.mjs';
-import {petGrowthBonuses} from '../../../../shared/pet-growth-live-v2.mjs';
 import {petSupportPosition,petBattleDisplaySize} from './PetSupportLayout.mjs';
 import {createBattleGroundSigil} from './BattleGroundSigil.js';
 import {PetSupportHud} from './PetSupportHud.js';
@@ -29,16 +28,19 @@ export async function preparePetSupport(engine,payload){
     root.addChild(halo,sprite,name);
     let badge=null;if(snapshot.magnet){badge=new Text({text:'자석',style:{fontFamily:'Noto Sans KR, sans-serif',fontSize:13,fontWeight:'700',fill:0xcbf687,stroke:{color:0x081020,width:4}}});badge.anchor.set(.5,0);badge.y=29;root.addChild(badge);}
     const row={root,sprite,halo,name,badge,snapshot,side,ownerId,frames:new Map(),applied:false};rows.set(key,row);engine.effectLayer.addChild(root);
+    // The battle record already includes species, growth and trait bonuses for this owner.
+    const opening=payload.battleV2.result?.timeline?.find(event=>petOpeningMatches(row,event));
+    row.buffs=opening?.buffs??pet.buffs;
     if(snapshot.growth?.trait?.id&&snapshot.growth.trait.activated!==false){
       try{const resource=await preparePetTraitFrames(snapshot.growth.trait.id);if(engine.petSupports!==rows||engine.disposed){resource.dispose();return;}row.traitResource=resource;}catch{console.warn('[pet] trait effect load failed',snapshot.growth.trait.id);}
     }
-    const growthBuffs=petGrowthBonuses(snapshot.growth,payload.battleV2?.mode==='PVP'?'PVP':'PVE')?.buffs||[];
-    await Promise.all([...new Map([...pet.buffs,...growthBuffs].map(buff=>[buff.type,buff])).values()].map(async buff=>{
-      const visual=petBuffVisual(buff.type);if(!visual)return;
+    const buffTypes=new Set(row.buffs.map(buff=>buff.type));
+    await Promise.all([...buffTypes].map(async type=>{
+      const visual=petBuffVisual(type);if(!visual)return;
       try{const atlas=await Assets.load(visual.atlas);if(engine.petSupports!==rows||engine.disposed)return;
         const w=atlas.width/visual.columns,h=atlas.height/visual.rows;
-        row.frames.set(buff.type,Array.from({length:visual.frames},(_,i)=>new Texture({source:atlas.source,frame:new Rectangle(i%visual.columns*w,Math.floor(i/visual.columns)*h,w,h)})));
-      }catch{console.warn('[pet] buff effect load failed',buff.type);}
+        row.frames.set(type,Array.from({length:visual.frames},(_,i)=>new Texture({source:atlas.source,frame:new Rectangle(i%visual.columns*w,Math.floor(i/visual.columns)*h,w,h)})));
+      }catch{console.warn('[pet] buff effect load failed',type);}
     }));
   }));
   if(engine.disposed||engine.petSupports!==rows)return;

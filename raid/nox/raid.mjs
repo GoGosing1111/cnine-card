@@ -174,7 +174,7 @@ async function mountBattle(){
   if(mounted)return;if(mountPromise)return mountPromise;const version=epoch;
   mountPromise=(async()=>{
     if(!payload){const result=await api('state?payload=1');payload=result.payload;render(result);}
-    await loadScript('/raid/nox/battle.bundle.js?astraLifecycle=20261120-v1&nox=20261126-ryujin&ryujin=20261119-v3-approach');if(version!==epoch)return;
+    await loadScript('/raid/nox/battle.bundle.js?astraLifecycle=20261120-v1&nox=20261126-ryujin&ryujin=20261119-v3-approach&petGrowth=20261205-opening-v1');if(version!==epoch)return;
     screen(true);await window.NoxBattle.mount(payload);if(version!==epoch){window.NoxBattle.teardown();return;}
     layer=$('mechanicTemplate').content.firstElementChild.cloneNode(true);$('battleMount').querySelector('.battle-v3-canvas-host').append(layer);mounted=true;
     renderRhythmKeys();

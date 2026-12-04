@@ -33,7 +33,7 @@ export class PetSupportHud{
   doc.addEventListener('pointerdown',this.onOutside);doc.addEventListener('keydown',this.onKey);this.view?.addEventListener('resize',this.onResize);
  }
  add(key,row,ownerName){
-  if(!this.node)return;const doc=this.node.ownerDocument,pet=row.snapshot.definition,effects=petEffectRows(pet.buffs);if(!effects.length)return;
+  if(!this.node)return;const doc=this.node.ownerDocument,pet=row.snapshot.definition,effects=petEffectRows(row.buffs);if(!effects.length)return;
   const chip=element(doc,'button','pet-support-chip');chip.type='button';chip.dataset.state='waiting';chip.dataset.petCode=pet.code;chip.dataset.owner=String(row.ownerId??row.side);chip.style.setProperty('--pet-color',effects[0].color);
   const owner=ownerName||(row.side==='A'?'아군 지원':'상대 지원');
   chip.setAttribute('aria-label',`${owner} · ${pet.name} · ${effects.map(e=>e.text).join(' / ')}`);chip.setAttribute('aria-expanded','false');

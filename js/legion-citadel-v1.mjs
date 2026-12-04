@@ -315,7 +315,7 @@ async function ensureCitadelRenderer(eclipse=false){
  const supported=()=>window.ProjectVPixiBattle?.legionCitadelVersion===3&&(!eclipse||window.ProjectVPixiBattle.legionEclipseObservatory);
  if(supported())return;
  // An installed shell may already have a cached V3 bundle from another game mode.
- if(!bundleUpgrade)bundleUpgrade=new Promise((resolve,reject)=>{const script=document.createElement('script');script.async=true;script.src='/preview/project-v-v3/project-v-pixi-battle.bundle.js?eclipse=20261204&citadel=3&compat=1&attack=citadel-clean-attack-20261117-v1&iphone=iphone-combat-20261114-v1&vehicleBuffs=20261125';
+ if(!bundleUpgrade)bundleUpgrade=new Promise((resolve,reject)=>{const script=document.createElement('script');script.async=true;script.src='/preview/project-v-v3/project-v-pixi-battle.bundle.js?eclipse=20261204&citadel=3&compat=1&attack=citadel-clean-attack-20261117-v1&iphone=iphone-combat-20261114-v1&vehicleBuffs=20261125&petGrowth=20261205-opening-v1';
  script.onload=()=>supported()?resolve():reject(Error('성채 전투 화면을 다시 불러오세요.'));script.onerror=()=>reject(Error('성채 전투 화면을 내려받지 못했습니다.'));document.head.append(script);}).finally(()=>{bundleUpgrade=null;});
  return bundleUpgrade;
 }

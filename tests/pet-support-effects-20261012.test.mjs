@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {Assets,Container,Texture} from 'pixi.js';
 import {petEffectRows,petOpeningMatches,skippedPetOpenings} from '../preview/project-v-v3/source/battle/PetSupportPresentation.mjs';
-import {restorePetSupport,playPetOpening} from '../preview/project-v-v3/source/battle/PetSupportPlayback.js';
+import {preparePetSupport,disposePetSupport,restorePetSupport,playPetOpening} from '../preview/project-v-v3/source/battle/PetSupportPlayback.js';
 import {petSupportFixture,PET_EFFECT_TYPES,reviewPet} from './helpers/pet-support-fixture.mjs';
 import {registerHooks} from 'node:module';
 const hooks=registerHooks({resolve(specifier,context,next){return next(specifier.startsWith('/shared/')?new URL('..'+specifier,import.meta.url).href:specifier,context);}});
@@ -13,6 +14,28 @@ test('all five actual buff types have distinct readable motifs and preserve CMS 
  assert.equal(rows.length,5);assert.equal(new Set(rows.map(row=>row.motif)).size,5);
  rows.forEach((row,i)=>assert(row.text.endsWith(`+${20+i*.5}%`)));
  assert.deepEqual(petEffectRows([{type:'UNKNOWN',percent:20},{type:'SPEED_PERCENT',percent:null}]),[]);
+});
+
+test('Dwaejigu renders each owner’s recorded opening without interpreting growth grades',async t=>{
+ const code='PET-DWAEJIGU',base=[{type:'SPEED_PERCENT',percent:65}];
+ const definition={code,name:'돼지구',battleSprite:'assets/ui/pets/dwaejigu-20261128/pet-dwaejigu-portrait.webp',buffs:base};
+ const pets=[1,2,3].map(ownerId=>({ownerId,definition,growth:{petCode:code,id:code+':1',cap:'SSS+',trait:{activated:false},
+   get stats(){throw Error('The renderer must use the recorded buffs');}}}));
+ const records=[
+   {type:'PET_OPENING_BUFF',petCode:code,actorSide:'B',ownerId:1,buffs:[{type:'ATTACK_PERCENT',percent:10}]},
+   {type:'PET_OPENING_BUFF',petCode:code,actorSide:'A',ownerId:2,buffs:[{type:'MAX_HP_PERCENT',percent:65}]},
+   {type:'PET_OPENING_BUFF',petCode:code,actorSide:'A',ownerId:1,buffs:[{type:'SPEED_PERCENT',percent:100},{type:'DEFENSE_PERCENT',percent:65}]}
+ ];
+ t.mock.method(Assets,'load',async()=>Texture.EMPTY);
+ const engine={effectLayer:new Container(),app:{ticker:{add(){},remove(){}},canvas:{getBoundingClientRect:()=>({width:1280})},screen:{width:1280}}};
+ try{
+   await preparePetSupport(engine,{battleV2:{teams:{A:{pets}},result:{timeline:records}}});
+   for(const [ownerId,buffs] of [[1,records[2].buffs],[2,records[1].buffs],[3,base]]){
+     const row=engine.petSupports.get('A:'+ownerId);
+     assert.deepEqual(row.buffs,buffs);
+     assert.deepEqual([...row.frames.keys()],buffs.map(buff=>buff.type));
+   }
+ }finally{disposePetSupport(engine);engine.effectLayer.destroy();}
 });
 test('PVE/PVP opening presentation follows real one-time server events without adding combat actors',()=>{
  for(const mode of ['PVE','PVP'])for(const type of PET_EFFECT_TYPES){
