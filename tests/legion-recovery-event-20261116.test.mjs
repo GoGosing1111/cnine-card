@@ -4,6 +4,7 @@ import {legionHuntEnergyView,legionHuntEnergyBalance,legionHuntEnergyText} from 
 import {contentEnergyView} from '../shared/content-energy-v1.mjs';
 import {legionHuntEnergy,restoreExtremeLegionEnergy} from '../functions/_legion_hunt.js';
 import {citadelFixture} from './helpers/legion-citadel-fixture.mjs';
+import {emptyHideout,HIDEOUT_KEY} from '../shared/personal-hideout-v1.mjs';
 const H=3600000,S=EVENT.startsAt,E=EVENT.endsAt,record=(at,current=0)=>({version:1,current,maximum:10,updatedAt:at});
 
 test('December 4 at 18:00 KST ends half-time recovery for both legion modes',()=>{
@@ -76,7 +77,47 @@ test('party deadlines retain recovery earned before either boundary, including e
 });
 
 const states=async(f,uid,cmd,body)=>{const r=await f.action(uid,cmd,body);assert.equal(r.status,200,JSON.stringify(r.body));return r.body;};
+test('wall clock levels shorten only their active part of a charge, with a 50% ceiling during events',()=>{
+ const start=Date.parse('2026-12-06T01:00:00+09:00');
+ for(let level=0;level<=5;level++){
+  const clockUpgrades=Array(level).fill(start),options={at:start,maximum:10,clockUpgrades};
+  const solo=legionHuntEnergyView(record(start),options);
+  assert.equal(solo.rechargeMs,(180-18*level)*60000);
+  assert.equal(legionRechargeMs(6*H,start,clockUpgrades),(360-36*level)*60000);
+  assert.equal(legionHuntEnergyView(solo,{at:solo.nextRechargeAt-1,maximum:10}).current,0);
+  assert.equal(legionHuntEnergyView(solo,{at:solo.nextRechargeAt,maximum:10}).current,1);
+  assert.equal(legionRechargeMs(3*H,E-1,Array(level).fill(S-1)),1.5*H);
+ }
+ const bought=Array(5).fill(start+H);
+ assert.equal(legionRechargeAt(start,3*H,bought),start+2*H);
+ assert.equal(legionRechargeAt(start,6*H,bought),start+3.5*H);
+ const upgrades=[E-120000,E-90000,E+30000,E+75000,E+130000];
+ for(const work of [0,1,3333,119999,360001,3*H,6*H]){
+  const from=E-60000,end=legionRechargeAt(from,work,upgrades);
+  assert.ok(legionRechargeWork(from,end,upgrades)>=work);
+  if(work)assert.ok(legionRechargeWork(from,end-1,upgrades)<work);
+ }
+ assert.equal(legionRechargeAt(E-H,3*H,[E-H,E]),E+48*60000);
+});
 for(const postgres of [false,true]){
+ test(`${postgres?'PostgreSQL':'SQLite'}: the solo and party entry APIs enforce each owner's wall clock deadline`,async t=>{
+  const f=await citadelFixture({postgres});t.after(()=>f.close());f.env.PERSONAL_HIDEOUT_ENABLED='1';
+  const start=Date.parse('2026-12-06T01:00:00+09:00'),home={...emptyHideout(),level:4,rooms:['main']};
+  home.facilities['wall-clock']=3;home.clockUpgrades=Array(3).fill(start);
+  await f.exec('INSERT INTO app_meta(key,value) VALUES(?,?)',HIDEOUT_KEY(2),JSON.stringify(home));
+  await f.exec('INSERT INTO app_meta(key,value) VALUES(?,?)','legion_hunt_owner_session_v1:2',JSON.stringify({energy:record(start)}));
+  for(const uid of [1,2])await f.exec('INSERT INTO app_meta(key,value) VALUES(?,?)','legion_citadel_v1:next-entry:'+uid,String(start+6*H));
+  f.setUser(f.player);f.clock.now=start;
+  const bootstrap=async()=>{const r=await f.call('legion-hunt/bootstrap');assert.equal(r.status,200,JSON.stringify(r.body));return r.body.entries;};
+  assert.equal((await bootstrap()).nextRechargeAt,start+126*60000);
+  assert.equal((await states(f,2,'lobby')).partyRechargeHours,4.2);
+  assert.equal((await states(f,1,'lobby')).nextEntryAt,start+6*H);
+  f.clock.now=start+126*60000-1;assert.equal((await f.call('legion-hunt/start',{difficulty:'normal'})).body.code,'HUNT_ENERGY_EMPTY');
+  f.clock.now++;assert.equal((await bootstrap()).current,1);
+  f.clock.now=start+252*60000-1;assert.equal((await f.action(2,'create',{requestId:'wall-clock-party-cooldown'})).body.code,'CITADEL_COOLDOWN');
+  f.clock.now++;assert.equal((await f.action(2,'create',{requestId:'wall-clock-party-cooldown'})).status,200);
+  assert.equal((await f.action(1,'create',{requestId:'no-clock-party-cooldown'})).body.code,'CITADEL_COOLDOWN');
+ });
  test(`${postgres?'PostgreSQL':'SQLite'}: existing party cooldown, reopening, expiry and entry guards share the same scheduled deadline`,async t=>{
   const f=await citadelFixture({postgres});t.after(()=>f.close());const key='legion_citadel_v1:next-entry:1',nominal=String(S+4*H);
   const previousEnd=Date.parse('2026-11-26T00:00:00+09:00');

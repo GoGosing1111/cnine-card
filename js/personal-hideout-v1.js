@@ -104,7 +104,7 @@
   const label=f.name+(p.kind==='facility'?' · Lv.'+data.state.facilities[p.code]:p.code==='trophy'?' · '+trophyCodes(p).filter(Boolean).length+'/6':'');
   return '<button type="button" class="ph-prop ph-prop-'+esc(p.code)+(selected===p.id?' selected':'')+'" data-ph-prop="'+esc(p.id)+'" style="'+placementStyle(p)+'" aria-label="'+esc(label)+'" aria-pressed="'+(selected===p.id)+'"><span class="ph-prop-art" style="transform:scaleX('+(p.flipped?-1:1)+')">'+(p.code==='trophy'?cabinetArt(p):'<img src="'+esc(data.skins?.find(s=>s.code===p.skin)?.image||f.image)+'" draggable="false" alt="">')+'</span><span class="ph-prop-label">'+esc(label)+'</span></button>';
  }
- function benefitsHtml(){const b=data.benefits;return '<dl class="ph-benefits"><div><dt>군단 행동력</dt><dd>+'+b.legionEnergy+'</dd></div><div><dt>파티 행동력</dt><dd>+'+b.partyEnergy+'</dd></div><div><dt>용병 장비 드랍</dt><dd>+'+b.mercenaryEquipmentPercent+'%</dd></div><div><dt>유니크 추가 드랍률</dt><dd>+'+(b.uniqueEquipmentPercent??0)+'%</dd></div><div><dt>카드 고등급 가중치</dt><dd>+'+b.cardWeightPercent+'%</dd></div></dl>';}
+ function benefitsHtml(){const b=data.benefits;return '<dl class="ph-benefits"><div><dt>군단 행동력</dt><dd>+'+b.legionEnergy+'</dd></div><div><dt>파티 행동력</dt><dd>+'+b.partyEnergy+'</dd></div><div><dt>군단토벌 회복 시간</dt><dd>−'+(b.legionRechargeReductionPercent??0)+'%</dd></div><div><dt>용병 장비 드랍</dt><dd>+'+b.mercenaryEquipmentPercent+'%</dd></div><div><dt>유니크 추가 드랍률</dt><dd>+'+(b.uniqueEquipmentPercent??0)+'%</dd></div><div><dt>카드 고등급 가중치</dt><dd>+'+b.cardWeightPercent+'%</dd></div></dl>';}
  function skinHtml(p){
   const skin=data.skins?.find(s=>s.target===p.code);if(!skin)return '';
   const owned=data.state.unlockedSkins?.includes(skin.code),equipped=p.skin===skin.code;
@@ -126,7 +126,7 @@
   return `<article class="ph-panel ph-facility">
    <div class="ph-facility-head"><img src="${esc(f.image)}" width="84" height="84" loading="lazy" decoding="async" alt="">
     <div><h3>${esc(f.name)} <small>Lv.${f.level}</small></h3><p>${esc(f.description)}</p>
-     <strong>${esc(f.effect)} ${f.code==='workbench'?'-':'+'}${f.effectValue??f.level*f.step}${f.unit}</strong>${tiers?'<p>'+esc(tiers)+'</p>':''}</div>
+     <strong>${esc(f.effect)} ${f.reduction||f.code==='workbench'?'-':'+'}${f.effectValue??f.level*f.step}${f.unit}</strong>${tiers?'<p>'+esc(tiers)+'</p>':''}</div>
    </div>
    ${costHtml(f.cost,f.coinCost)}
    ${button('upgrade',title,'data-target="'+f.code+'"',disabled)}

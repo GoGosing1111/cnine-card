@@ -3,6 +3,7 @@ import {JOKSIN_CODE,JOKSIN_EVENT,JOKSIN_IMPACT_EVENT} from '../shared/mercenary-
 import {ODIN_CODE,ODIN_EVENT,ODIN_IMPACT_EVENT} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_CODE,SERKA_EVENT,SERKA_IMPACT_EVENT} from '../shared/mercenary-serka-v1.mjs';
 import {mountLightVehicleSupport} from './legion-citadel-vehicle-fx.mjs';
+import {legionDurationLabel} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-wall-clock';
 import {portraitSheets} from './legion-party-portrait-sheets-v1.mjs?v=20261126';
 import {SAINT_CODE,SAINT_EVENT,SAINT_FIELD_RATE,SAINT_IMPACT_EVENT} from '../shared/mercenary-lightning-saint-v1.mjs?v=hatsu-field-20261126';
 import {COW_AREA,COW_REGION} from '../shared/legion-cow-room.mjs';
@@ -352,7 +353,7 @@ function expeditionGuide(dock,rechargeHours,showOwnerRewards) {
   const quality=[['auto','기기에 맞춤'],['detail','상세 연출'],['light','경량 연출']];
   const choices=quality.map(([v,n])=>'<option value="'+v+'" '+(readQuality()===v?'selected':'')+'>'+n+'</option>').join('');
   return '<details class="ct-details"><summary>원정 규칙과 화면 설정'+glyph('chevron')+'</summary><div class="ct-rules">'+
-    '<div><b>편성 및 입장</b><p>두 플레이어가 각각 용병 2명과 아이콘 2장을 편성하고 준비하면 방장이 출전할 수 있습니다. 일반 계정은 두 사람의 로딩이 끝나 전투가 시작될 때 파티 행동력 1을 사용합니다. <span data-party-recharge-hours>'+rechargeHours+'</span>시간마다 1회 충전되며, 일반 파티와 클랜 전용 파티가 공유합니다.</p></div>'+
+    '<div><b>편성 및 입장</b><p>두 플레이어가 각각 용병 2명과 아이콘 2장을 편성하고 준비하면 방장이 출전할 수 있습니다. 일반 계정은 두 사람의 로딩이 끝나 전투가 시작될 때 파티 행동력 1을 사용합니다. <span data-party-recharge-hours>'+legionDurationLabel(rechargeHours*3600000)+'</span>마다 1회 충전되며, 일반 파티와 클랜 전용 파티가 공유합니다.</p></div>'+
     '<div><b>성주와 전리품</b><p>'+(dock?'5분에 성주가 합류하고, 처치 후에도 7분까지 사냥합니다.':'첫 포격은 15초, 이후 30초마다 토벌대 전체가 피해를 받습니다. 지원 아이콘은 매분 회복 횟수와 회복량을 충전하며, 오조은과 간호사의 회복량은 대상 체력에 맞춰집니다. 5분에 등장하는 성주를 처치하고 7분까지 생존하면 승리합니다.')+' 일반 재앙 대비 아이템·장비 드랍 확률은 '+(dock?'150%':'130%')+'입니다. 필드 전리품은 12초 안에 주우세요. 성주 처치 확정 연마석과 처치 코인은 자동 누적되며 전투 종료 후 수령합니다.</p>'+
     (showOwnerRewards?'<p><b>OWNER 처치 코인</b> · 2인 전투 시작 시 솔로 행동력이 있으면 1을 소모해 처치 코인을 적립합니다. 솔로 행동력이 0이면 처치 코인 없이 전투를 진행합니다.</p>':'')+'</div>'+
     '<label class="ct-quality">전투 화면 <select data-quality aria-label="전투 화면">'+choices+'</select></label></div></details>';
@@ -429,7 +430,7 @@ export function openCitadel(trigger,firstRead=null){
   const cow=cowSelected();txt(energyHud.querySelector('div>b'),cow?'파티 카우방 입장권':'파티 행동력');
   if(cow){txt(energyValue,cowTickets+'장');txt(chargeLabel,'출전 비용');txt(chargeTime,'방장 1장');$('[data-party-recovery-notice]').hidden=true;return;}
   const recovery=recoveryEvent&&now<recoveryEvent.endsAt?recoveryEvent.label:'',notice=$('[data-party-recovery-notice]');if(notice.hidden!==!recovery)notice.hidden=!recovery;txt(notice,recovery);
-  const hours=$('[data-party-recharge-hours]');if(hours)txt(hours,String(rechargeHours));
+  const hours=$('[data-party-recharge-hours]');if(hours)txt(hours,legionDurationLabel(rechargeHours*3600000));
   const chargeAt=chargeDeadline();
   const remaining=chargeAt==null?0:Math.max(0,chargeAt-now);
   const seconds=Math.ceil(remaining/1000);
@@ -470,7 +471,7 @@ export function openCitadel(trigger,firstRead=null){
    const v=await (initial?.lobby||request(readLobby?'lobby':'state?id='+state.id));if(closed||e!==epoch)return;if(v.rooms){publicRooms=v.rooms;cowRooms=v.cowRooms||[];cowOpen=v.cowOpen===true;cowTickets=v.cowTickets||0;ownRooms=v.clanRooms||[];clanOpen=v.clanOpen===true;hideout=v.clanHideout||null;publicOpen=v.open===true;}
    else if('open'in v){if(v.state?.area===dockArea)clanOpen=v.open;else if(v.state?.area===COW_AREA)cowOpen=v.open;else publicOpen=v.open;}
    if(v.tiers)tiers=v.tiers;if('test'in v)displayTest=v.test;
-   if(Number.isInteger(v.partyRechargeHours)&&v.partyRechargeHours>0)rechargeHours=v.partyRechargeHours;
+   if(Number.isFinite(v.partyRechargeHours)&&v.partyRechargeHours>0)rechargeHours=v.partyRechargeHours;
    if('partyEnergy'in v)partyEnergy=v.partyEnergy;
    if('recoveryEvent'in v)recoveryEvent=v.recoveryEvent;
    if('nextEntryAt'in v){nextEntryAt=v.nextEntryAt;unlimited=v.unlimited===true;if(!v.state)clock.sample(v.serverNow,{reset:true});}

@@ -1,0 +1,18 @@
+{
+  "generator": "OpenAI ImageGen",
+  "prompt": "Use case: precise-object-edit for a shipped game furniture sprite. The reference is an early plain industrial wall clock from a Korean mercenary RPG hideout. Completely redesign its housing, dial, and silhouette as a beautiful heirloom Art Deco regulator wall clock, a single illustration for a premium apartment hideout. Front elevation, centered and upright, showing the full object. Aim for an elegant restored 1928 French decorative timepiece, restrained and beautifully built. A broad round midnight-navy vitreous enamel dial with subtle ink-to-sapphire radial shading, small individually set champagne-gold hour indices, tiny ivory minute marks and four longer tapered markers at the quarters. Two sculpted luminous champagne and pearl hands read clearly at 10:10, a small brass pivot. A thin concentric ivory chapter ring and stepped warm brushed brass bezel. Around the circular dial a compact sculptural architectural frame with a small, three-tiered fan-shaped Art Deco crown, a pair of slim, dark walnut and gold rear rails; a SHORT exposed pendulum below the dial with a simple heavy polished champagne-brass disk between the short rails, a visibly OPEN negative-space gap behind the stem. The striking indigo dial should dominate the design, about 70 percent of the total height; overall silhouette height roughly 1.35 times its width. True material depth with gentle warm light at top left, crisp gilded edges, subtle contrast between satin enamel and brass. Stylized high-end 2.5D hand-painted game prop with clean broad silhouette, fine enough for a close-up but very legible when 45 pixels wide in a side-view game room. Wear is extremely restrained. One coherent clock constructed by a designer. Real transparent background with alpha all around the cutout and through the open frame. No scenery, wall, ground, background plate, text, letters, roman numerals, brand, logos, auroras, floating decoration, vignetting, fake transparency checkerboard or environmental cast shadow. No square backing board, thick rim with bolts, horns, battle trophies or jewelry. Frame the distinct decorated single clock large with a small fully transparent margin.",
+  "reference": "First-pass round hideout clock with an ivory dial and navy housing",
+  "source": "wall-clock.png",
+  "runtime": "../../furniture-wall-clock.webp",
+  "size": [
+    256,
+    418
+  ],
+  "sourceCrop": {
+    "left": 89,
+    "top": 2,
+    "width": 884,
+    "height": 1453
+  },
+  "roomPreview": "room-preview.png"
+}

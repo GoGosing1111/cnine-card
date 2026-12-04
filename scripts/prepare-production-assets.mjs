@@ -36,6 +36,8 @@ isolatedQaFixtures.add('tests/fixtures/jokro-craft-three-grant-20261027.json');
 for(const file of ['apocalypse-playback-20261012','cooperative-mixed-speed-20261004','limited-shard-all-plus5-20261027','pve-reform-baseline-20261008','ss-limited-unchanged-20261010']){
  isolatedQaFixtures.add('tests/fixtures/'+file+'.json');
 }
+// The offline rear-line balance fixture leaves a Pages slot for the wall clock sprite.
+isolatedQaFixtures.add('tests/fixtures/s-rear-pve-20261010.json');
 // scripts/qa-* are Node/Playwright runners, not browser imports. Keep them in Git
 // alongside the other unshipped runners so new game art fits the Pages file cap.
 // One-off scripts/ops tools and receipts also run only from the repository;

@@ -44,8 +44,8 @@ async function readWithEntry(db,key,uid,env=null,at=Date.now()){
  // Older admissions only have the deadline, measured from the synchronized start.
  const paidAt=row.deadline===null?null:entryDeadline(row.deadline,false)-PARTY_ENTRY_INTERVAL_MS-1200;
  const recovered=latest&&paidAt!==null&&(row.entryGeneration===null?latest.at>paidAt:latest.generation>Number(row.entryGeneration));
- const bonus=env&&hideoutEnabled(env)?hideoutBenefits(row.hideoutRaw?JSON.parse(row.hideoutRaw):null).partyEnergy:0;
- const party=bonus?hideoutPartyEnergy(row.partyRaw?JSON.parse(row.partyRaw):null,{at,maximum:1+bonus,deadline:row.deadline,pulses,generation:row.entryGeneration===null?(pulses.filter(p=>paidAt!==null&&p.at<=paidAt).at(-1)?.generation||0):Number(row.entryGeneration)}):null;
+ const hideout=env&&hideoutEnabled(env)&&row.hideoutRaw?hideoutBenefits(JSON.parse(row.hideoutRaw)):null;
+ const party=hideout?.partyEnergy?hideoutPartyEnergy(row.partyRaw?JSON.parse(row.partyRaw):null,{at,maximum:1+hideout.partyEnergy,clockUpgrades:hideout.clockUpgrades,deadline:row.deadline,pulses,generation:row.entryGeneration===null?(pulses.filter(p=>paidAt!==null&&p.at<=paidAt).at(-1)?.generation||0):Number(row.entryGeneration)}):null;
  return {...row,party,pulses,pulseRaw:row.pulses,storedDeadline:row.deadline,deadline:party?(party.current>0?null:String(party.nextRechargeAt)):recovered?null:row.deadline,personalDeadline:!!party};
 }
 const put=(db,k,v)=>stmt(db,'INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',k,v);
@@ -386,7 +386,8 @@ export async function handleLegionCitadel({path,request,env,deps}){
     const state=here.r&&here.r.members.some(m=>m.id===Number(user.id))&&phase(here.r,at)!=='CANCELLED'?await resultState(here.r):null;
     const unlimited=user.role==='OWNER';
     const nextEntryAt=!unlimited&&policy.mode==='ON'?(here.party?(here.party.current>0?null:here.party.nextRechargeAt):entryDeadline(here.deadline)):null;
-    return reply({ok:true,partyEnergy:here.party,open,cowOpen,cowRooms,cowTickets,clanOpen,clanHideout:hideout,clanRooms,tiers:citadelTierMenu,state,rooms:list,test:policy.mode!=='ON',unlimited,serverNow:at,partyRechargeHours:legionRechargeMs(PARTY_ENTRY_INTERVAL_MS,at)/3600000,recoveryEvent:legionRecoveryEventAt(at),nextEntryAt:nextEntryAt>at?nextEntryAt:null});
+    const rechargeMs=here.party?.rechargeMs??legionRechargeMs(PARTY_ENTRY_INTERVAL_MS,at);
+    return reply({ok:true,partyEnergy:here.party,open,cowOpen,cowRooms,cowTickets,clanOpen,clanHideout:hideout,clanRooms,tiers:citadelTierMenu,state,rooms:list,test:policy.mode!=='ON',unlimited,serverNow:at,partyRechargeHours:rechargeMs/3600000,recoveryEvent:legionRecoveryEventAt(at),nextEntryAt:nextEntryAt>at?nextEntryAt:null});
    }
    if(action==='options'){
      if(new URL(request.url).searchParams.get('area')===DOCKYARD.id){if(policy.mode!=='ON')fail('CLOSED','군단토벌 일시 중지',403);await requireClanHideout(env,user.id,DOCKYARD.stage);}

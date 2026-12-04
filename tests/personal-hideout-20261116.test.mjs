@@ -29,6 +29,7 @@ async function fixture(t,postgres=false){
 const funded=()=>{const s=emptyHideout();for(const c of Object.keys(s.parts))s.parts[c]=10000;return s;};
 const event=(eventId,source='NIGHTMARE')=>({userId:7,eventId,source,won:true});
 const body=(revision,extra={})=>({requestId:crypto.randomUUID(),revision,...extra});
+const clockFees=[5000n,10000n,20000n,30000n,50000n].map(jo=>jo*1_000_000_000_000n);
 
 test('six cabinet slots preserve legacy display and share ownership limits across cabinets',()=>{
  let state={...funded(),level:2,rooms:['main','gallery'],placements:[{id:'old',kind:'decor',code:'trophy',room:'main',x:500,y:450,flipped:false,trophyCode:'RANKED_CHAMPION'}]};
@@ -51,7 +52,7 @@ test('free unlock, level-gated facilities and rooms, independent decorative copi
  let s=changeHideout(funded(),'upgrade',{revision:0,target:'room'});
  assert.equal(hideoutBenefits(s).legionEnergy,1);assert.equal(hideoutBenefits(s).partyEnergy,1);
  for(const target of ['workbench','fridge','garage','armory','sofa','lamp'])s=changeHideout(s,'upgrade',{revision:s.revision,target});
- assert.deepEqual(hideoutBenefits(s),{unlocked:true,level:1,legionEnergy:2,partyEnergy:2,mercenaryEquipmentPercent:5,uniqueEquipmentPercent:0,cardWeightPercent:2,coinPercent:2,materialDiscountPercent:3});
+ assert.deepEqual(hideoutBenefits(s),{unlocked:true,level:1,legionEnergy:2,partyEnergy:2,legionRechargeReductionPercent:0,clockUpgrades:[],mercenaryEquipmentPercent:5,uniqueEquipmentPercent:0,cardWeightPercent:2,coinPercent:2,materialDiscountPercent:3});
  assert.throws(()=>changeHideout(s,'upgrade',{revision:s.revision,target:'fridge'}),/레벨/);
  assert.throws(()=>changeHideout(s,'expand',{revision:s.revision,room:'gallery'}),/레벨/);
  const before={...s.parts},cost=hideoutCost(s,'room');s=changeHideout(s,'upgrade',{revision:s.revision,target:'room'});assert.equal(before.STEEL-s.parts.STEEL,cost.STEEL);
@@ -76,7 +77,7 @@ test('facility tracks and three residence upgrades expose exact coin prices',()=
  assert.equal(publicHideout(state).roomCoinCost,null);
  for(const {code} of HIDEOUT_FURNITURE){
   state.parts=Object.fromEntries(Object.keys(state.parts).map(code=>[code,100000]));
-  const prices=['1000000000000000','2500000000000000','5000000000000000','7500000000000000','10000000000000000'];
+  const prices=code==='wall-clock'?clockFees.map(String):['1000000000000000','2500000000000000','5000000000000000','7500000000000000','10000000000000000'];
   for(const cost of prices.slice(0,code==='rc-car-display'?4:5)){
    assert.equal(publicHideout(state).facilities.find(f=>f.code===code).coinCost,cost);
    state=changeHideout(state,'upgrade',{revision:state.revision,target:code});
@@ -94,6 +95,32 @@ test('normal pack bonus changes relative high-grade weights only; combat eligibi
 
 for(const postgres of [false,true]){
  const engine=postgres?'PostgreSQL':'SQLite';
+ test(engine+' charges the exact five clock prices once and rejects a last-tier wallet short by one coin',async t=>{
+  const f=await fixture(t,postgres),home={...funded(),level:4,rooms:['main']},target='wall-clock';
+  for(const code of Object.keys(home.parts))home.parts[code]=100000;
+  let balance=115_000_000_000_000_001n;
+  await f.seed(home);await f.setWallet(balance);
+  for(const [index,fee] of clockFees.entries()){
+   const before=await f.state(),request=body(before.revision,{target});
+   assert.equal(publicHideout(before).facilities.find(f=>f.code===target).coinCost,String(fee));
+   if(index===4){
+    await f.setWallet(fee-1n);
+    await assert.rejects(mutateHideout(f.env,7,'upgrade',request),e=>e.code==='HIDEOUT_COINS');
+    assert.equal(await f.balance(),String(fee-1n));assert.deepEqual(await f.state(),before);
+    assert.equal((await f.ledger()).length,index);
+    await f.setWallet(balance);
+   }
+   const bought=await mutateHideout(f.env,7,'upgrade',request);
+   const replay=await mutateHideout(f.env,7,'upgrade',request);
+   balance-=fee;
+   assert.equal(bought.upgradePayment.coin,String(fee));assert.equal(bought.coinBalance,String(balance));
+   assert.equal(replay.replayed,true);assert.equal(replay.coinBalance,String(balance));
+   assert.equal(bought.state.clockUpgrades.length,index+1);
+   assert.deepEqual(replay.state.clockUpgrades,bought.state.clockUpgrades);
+  }
+  assert.equal(await f.balance(),'1');
+  assert.deepEqual((await f.ledger()).map(row=>row.change),clockFees.map(fee=>String(-fee)));
+ });
  test(engine+' combat rewards are atomic, work without season/unlock, and identical statement replay is inert',async t=>{
   const f=await fixture(t,postgres),writes=await contentProgressionStatements(f.env,event('first'));assert.equal(writes.length,4);
   await f.DB.batch(writes);assert.equal((await f.state()).parts.CIRCUIT,1);assert.equal((await f.state()).level,0);
@@ -249,13 +276,36 @@ test('RC display preserves old stock, unlocks one tier per residence and charges
  assert.deepEqual(hideoutCost(home,target),{STEEL:884,WIRE:553,CIRCUIT:9775,COOLANT:6375,DRIVE:4250,CORE:85,HOUSING_PLAN:81,STRUCTURE:29,ALLOY_PANEL:28,LEATHER_KIT:17,RC_SERVO:4});
 });
 
-test('an existing fully furnished home has room for the seventh facility',()=>{
+test('a fully furnished home with an RC display can install a clock on its wall',()=>{
  let home={...funded(),level:4,rooms:['main']};
- for(const {code} of HIDEOUT_FURNITURE.filter(f=>f.code!=='rc-car-display'))home=changeHideout(home,'upgrade',{target:code,revision:home.revision});
+ delete home.facilities['wall-clock'];delete home.clockUpgrades;
+ for(const {code} of HIDEOUT_FURNITURE.filter(f=>f.code!=='wall-clock'))home=changeHideout(home,'upgrade',{target:code,revision:home.revision});
  const prop={kind:'decor',code:'safe',room:'main',x:500,y:800,flipped:false,trophyCode:null};
  for(let i=0;i<114;i++)home.placements.push({...prop,id:'decor-'+i});
- home=changeHideout(home,'upgrade',{target:'rc-car-display',revision:home.revision});
- assert.equal(home.placements.length,121);assert.equal(home.placements.filter(p=>p.kind==='decor').length,114);
+ home=changeHideout(home,'upgrade',{target:'wall-clock',revision:home.revision},{at:1000});
+ assert.equal(home.placements.length,122);assert.equal(home.placements.filter(p=>p.kind==='decor').length,114);
+ assert.equal(raidResidenceSnapshot(home).pieces.find(p=>p.code==='wall-clock').surface,'wall');
+});
+
+test('five clock upgrades keep their purchase times and spend the displayed ingredients',()=>{
+ let home={...funded(),level:4,rooms:['main']};
+ for(const code of Object.keys(home.parts))home.parts[code]=100000;
+ const target='wall-clock',times=[1000,2000,3000,4000,5000],totals={};
+ for(const [i,at] of times.entries()){
+  const price=hideoutCost(home,target),before=home.parts;
+  assert.equal(price.RC_SERVO,undefined);
+  home=changeHideout(home,'upgrade',{target,revision:home.revision},{at});
+  for(const [code,n] of Object.entries(price)){
+   assert.equal(before[code]-home.parts[code],n);assert.ok(n<=(HIDEOUT_STOCK_LIMITS[code]??Infinity));
+   totals[code]=(totals[code]||0)+n;
+  }
+  assert.deepEqual(home.clockUpgrades,times.slice(0,i+1));
+  assert.equal(publicHideout(home).benefits.legionRechargeReductionPercent,(i+1)*10);
+ }
+ assert.deepEqual(totals,{STEEL:3040,WIRE:1900,CIRCUIT:22500,COOLANT:12000,DRIVE:7500,CORE:300,ALLOY_PANEL:100});
+ assert.equal(hideoutCost(home,target),null);assert.equal(home.placements.filter(p=>p.code===target).length,1);
+ assert.throws(()=>changeHideout(home,'upgrade',{target,revision:home.revision}),/최대/);
+ assert.throws(()=>hideoutState({...home,clockUpgrades:times.slice(1)}),e=>e.code==='HIDEOUT_STATE');
 });
 
 test('core and servo rolls are independent, including three raid core rolls and exactly one servo roll',()=>{

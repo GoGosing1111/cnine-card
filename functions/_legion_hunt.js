@@ -8,9 +8,8 @@ import {loadScrapyardV3Snapshot} from './_scrapyard_v3.js';
 import {LEGION_HUNT_SETTINGS_KEY,legionHuntAccess,canAccessLegionHunt,legionHuntCatalog,legionHuntTestUsers,searchLegionHuntTestUsers,readLegionHuntPolicy,saveLegionHuntPolicy} from './_legion_hunt_settings.js';
 import {claimLegionHuntReward,settleLegionHuntRewards} from './_legion_hunt_rewards.js';
 import {readJointBody,jointError,jointResponseError} from './_joint_request.js';
-import {LEGION_ENERGY_MAXIMUM,CONTENT_ENERGY_RECHARGE_MS} from '../shared/content-energy-v1.mjs';
-import {legionHuntEnergyView,legionHuntEnergyBalance as contentEnergy} from '../shared/legion-hunt-energy-v1.mjs';
-import {legionRechargeLabel} from '../shared/legion-hunt-energy-v1.mjs';
+import {LEGION_ENERGY_MAXIMUM} from '../shared/content-energy-v1.mjs';
+import {legionHuntEnergyView,legionHuntEnergyBalance as contentEnergy,legionDurationLabel} from '../shared/legion-hunt-energy-v1.mjs';
 import {readMiracleDropPercent} from './_miracle_burning.js';
 import {readGarageTuningDropParts,legionTuningDropTiers} from './_garage_tuning.js';
 import {additionalChallengerResources} from './_challenger_pve_resources.js';
@@ -28,7 +27,7 @@ export function legionHuntEnergy(run,at,support=null,user=null){
   const day=new Date(at+9*3600000).toISOString().slice(0,10),legacy=user?.role==='OWNER'?run?.coinDaily:run?.daily;
   const used=legacy?.day===day?Number(legacy.used):0;
   if(!Number.isSafeInteger(used)||used<0||used>LEGION_ENERGY_MAXIMUM+SUPPORT_PLAN.extraLegionEntries+6)throw jointError('HUNT_ENTRIES_UNAVAILABLE','행동력 기록을 확인할 수 없습니다.',503);
-  return legionHuntEnergyView(run?.energy,{at,maximum,initial:Math.max(0,maximum-used)});
+  return legionHuntEnergyView(run?.energy,{at,maximum,initial:Math.max(0,maximum-used),clockUpgrades:support?.hideout?.clockUpgrades??[]});
 }
 // Apply missed activations at their original times, before later recharge or entry debits.
 export function restoreExtremeLegionEnergy(run,pulses,at,support,user){
@@ -49,7 +48,7 @@ export function legionHuntEntries(run,at,user,support=null){
   return {...energy,unlimited,limit:unlimited?null:energy.maximum,remaining:unlimited?null:energy.current,hideoutBonus:support?.hideout?.legionEnergy||0,...(support?.active?{supporterBonus:SUPPORT_PLAN.extraLegionEntries}:{})};
 }
 function requireEntry(entries){
-  if(!entries.unlimited&&entries.current<=0)throw jointError('HUNT_ENERGY_EMPTY','행동력이 부족합니다. '+legionRechargeLabel(CONTENT_ENERGY_RECHARGE_MS,entries.serverNow)+'마다 1회 충전됩니다.',409);
+  if(!entries.unlimited&&entries.current<=0)throw jointError('HUNT_ENERGY_EMPTY','행동력이 부족합니다. '+legionDurationLabel(entries.rechargeMs)+'마다 1회 충전됩니다.',409);
 }
 function coinEntries(run,at,support,user){return legionHuntEnergy(run,at,support,user);}
 function requireAccess(policy,user){
@@ -117,7 +116,7 @@ export function interruptedLegionRun(run,user,at,support,{keepCollected=false}={
   const coinDaily=coinRefund?{...run.coinDaily,used:run.coinDaily.used-1}:run.coinDaily;
   const balance=legionHuntEnergy(run,at,support,user);
   const energyRefund=!consumeEntry&&(run.entry?.energyCharged??(charged||run.entry?.coinCharged));
-  const energy=contentEnergy({...balance,current:Math.min(balance.maximum,balance.current+(energyRefund?1:0))},{at,maximum:balance.maximum});
+  const energy=contentEnergy({...balance,current:Math.min(balance.maximum,balance.current+(energyRefund?1:0))},{at,maximum:balance.maximum,clockUpgrades:balance.clockUpgrades});
   const interruption={id:state.id,kind:'INTERRUPTED',at,refunded:!!energyRefund,day,...legionCoinSummary(run.coins)};
   return {...run,daily,coinDaily,energy,entry:{...run.entry,charged:!!charged,day,status:consumeEntry||run.entry?.cowTicket?'CONSUMED':'REFUNDED'},interruption,state:{...state,ended:true}};
 }
@@ -289,7 +288,7 @@ export async function handleLegionHunt({path,request,env,deps}){
           const balance=legionHuntEnergy(before.run,now(),support,user);
           const coinEligible=!!(before.run.coins?.live&&access.liveRewards&&(chargeCow||balance.current>0));
           const charged=!chargeCow&&(!entries.unlimited||coinEligible);
-          before.run.energy=contentEnergy({...balance,current:balance.current-(charged?1:0)},{at:now(),maximum:balance.maximum});
+          before.run.energy=contentEnergy({...balance,current:balance.current-(charged?1:0)},{at:now(),maximum:balance.maximum,clockUpgrades:balance.clockUpgrades});
           before.run.entry={charged:!chargeCow&&!entries.unlimited,energyCharged:charged,status:'RESERVED',...(chargeCow?{cowTicket:true}:{})};
           if(before.run.coins)before.run.coins.eligible=coinEligible;
         }

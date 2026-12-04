@@ -7,12 +7,21 @@ export const HIDEOUT_KEY=id=>'personal_hideout_v1:'+Number(id);
 export const HIDEOUT_MAX_LEVEL=4;
 export const HIDEOUT_MAX_FACILITY_LEVEL=5;
 const RC_DISPLAY='rc-car-display';
+const WALL_CLOCK='wall-clock';
 const RC_DISPLAY_LEVELS=Object.freeze([
  {bonus:10,cost:{STEEL:400, WIRE:220,CIRCUIT:4000, COOLANT:2000,DRIVE:1400,CORE:20, HOUSING_PLAN:15,STRUCTURE:6, ALLOY_PANEL:8,RC_SERVO:1}},
  {bonus:20,cost:{STEEL:600, WIRE:330,CIRCUIT:6000, COOLANT:3500,DRIVE:2300,CORE:35, HOUSING_PLAN:27,STRUCTURE:10,ALLOY_PANEL:10,RC_SERVO:2}},
  {bonus:30,cost:{STEEL:840, WIRE:500,CIRCUIT:8500, COOLANT:5000,DRIVE:3300,CORE:60, HOUSING_PLAN:54,STRUCTURE:18,ALLOY_PANEL:20,LEATHER_KIT:12,RC_SERVO:3}},
  {bonus:40,cost:{STEEL:1040,WIRE:650,CIRCUIT:11500,COOLANT:7500,DRIVE:5000,CORE:100,HOUSING_PLAN:81,STRUCTURE:29,ALLOY_PANEL:32,LEATHER_KIT:20,RC_SERVO:4}}
 ]);
+const WALL_CLOCK_LEVELS=Object.freeze([
+ {coin: 5_000_000_000_000_000n,cost:{STEEL:240, WIRE:150,CIRCUIT:1500,COOLANT:800, DRIVE:500, CORE:15, ALLOY_PANEL:5}},
+ {coin:10_000_000_000_000_000n,cost:{STEEL:400, WIRE:250,CIRCUIT:3000,COOLANT:1600,DRIVE:1000,CORE:30, ALLOY_PANEL:10}},
+ {coin:20_000_000_000_000_000n,cost:{STEEL:560, WIRE:350,CIRCUIT:4500,COOLANT:2400,DRIVE:1500,CORE:50, ALLOY_PANEL:15}},
+ {coin:30_000_000_000_000_000n,cost:{STEEL:800, WIRE:500,CIRCUIT:6000,COOLANT:3200,DRIVE:2000,CORE:80, ALLOY_PANEL:25}},
+ {coin:50_000_000_000_000_000n,cost:{STEEL:1040,WIRE:650,CIRCUIT:7500,COOLANT:4000,DRIVE:2500,CORE:125,ALLOY_PANEL:45}}
+]);
+const facilityRecipes=Object.freeze({[RC_DISPLAY]:RC_DISPLAY_LEVELS,[WALL_CLOCK]:WALL_CLOCK_LEVELS});
 const rcDisplayBonus=level=>RC_DISPLAY_LEVELS[level-1]?.bonus??0;
 const furnitureImage=(code,level=1)=>HIDEOUT_ART+'furniture-'+code+(code===RC_DISPLAY?'-'+Math.max(1,level):'')+'.webp';
 export const HIDEOUT_STAGES=Object.freeze([
@@ -26,7 +35,7 @@ const availableFacilityLevel=(residence,code)=>code===RC_DISPLAY?residence:hideo
 export function hideoutSpace(raw){
  const state=hideoutState(raw),stage=HIDEOUT_STAGES[Math.max(0,state.level-1)];let start=0;
  const rooms=(state.rooms.length?state.rooms:['main']).map(code=>{const room=HIDEOUT_ROOMS.find(r=>r.code===code),width=code==='main'?stage.width:1920;const zone={code,name:room.name,start,width};start+=width;return zone;});
- return {height:640,bayWidth:960,width:start,rooms,furnitureWidths:{workbench:580,fridge:180,garage:480,armory:300,sofa:420,lamp:100,[RC_DISPLAY]:300,trophy:460,...Object.fromEntries(HIDEOUT_DECOR.filter(d=>d.width).map(d=>[d.code,d.width]))}};
+ return {height:640,bayWidth:960,width:start,rooms,furnitureWidths:{workbench:580,fridge:180,garage:480,armory:300,sofa:420,lamp:100,[RC_DISPLAY]:300,[WALL_CLOCK]:100,trophy:460,...Object.fromEntries(HIDEOUT_DECOR.filter(d=>d.width).map(d=>[d.code,d.width]))}};
 }
 const CORE_DROP_BASIS_POINTS=175;
 const SERVO_DROP_BASIS_POINTS=10;
@@ -55,7 +64,8 @@ export const HIDEOUT_FURNITURE=Object.freeze([
  {code:'armory',name:'무기고',description:'군단토벌의 용병 장비 드랍 확률을 기본 확률에 비례해 증가',effect:'용병 장비 드랍률',step:5,unit:'%'},
  {code:'sofa',name:'휴식 소파',description:'전투 콘텐츠 코인 보상 증가 · 기존 보상 한도 유지',effect:'전투 코인',step:2,unit:'%'},
  {code:'lamp',name:'분석 조명',description:'일반 카드팩 SSR 이상 추첨 가중치 증가 · 한정·확정·천장 제외',effect:'일반 카드팩 고등급 가중치',step:2,unit:'%'},
- {code:RC_DISPLAY,name:'RC카 전시대',description:'군단토벌 성주가 주는 유니크 장비의 기본 드랍률을 높입니다. 무기고 보너스와 합산됩니다.',effect:'유니크 장비 드랍률',unit:'%'}
+ {code:RC_DISPLAY,name:'RC카 전시대',description:'군단토벌 성주가 주는 유니크 장비의 기본 드랍률을 높입니다. 무기고 보너스와 합산됩니다.',effect:'유니크 장비 드랍률',unit:'%'},
+ {code:WALL_CLOCK,name:'벽걸이 시계',surface:'wall',description:'1인·파티 군단토벌의 내 행동력 회복 시간이 레벨마다 10%씩, 최대 50% 줄어듭니다. 회복 이벤트 중에는 더 큰 단축률을 적용합니다.',effect:'군단토벌 행동력 회복 시간',step:10,unit:'%',reduction:true}
 ].map((p,i)=>Object.freeze({...p,image:furnitureImage(p.code),index:i})));
 const codes=HIDEOUT_FURNITURE.map(f=>f.code);
 const DECOR_LIMIT=114,PLACEMENT_LIMIT=DECOR_LIMIT+codes.length;
@@ -63,6 +73,7 @@ const residenceUpgradeCoins=Object.freeze(['0','1000000000000000','5000000000000
 const facilityUpgradeCoins=Object.freeze(['1000000000000000','2500000000000000','5000000000000000','7500000000000000','10000000000000000']);
 export function hideoutUpgradeCoinCost(target,level){
  if(target==='room')return residenceUpgradeCoins[level-1]??null;
+ if(target===WALL_CLOCK)return WALL_CLOCK_LEVELS[level-1]?.coin.toString()??null;
  if(target===RC_DISPLAY&&level>RC_DISPLAY_LEVELS.length)return null;
  return codes.includes(target)?facilityUpgradeCoins[level-1]??null:null;
 }
@@ -96,7 +107,7 @@ export const HIDEOUT_DECOR=Object.freeze([
  ...additionalDecor,...HIDEOUT_DEFENSES
 ]);
 export const HIDEOUT_TROPHY_SLOTS=6;
-export const emptyHideout=()=>({version:2,revision:0,level:0,durability:PLUNDER.maxDurability,facilities:Object.fromEntries(codes.map(c=>[c,0])),rooms:[],placements:[],unlockedSkins:[],parts:Object.fromEntries(HIDEOUT_PARTS.map(p=>[p.code,0]))});
+export const emptyHideout=()=>({version:2,revision:0,level:0,durability:PLUNDER.maxDurability,facilities:Object.fromEntries(codes.map(c=>[c,0])),clockUpgrades:[],rooms:[],placements:[],unlockedSkins:[],parts:Object.fromEntries(HIDEOUT_PARTS.map(p=>[p.code,0]))});
 const fail=(message,code='HIDEOUT_INPUT',status=400)=>{throw Object.assign(Error(message),{code,status});};
 export function hideoutState(raw){
  if(raw==null)return emptyHideout();
@@ -112,6 +123,8 @@ export function hideoutState(raw){
  out.facilities={...defaults.facilities,...out.facilities};out.parts={...defaults.parts,...out.parts};
  if(out.version!==2||!Number.isSafeInteger(out.revision)||out.revision<0||!Number.isInteger(out.level)||out.level<0||out.level>HIDEOUT_MAX_LEVEL)fail('은신처 기록을 확인할 수 없습니다.','HIDEOUT_STATE',503);
  if(!out.facilities||codes.some(c=>!Number.isInteger(out.facilities[c])||out.facilities[c]<0||out.facilities[c]>availableFacilityLevel(out.level,c))||!out.parts||HIDEOUT_PARTS.some(p=>!Number.isSafeInteger(out.parts[p.code])||out.parts[p.code]<0||out.parts[p.code]>1000000000))fail('시설·부품 기록을 확인할 수 없습니다.','HIDEOUT_STATE',503);
+ out.clockUpgrades??=[];
+ if(!Array.isArray(out.clockUpgrades)||out.clockUpgrades.length!==out.facilities[WALL_CLOCK]||out.clockUpgrades.some((at,i)=>!Number.isSafeInteger(at)||at<0||(i>0&&at<out.clockUpgrades[i-1])))fail('벽걸이 시계 성장 기록을 확인할 수 없습니다.','HIDEOUT_STATE',503);
  if(!Array.isArray(out.rooms)||new Set(out.rooms).size!==out.rooms.length||out.rooms.some(c=>!HIDEOUT_ROOMS.some(r=>r.code===c))||!Array.isArray(out.placements)||out.placements.length>PLACEMENT_LIMIT||new Set(out.placements.map(p=>p.id)).size!==out.placements.length)fail('공간·가구 배치 기록을 확인할 수 없습니다.','HIDEOUT_STATE',503);
  if(out.defenseRoom!=null&&!out.rooms.includes(out.defenseRoom))fail('방어 구역 기록을 확인하세요.','HIDEOUT_STATE',503);
  for(const p of out.placements){
@@ -130,13 +143,13 @@ function validatePlacement(p,rooms){
 }
 export function hideoutBenefits(raw){
  const s=hideoutState(raw),f=s.facilities;
- return {unlocked:s.level>0,level:s.level,legionEnergy:s.level>0?1+f.fridge:0,partyEnergy:s.level>0?1+f.garage:0,mercenaryEquipmentPercent:f.armory*5,uniqueEquipmentPercent:rcDisplayBonus(f[RC_DISPLAY]),cardWeightPercent:f.lamp*2,coinPercent:f.sofa*2,materialDiscountPercent:f.workbench*3};
+ return {unlocked:s.level>0,level:s.level,legionEnergy:s.level>0?1+f.fridge:0,partyEnergy:s.level>0?1+f.garage:0,legionRechargeReductionPercent:f[WALL_CLOCK]*10,clockUpgrades:s.clockUpgrades,mercenaryEquipmentPercent:f.armory*5,uniqueEquipmentPercent:rcDisplayBonus(f[RC_DISPLAY]),cardWeightPercent:f.lamp*2,coinPercent:f.sofa*2,materialDiscountPercent:f.workbench*3};
 }
 export function hideoutCost(raw,target){
  const s=hideoutState(raw),room=target==='room',level=(room?s.level:s.facilities[target])+1;
  if(!room&&!codes.includes(target))fail('시설을 선택하세요.');
- if(target===RC_DISPLAY){
-  const tier=RC_DISPLAY_LEVELS[level-1];
+ if(facilityRecipes[target]){
+  const tier=facilityRecipes[target][level-1];
   if(!tier)return null;
   return discountedCost(tier.cost,s.facilities.workbench*3);
  }
@@ -153,7 +166,7 @@ function discountedCost(cost,discount,scale=1){
   code,['HOUSING_PLAN','STRUCTURE','RC_SERVO'].includes(code)?count:Math.ceil(count*scale*(100-discount)/100)
  ]));
 }
-export function changeHideout(raw,action,body,{newId,ownedTrophies=[]}={}){
+export function changeHideout(raw,action,body,{newId,ownedTrophies=[],at=Date.now()}={}){
  const s=hideoutState(raw);
  if(body.revision!==s.revision)fail('은신처가 갱신됐습니다. 최신 상태를 확인한 뒤 다시 시도하세요.','HIDEOUT_CONFLICT',409);
  const spend=cost=>{if(Object.entries(cost).some(([c,n])=>s.parts[c]<n))fail('업그레이드 부품이 부족합니다.','HIDEOUT_PARTS',409);for(const [c,n] of Object.entries(cost))s.parts[c]-=n;};
@@ -198,7 +211,16 @@ export function changeHideout(raw,action,body,{newId,ownedTrophies=[]}={}){
   if(!room&&s.facilities[target]===0&&s.placements.length>=PLACEMENT_LIMIT)fail('가구 보유 한도는 '+PLACEMENT_LIMIT+'개입니다.','HIDEOUT_CAPACITY',409);
   spend(cost);
   if(room){s.level++;if(s.level===1)s.rooms.push('main');}
-  else {s.facilities[target]++;if(s.facilities[target]===1){const placementRoom=body.room??'main';if(!s.rooms.includes(placementRoom))fail('시설을 설치할 공간을 선택하세요.');const positions={workbench:[20,700],fridge:[285,400],garage:[625,700],armory:[810,400],sofa:[985,850],lamp:[390,400],[RC_DISPLAY]:[500,720]},[x,y]=positions[target];s.placements.push({id:'facility-'+target,kind:'facility',code:target,room:placementRoom,x,y,flipped:false,trophyCode:null});}}
+  else {
+   s.facilities[target]++;
+   if(target===WALL_CLOCK)s.clockUpgrades.push(Math.max(at,s.clockUpgrades.at(-1)??0));
+   if(s.facilities[target]===1){
+    const placementRoom=body.room??'main';
+    if(!s.rooms.includes(placementRoom))fail('시설을 설치할 공간을 선택하세요.');
+    const positions={workbench:[20,700],fridge:[285,400],garage:[625,700],armory:[810,400],sofa:[985,850],lamp:[390,400],[RC_DISPLAY]:[500,720],[WALL_CLOCK]:[54,300]},[x,y]=positions[target];
+    s.placements.push({id:'facility-'+target,kind:'facility',code:target,room:placementRoom,x,y,flipped:false,trophyCode:null});
+   }
+  }
  }else fail('지원하지 않는 은신처 요청입니다.');
  s.revision++;return hideoutState(s);
 }

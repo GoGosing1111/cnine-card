@@ -1,5 +1,5 @@
 import {COW_AREA,COW_TICKET_ONE_IN_PER_KIND,cowTicketDropMultiplier} from '../shared/legion-cow-room.mjs?ticketRate=20261203';
-import {legionHuntEnergyText,legionHuntEnergyView,legionRechargeLabel,legionRechargeMs} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-recovery';
+import {legionHuntEnergyText,legionHuntEnergyView,legionDurationLabel,legionRechargeMs} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-wall-clock';
 import {CONTENT_ENERGY_RECHARGE_MS as LEGION_BASE} from '../shared/content-energy-v1.mjs';
 import {jointAccountRequest} from './joint-account-transport.mjs';
 import {equipmentEffectText} from '../shared/equipment-growth-text-v1.mjs';
@@ -143,7 +143,8 @@ export function openLegionHunt(button){
     find('[data-hunt-enter]').textContent=loading?'편성 불러오는 중':cow?(exhausted?'솔로 입장권 필요':'입장권 1장으로 출전'):exhausted?'행동력 충전 대기':'토벌 입장';
     find('[data-hunt-refresh]').disabled=loading;
     const recoveryNotice=data?.recovery?.kind==='SETTLED'?'이전 원정의 전리품 정산을 완료했습니다.':data?.recovery?.refunded?'중단된 원정의 행동력 1회를 복구했습니다.':'';
-    const energyAt=data?.entries?.serverNow??Date.now(),recharge=legionRechargeLabel(LEGION_BASE,energyAt);displayRechargeMs=legionRechargeMs(LEGION_BASE,energyAt);
+    displayRechargeMs=data?.entries?.rechargeMs??legionRechargeMs(LEGION_BASE,Date.now());
+    const recharge=legionDurationLabel(displayRechargeMs);
     find('.legion-entry-status').textContent=state.error||recoveryNotice||(cow?'입장권 '+data.cowTickets+'장 보유 · 전투 시작 시 1장 사용':loading?'저장된 편성을 불러오는 중입니다.':unlimited?'OWNER 계정 · 입장 횟수 제한 없음':exhausted?recharge+'마다 행동력이 1회 충전됩니다.':'코인 수급 후 중단 시 행동력 사용 · '+recharge+'마다 1회 충전');
     find('.legion-entry-status').classList.toggle('error',!!state.error);
     find('[data-hunt-reward-mode]').textContent=data?.access?.liveRewards&&(!region||expansion.mode==='ON')?(state.difficulty==='ruin'?'재앙 대비 재화·소모품·재료 ×2.5 · 코인 상한 750억':'코인은 사냥 중 자동 지급 · 아이템은 종료 정산'):data?.access?.mode==='TEST'||region&&expansion.mode==='TEST'?'TEST · 지정 참여자 검수 · 계정 보상 미지급':'';
@@ -223,7 +224,7 @@ function loadCitadelShell(priority){
   if(!document.querySelector('link[href="'+citadelSheet+'"]')){
     const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=citadelSheet;sheet.fetchPriority=priority;document.head.append(sheet);
   }
-  if(!citadelModule)citadelModule=import('./legion-citadel-v1.mjs?joksin=20261203-pve4&awakPrime=20261203-v3&odin=20261130&zsWard=20261130&serka=20261129&tiers=20261126&v=cow-hideout-growth-20261120-vehicle-20261125-hatsu-field&pveFormation=20261126&portraits=20261126&recovery=20261128-server-deadline').catch(error=>{citadelModule=null;throw error;});
+  if(!citadelModule)citadelModule=import('./legion-citadel-v1.mjs?joksin=20261203-pve4&awakPrime=20261203-v3&odin=20261130&zsWard=20261130&serka=20261129&tiers=20261126&v=cow-hideout-growth-20261120-vehicle-20261125-hatsu-field&pveFormation=20261126&portraits=20261126&recovery=20261128-server-deadline&wallClock=20261204').catch(error=>{citadelModule=null;throw error;});
   return citadelModule;
 }
 function prepareCitadelFinder(){
