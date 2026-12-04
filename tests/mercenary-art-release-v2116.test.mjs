@@ -12,10 +12,10 @@ test('approved Hi Heeya artwork is promoted once into the SS gameplay catalog wi
   const saved=structuredClone(seed.document);saved.mercenaries[0].name='운영 저장 이름';saved.mercenaries[0].rank='SS';
   const before=structuredClone(saved),row={payload_json:JSON.stringify(saved),revision:54,updated_at:'2026-09-13'};
   const result=validateCatalog(mercenaryCodexDocument(row)),heeya=result.cards.find(c=>c.code==='V-044');
-  assert.equal(result.cards.length,114);assert.equal(result.cards.filter(card=>!card.artOnly).length,95);assert.equal(result.cards.filter(card=>card.artOnly).length,19);assert.equal(result.revision,54);assert.equal(result.artReleaseVersion,'20260919-ragniel-live-v1');
+  assert.equal(result.cards.length,116);assert.equal(result.cards.filter(card=>!card.artOnly).length,97);assert.equal(result.cards.filter(card=>card.artOnly).length,19);assert.equal(result.revision,54);assert.equal(result.artReleaseVersion,'20260919-ragniel-live-v1');
   for(const code of ['V-059','V-701','V-702','V-703','V-704','V-705'])assert.equal(result.cards.filter(card=>card.code===code&&!card.artOnly).length,1,'Astra and all five Blue Gear identities remain distinct');
   for(const code of ['V-958','V-959','V-966'])assert.ok(result.cards.some(card=>card.code===code&&!card.artOnly),'Ryujin, Jin Jokro and Helios King are playable catalog releases');
-  for(const [code,name] of [['V-956','세르카'],['V-949','오딘']])assert.equal(result.cards.filter(card=>card.code===code&&card.name===name&&!card.artOnly).length,1);
+  for(const [code,name] of [['V-956','세르카'],['V-949','오딘'],['V-948','족신'],['V-947','각성 프라임']])assert.equal(result.cards.filter(card=>card.code===code&&card.name===name&&!card.artOnly).length,1);
   assert.ok(result.cards.some(card=>card.code==='V-957'&&card.name==='하츠'&&!card.artOnly),'approved lightning sword saint remains playable');
   assert.ok(result.cards.some(card=>card.code==='V-967'&&!card.artOnly),'approved Hakuya Shin remains a gameplay release');
   assert.ok(result.cards.some(card=>card.code==='V-974'&&!card.artOnly),'approved General Jok remains a gameplay release');
