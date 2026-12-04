@@ -115,12 +115,21 @@ test('publishing Diim copies the current Joeun options, rolls back a rehearsal a
  const {env,p,call}=await fixture(t,true);
  const db=env.DB.client, commit='a'.repeat(40);
  await db.query('CREATE TABLE admin_logs(id BIGSERIAL PRIMARY KEY,admin_id BIGINT,action_type TEXT,target_type TEXT,target_id TEXT,before_data TEXT,after_data TEXT)');
+ await p("UPDATE avatar_catalog_v1 SET is_public=1 WHERE code='SANTA_JOEUN'").run();
+ // CMS edits can leave the physical row order different from the saved display order.
+ for(const order of [0,1]){
+   const {rows:[row]}=await db.query("DELETE FROM avatar_effect_options_v1 WHERE avatar_code='SANTA_JOEUN' AND option_order=$1 RETURNING effect_type,effect_value",[order]);
+   await db.query("INSERT INTO avatar_effect_options_v1(avatar_code,option_order,effect_type,effect_value) VALUES('SANTA_JOEUN',$1,$2,$3)",[order,row.effect_type,row.effect_value]);
+ }
  await p("UPDATE avatar_effect_options_v1 SET effect_value=27 WHERE avatar_code='SANTA_JOEUN' AND effect_type='ACCOUNT_RANK_XP_PERCENT'").run();
  const findDiim=async()=>(await call('avatar/catalog')).body.avatars.find(a=>a.code==='SANTA_DIIM');
  assert.equal((await publishSantaDiim(db,{commit,dryRun:true})).dryRun,true);
  assert.equal(await findDiim(),undefined);
  const applied=await publishSantaDiim(db,{commit});
  const avatar=await findDiim();
+ const joeun=(await call('avatar/catalog')).body.avatars.find(a=>a.code==='SANTA_JOEUN');
+ assert.deepEqual(avatar.effects,joeun.effects);
+ assert.deepEqual(avatar.effects.map(option=>option.type),expected.map(option=>option.type));
  assert.deepEqual([avatar.public,avatar.active,avatar.saleEnabled,avatar.owned],[true,true,false,false]);
  assert.equal(avatar.effects.find(e=>e.type==='ACCOUNT_RANK_XP_PERCENT').value,27);
  const replay=await publishSantaDiim(db,{commit});

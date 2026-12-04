@@ -415,7 +415,7 @@ async function catalogForUser(env,user){
     LEFT JOIN avatar_user_ownership_v1 o ON o.avatar_code=a.code AND o.user_id=? AND (o.expires_at IS NULL OR o.expires_at>CURRENT_TIMESTAMP)
     LEFT JOIN avatar_user_loadout_v1 l ON l.user_id=?
     LEFT JOIN avatar_effect_options_v1 e ON e.avatar_code=a.code
-    WHERE a.is_active=1 AND a.is_public=1 ORDER BY a.sort_order,a.code`).bind(user.id,user.id).all();
+    WHERE a.is_active=1 AND a.is_public=1 ORDER BY a.sort_order,a.code,e.option_order`).bind(user.id,user.id).all();
   return publicAvatarsFromRows(result);
 }
 
