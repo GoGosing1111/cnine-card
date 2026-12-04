@@ -1,0 +1,143 @@
+{
+  "baseline": "23834391bbfe6b1dd63b7c63ca5f5f492aeaecf8",
+  "conditions": {
+    "latencyMs": 35,
+    "downloadMbps": 10,
+    "repeat": 3,
+    "origin": "local fixture",
+    "description": "Windows Chrome, same isolated game API/lineup and real client code. Three fresh browser contexts per size; reopen inside the same context for warm samples. 10 Mbit/s and 35 ms latency in Chrome DevTools.",
+    "start": "Opening the solo hunt from its PVE launcher.",
+    "end": "enabledMs is the first observed enabled entry action with the coastal region selected. lastEntryImageMs is responseEnd of the last image requested after opening without expanding details. 0 means the browser reused already loaded images without a new request.",
+    "transferScope": "All same-origin resource-timing entries from opening through initial network idle. Timing does not estimate production player or server latency."
+  },
+  "profiles": [
+    {
+      "width": 1440,
+      "height": 900,
+      "cache": "cold",
+      "before": {
+        "enabledMs": 269,
+        "lastEntryImageMs": 8801,
+        "totalTransferBytes": 10857228,
+        "imageRequests": 25,
+        "imageBodyBytes": 10818630,
+        "fourRegionSwitchesMs": 22
+      },
+      "after": {
+        "enabledMs": 300,
+        "lastEntryImageMs": 499,
+        "totalTransferBytes": 473694,
+        "imageRequests": 3,
+        "imageBodyBytes": 441696,
+        "fourRegionSwitchesMs": 0.8
+      }
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "cache": "warm",
+      "before": {
+        "enabledMs": 131,
+        "lastEntryImageMs": 0,
+        "totalTransferBytes": 31098,
+        "imageRequests": 0,
+        "imageBodyBytes": 0,
+        "fourRegionSwitchesMs": 15.7
+      },
+      "after": {
+        "enabledMs": 110,
+        "lastEntryImageMs": 0,
+        "totalTransferBytes": 31098,
+        "imageRequests": 0,
+        "imageBodyBytes": 0,
+        "fourRegionSwitchesMs": 0.8
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "cache": "cold",
+      "before": {
+        "enabledMs": 255,
+        "lastEntryImageMs": 8798,
+        "totalTransferBytes": 10857228,
+        "imageRequests": 25,
+        "imageBodyBytes": 10818630,
+        "fourRegionSwitchesMs": 19.8
+      },
+      "after": {
+        "enabledMs": 205,
+        "lastEntryImageMs": 326,
+        "totalTransferBytes": 254994,
+        "imageRequests": 3,
+        "imageBodyBytes": 222996,
+        "fourRegionSwitchesMs": 0.9
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "cache": "warm",
+      "before": {
+        "enabledMs": 102,
+        "lastEntryImageMs": 0,
+        "totalTransferBytes": 31098,
+        "imageRequests": 0,
+        "imageBodyBytes": 0,
+        "fourRegionSwitchesMs": 18.2
+      },
+      "after": {
+        "enabledMs": 88,
+        "lastEntryImageMs": 0,
+        "totalTransferBytes": 31098,
+        "imageRequests": 0,
+        "imageBodyBytes": 0,
+        "fourRegionSwitchesMs": 0.5
+      }
+    }
+  ],
+  "flows": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900,
+      "pins": 8,
+      "combat": true,
+      "errors": [],
+      "requestsAfterClose": 0
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "height": 844,
+      "pins": 8,
+      "combat": true,
+      "errors": [],
+      "requestsAfterClose": 0
+    },
+    {
+      "name": "small-phone",
+      "width": 320,
+      "height": 690,
+      "pins": 8,
+      "combat": false,
+      "errors": [],
+      "requestsAfterClose": 0
+    },
+    {
+      "name": "webkit-phone",
+      "width": 390,
+      "height": 844,
+      "pins": 8,
+      "combat": false,
+      "errors": [],
+      "requestsAfterClose": 0
+    }
+  ],
+  "regionSelection": {
+    "geographicLocations": 8,
+    "availability": "Server-enabled regions plus the original island. No ticket is needed to inspect a destination.",
+    "detailAssets": "Loaded when the respective squad, encounters or loot disclosure is opened. The entrance uses one viewport-sized world map and one cached eight-boss texture.",
+    "battleTests": "Actual local bootstrap, start, begin and return on desktop and mobile Chrome, with a test account and its own inventory."
+  }
+}
