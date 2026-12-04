@@ -14,7 +14,7 @@ for(let attempt=0;;attempt++){
  try{await fs.writeFile(base+'battle.bundle.js',result.outputFiles[0].text);break;}
  catch(error){if(attempt>=6||!['EPERM','EBUSY','EACCES','UNKNOWN'].includes(error.code))throw error;await delay(100*(attempt+1));}
 }
-const hash=async file=>crypto.createHash('sha256').update(await fs.readFile(file)).digest('hex');
+const hash=async file=>crypto.createHash('sha256').update((await fs.readFile(file,'utf8')).replace(/\r\n/g,'\n')).digest('hex');
 const lock=JSON.parse(await fs.readFile('package-lock.json','utf8'));
 await fs.writeFile(base+'engine-build.json',JSON.stringify({date:'2026-09-26',engineBase:ENGINE_BASE,sourceRevision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
  pixi:lock.packages['node_modules/pixi.js'].version,gsap:lock.packages['node_modules/gsap'].version,
