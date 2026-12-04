@@ -1,5 +1,6 @@
 import {REWARD_BONUS_LABELS} from '/shared/collection-bonuses-v1.mjs?v=20261014-reward1';
 import {petBuffIcon} from '/js/pet-buff-fx-v1.mjs?v=20261003';
+import {playPotentialDice,potentialRollLabel} from '/js/pet-dice-roll-v3.mjs?v=20261205-dwaejigu';
 import {jointAccountRequest,jointAdminRequest} from '/js/joint-account-transport.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -12,8 +13,8 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
   if(codex&&growth?.layout==='unified'){
     let view=null,stopped=false;
     root.textContent='펫 도감을 불러오고 있습니다.';
-    if(!document.querySelector('[data-pet-growth-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/css/pet-growth-v2.css?v=20261114-unified';link.dataset.petGrowthCss='';document.head.append(link);}
-    import('/js/pet-codex-growth-v3.mjs?v=20261201-melbbang-joeun').then(({mountPetCodexGrowth})=>{if(!stopped)view=mountPetCodexGrowth(root,{growth,request,review});}).catch(()=>{if(!stopped)root.textContent='도감 화면을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
+    if(!document.querySelector('[data-pet-growth-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/css/pet-growth-v2.css?v=20261205-dwaejigu';link.dataset.petGrowthCss='';document.head.append(link);}
+    import('/js/pet-codex-growth-v3.mjs?v=20261205-dwaejigu').then(({mountPetCodexGrowth})=>{if(!stopped)view=mountPetCodexGrowth(root,{growth,request,review});}).catch(()=>{if(!stopped)root.textContent='도감 화면을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
     return {dispose(){stopped=true;view?.dispose();},reload(){return view?.reload();},get animation(){return view?.animation||{active:false,updates:0};}};
   }
   let state=null,selected=null,busy=false,pending=null,pendingPotential=null,lastPotential=null,needsRefresh=false,disposed=false,controller=null;
@@ -45,9 +46,9 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
     root.querySelector('.pe-footer').before(host);
     for(const node of root.querySelectorAll('.pe-workspace,.pe-footer,.pe-codex-tools,.pe-loadout-modes')){node.hidden=true;node.style.display='none';}
     host.textContent='펫 성장 정보를 불러오고 있습니다.';
-    if(!document.querySelector('[data-pet-growth-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/css/pet-growth-v2.css';link.dataset.petGrowthCss='';document.head.append(link);}
+    if(!document.querySelector('[data-pet-growth-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/css/pet-growth-v2.css?v=20261205-dwaejigu';link.dataset.petGrowthCss='';document.head.append(link);}
     try{
-      const {mountPetGrowth}=await import('/js/pet-growth-window-v2.mjs');
+      const {mountPetGrowth}=await import('/js/pet-growth-window-v2.mjs?v=20261205-dwaejigu');
       if(disposed||epoch!==growthEpoch)return;
       growthMount=mountPetGrowth(host,{...growth,pet:row,petCatalog:state.cards,onClose:closeGrowth});
     }catch(error){if(!disposed&&epoch===growthEpoch){closeGrowth();status('성장 화면을 불러오지 못했습니다. 다시 시도해 주세요.',true);}}
@@ -77,7 +78,7 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
     $('[data-pet-equip]').dataset.processing=String(busy);
     $('[data-pet-unequip]').disabled=locked||!state?.canEquip||!slot()?.petCode;
     $('[data-pet-refresh]').disabled=busy||Boolean(pending)||Boolean(pendingPotential)||Boolean(pendingSupport);
-    const attemptButton=$('[data-pet-potential-attempt]');if(attemptButton){attemptButton.disabled=busy||Boolean(pending)||Boolean(pendingSupport)||needsRefresh||(!pendingPotential&&(!row?.owned||row.potential==='MAGNET'||!state?.potential?.settings.enabled||state?.potential?.settings.successPpm===null||state?.potential?.potion.quantity<1));attemptButton.textContent=busy?'도전 결과 확인 중…':pendingPotential?'도전 결과 재확인':row?.potential==='MAGNET'?'자석 잠재력 획득 완료':'물약 1개로 도전';}
+    const attemptButton=$('[data-pet-potential-attempt]');if(attemptButton){attemptButton.disabled=busy||Boolean(pending)||Boolean(pendingSupport)||needsRefresh||(!pendingPotential&&(!row?.owned||row.potential==='MAGNET'||!state?.potential?.settings.enabled||state?.potential?.settings.successPpm===null||state?.potential?.potion.quantity<1));attemptButton.textContent=busy?'도전 결과 확인 중…':pendingPotential?'도전 결과 재확인':row?.potential==='MAGNET'?'자석 잠재력 획득 완료':potentialRollLabel(row?.code);}
     const supportButton=$('[data-pet-support-magnet]');if(supportButton){
       const applied=supportActive()&&support.subscription.magnetPetCode===row?.code;
       supportButton.disabled=busy||Boolean(pending)||needsRefresh||(!pendingSupport&&(Boolean(pendingPotential)||!supportActive()||!row?.owned||row.potential==='MAGNET'||applied));
@@ -94,15 +95,15 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
     $('[data-pet-equipped]').innerHTML=`<span class="pe-equipped-portrait">${currentImage?`<img src="${esc(currentImage)}" alt="">`:petUiIcon('paw')}</span><div><small>${current?'함께하는 동료':'지원 슬롯 비어 있음'}</small><strong>${esc(current?.name||'빈 지원 슬롯')}</strong><span>${current?'전투 시작 지원':'아래 장착 버튼으로 편성하세요'}</span></div>`;
     const art=imagePath(row?.sourceArt||row?.battleSprite);
     $('[data-pet-art]').innerHTML=art?`<img class="pe-hero" src="${esc(art)}" alt="${esc(row.name)} 펫 일러스트"><span class="pe-art-error" hidden>일러스트를 불러오지 못했습니다.</span>`:`<div class="pe-stage-empty">${petUiIcon('paw')}<p>${state?.available?'함께할 펫을 선택하세요':'새로운 동료를 준비하고 있어요'}</p></div>`;
-    $('[data-pet-caption]').innerHTML=row?`<span>${esc(row.animal||'동료')}</span><strong>${esc(row.name)}</strong><small>${row.reviewOwned?'검수용 보유':row.owned?'보유 '+row.quantity+'마리':'미보유 · 도감 미리보기'}</small>`:'<strong>새로운 동료를 기다리며</strong><small>펫 지원 슬롯 · 1마리</small>';
-    $('[data-pet-detail]').innerHTML=row?`<div class="pe-detail-heading"><span class="pe-eyebrow">동료 정보</span><h2>${esc(row.name)}<small>${esc(row.animal||'동료')}</small></h2><p>${esc(row.description||'전투 시작에 등장해 아군을 지원합니다.')}</p></div><div class="pe-buff-title">${petUiIcon('buff')}<h3>시작 버프</h3><span>1회</span></div><ul class="pe-buff-list">${row.buffs?.length?row.buffs.map(buff=>`<li><span class="pe-buff-label">${petBuffIcon(buff.type)}${esc(state.buffTypes?.[buff.type]||buff.type)}</span><b class="${buff.percent===null?'pe-value-pending':''}">${buff.percent===null?'미정':`${esc(buff.percent)}%`}</b></li>`).join(''):'<li><span>버프 설정 대기</span><b class="pe-value-pending">미정</b></li>'}</ul><div class="pe-buff-title pe-reward-title">${petUiIcon('buff')}<h3>장착 보너스</h3><span>${row.rewardBonusesActive===false?'미적용':row.owned&&row.code===slot()?.petCode?'적용 중':'장착 시'}</span></div><ul class="pe-buff-list">${Object.entries(REWARD_BONUS_LABELS).map(([key,label])=>`<li><span>${label}</span><b>+${esc(row.rewardBonuses?.[key]??0)}%</b></li>`).join('')}</ul><p class="pe-reward-note">계정 레벨 경험치 · 트로피 보유 효과와 합산<br>0%는 미적용이며, 기존 보상 한도를 유지합니다.</p><dl class="pe-support-info"><div><dt>적용 대상</dt><dd>${esc(state.buffTargets?.[row.target]||'설정 대기')}</dd></div><div><dt>사용 모드</dt><dd>${row.modes?.length?row.modes.map(mode=>`<span class="pe-mode">${mode==='PVE'?'PvE':'PvP'}</span>`).join(''):'설정 대기'}</dd></div></dl><p class="pe-help">${row.ready?.includes(mode)?modeLabel(mode)+' 전투 시작 시 1회 적용합니다.':row.ready?.length?modeLabel(mode)+'에서는 시작 버프가 적용되지 않습니다.':'전투 SD·시작 버프 설정을 준비하고 있습니다.'}</p>`:`<div class="pe-detail-empty"><span class="pe-eyebrow">전투 시작 지원</span><h2>${state?.available?'함께할 동료 선택':'펫 시스템 준비 중'}</h2><p>${esc(state?.available?'목록에서 펫을 선택하면 일러스트와 시작 버프를 확인할 수 있습니다.':state?.message||'잠시만 기다려 주세요.')}</p><div class="pe-buff-title">${petUiIcon('buff')}<h3>전투 시작 지원</h3><span>1회</span></div><p class="pe-help">펫은 별도 지원 슬롯에 한 마리 장착합니다.</p></div>`;
+    $('[data-pet-caption]').innerHTML=row?`<span>${esc(row.animal||'동료')}</span><strong>${esc(row.name)}</strong><small>${row.growthCap?esc(row.growthCap)+' · ':''}${row.reviewOwned?'검수용 보유':row.owned?'보유 '+row.quantity+'마리':'미보유 · 도감 미리보기'}</small>`:'<strong>새로운 동료를 기다리며</strong><small>펫 지원 슬롯 · 1마리</small>';
+    $('[data-pet-detail]').innerHTML=row?`<div class="pe-detail-heading"><span class="pe-eyebrow">동료 정보</span><h2>${esc(row.name)}<small>${row.growthCap?esc(row.growthCap)+' · ':''}${esc(row.animal||'동료')}</small></h2><p>${esc(row.description||'전투 시작에 등장해 아군을 지원합니다.')}</p></div><div class="pe-buff-title">${petUiIcon('buff')}<h3>시작 버프</h3><span>1회</span></div><ul class="pe-buff-list">${row.buffs?.length?row.buffs.map(buff=>`<li><span class="pe-buff-label">${petBuffIcon(buff.type)}${esc(state.buffTypes?.[buff.type]||buff.type)}</span><b class="${buff.percent===null?'pe-value-pending':''}">${buff.percent===null?'미정':`${esc(buff.percent)}%`}</b></li>`).join(''):'<li><span>버프 설정 대기</span><b class="pe-value-pending">미정</b></li>'}</ul><div class="pe-buff-title pe-reward-title">${petUiIcon('buff')}<h3>장착 보너스</h3><span>${row.rewardBonusesActive===false?'미적용':row.owned&&row.code===slot()?.petCode?'적용 중':'장착 시'}</span></div><ul class="pe-buff-list">${Object.entries(REWARD_BONUS_LABELS).map(([key,label])=>`<li><span>${label}</span><b>+${esc(row.rewardBonuses?.[key]??0)}%</b></li>`).join('')}</ul><p class="pe-reward-note">계정 레벨 경험치 · 트로피 보유 효과와 합산<br>0%는 미적용이며, 기존 보상 한도를 유지합니다.</p><dl class="pe-support-info"><div><dt>적용 대상</dt><dd>${esc(state.buffTargets?.[row.target]||'설정 대기')}</dd></div><div><dt>사용 모드</dt><dd>${row.modes?.length?row.modes.map(mode=>`<span class="pe-mode">${mode==='PVE'?'PvE':'PvP'}</span>`).join(''):'설정 대기'}</dd></div></dl><p class="pe-help">${row.ready?.includes(mode)?modeLabel(mode)+' 전투 시작 시 1회 적용합니다.':row.ready?.length?modeLabel(mode)+'에서는 시작 버프가 적용되지 않습니다.':'전투 SD·시작 버프 설정을 준비하고 있습니다.'}</p>`:`<div class="pe-detail-empty"><span class="pe-eyebrow">전투 시작 지원</span><h2>${state?.available?'함께할 동료 선택':'펫 시스템 준비 중'}</h2><p>${esc(state?.available?'목록에서 펫을 선택하면 일러스트와 시작 버프를 확인할 수 있습니다.':state?.message||'잠시만 기다려 주세요.')}</p><div class="pe-buff-title">${petUiIcon('buff')}<h3>전투 시작 지원</h3><span>1회</span></div><p class="pe-help">펫은 별도 지원 슬롯에 한 마리 장착합니다.</p></div>`;
     $('[data-pet-collection-title]').textContent=codex?'펫 목록':state?.reviewOnly?'구구가가 보관함':'보유 펫';
     $('[data-pet-count]').textContent=`${state?.cards?.length||0}${codex?'종':'마리'}`;
     const cards=(state?.cards||[]).filter(p=>(filter==='all'||(filter==='owned'?p.owned:!p.owned))&&(!query||[p.name,p.animal,...p.buffs.map(b=>state.buffTypes?.[b.type]||'')].join(' ').toLowerCase().includes(query)));
     if(codex){$('[data-codex-progress]').textContent='수집 '+(state?.ownedCount||0)+' / '+(state?.cards?.length||0)+'종';$('[data-codex-meter]').max=state?.cards?.length||1;$('[data-codex-meter]').value=state?.ownedCount||0;root.querySelectorAll('[data-codex-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.codexFilter===filter)));}
     $('[data-pet-grid]').innerHTML=cards.length?cards.map(card=>{
       const source=imagePath(card.sourceArt||card.battleSprite),active=card.code===selected,worn=card.code===slot()?.petCode;
-      return `<button type="button" class="pe-card ${active?'pe-selected':''}" data-pet-select="${esc(card.code)}" aria-pressed="${active}" aria-label="${esc(card.name)} 선택"><span class="pe-card-art">${source?`<img src="${esc(source)}" alt="" loading="lazy">`:petUiIcon('paw')}</span><span class="pe-card-identity"><strong>${esc(card.name)}</strong><small>${worn?'장착 중':card.reviewOwned?'검수용 보유':card.owned?'보유 '+card.quantity+'마리':'미보유'}</small></span><span class="pe-card-indicator" aria-hidden="true">${petUiIcon(worn?'check':'arrow')}</span></button>`;
+      return `<button type="button" class="pe-card ${active?'pe-selected':''}" data-pet-select="${esc(card.code)}" aria-pressed="${active}" aria-label="${esc(card.name)} 선택"><span class="pe-card-art">${source?`<img src="${esc(source)}" alt="" loading="lazy">`:petUiIcon('paw')}</span><span class="pe-card-identity"><strong>${esc(card.name)}</strong><small>${card.growthCap?esc(card.growthCap)+' · ':''}${worn?'장착 중':card.reviewOwned?'검수용 보유':card.owned?'보유 '+card.quantity+'마리':'미보유'}</small></span><span class="pe-card-indicator" aria-hidden="true">${petUiIcon(worn?'check':'arrow')}</span></button>`;
     }).join(''):'<p class="pe-empty-collection">'+(codex?'검색 조건에 맞는 펫이 없습니다.':'아직 보유한 펫이 없습니다. 펫 봉인구 개봉 후 장착할 수 있습니다.')+'</p>';
     if(row?.rentalExpiresAt)$('[data-pet-detail]').insertAdjacentHTML('afterbegin','<p class="pe-help" data-pet-rental-period><b>'+(row.owned?'기간제 이용 중':'이용 기간 종료')+'</b><br>이용 종료: '+esc(new Date(row.rentalExpiresAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))+'</p>');
     if(codex&&!review&&(supportActive()||pendingSupport||supportError)){
@@ -111,7 +112,7 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
     }
     if(row?.owned&&!state.reviewOnly&&state.potential){
       const potential=state.potential,chance=potential.settings.successPpm===null?'설정 대기':(potential.settings.successPpm/10000).toLocaleString('ko-KR',{maximumFractionDigits:4})+'%';
-      $('[data-pet-detail]').insertAdjacentHTML('beforeend',`<section class="pe-potential ${row.potential==='MAGNET'?'is-magnet':''}" aria-label="펫 잠재력"><div class="pe-potential-heading"><img src="/${esc(potential.potion.image)}" alt="잠재력 물약"><div><span class="pe-eyebrow">펫 잠재력</span><h3>${row.potential==='MAGNET'?'자석 · 활성':'자석 잠재력에 도전'}</h3></div></div><p>장착한 자석 펫이 군단토벌 드랍 아이템을 자동으로 흡수합니다. 획득 보상은 원정 종료 시 지급됩니다.</p><dl><div><dt>물약 보유</dt><dd>${potential.potion.quantity.toLocaleString()}개</dd></div><div><dt>성공확률</dt><dd>${chance}</dd></div></dl><button type="button" class="pe-button pe-potential-button" data-pet-potential-attempt>물약 1개로 도전</button><p class="pe-potential-result" data-pet-potential-result role="status">${esc(lastPotential||(!potential.settings.enabled?'잠재력 도전을 준비 중입니다.':'성공·실패와 관계없이 물약 1개를 소모합니다.'))}</p><small>같은 펫의 중복 보유분은 잠재력을 공유합니다.</small></section>`);
+      $('[data-pet-detail]').insertAdjacentHTML('beforeend',`<section class="pe-potential ${row.potential==='MAGNET'?'is-magnet':''}" aria-label="펫 잠재력"><div class="pe-potential-heading"><img src="/${esc(potential.potion.image)}" alt="잠재력 물약"><div><span class="pe-eyebrow">펫 잠재력</span><h3>${row.potential==='MAGNET'?'자석 · 활성':'자석 잠재력에 도전'}</h3></div></div><p>장착한 자석 펫이 군단토벌 드랍 아이템을 자동으로 흡수합니다. 획득 보상은 원정 종료 시 지급됩니다.</p><dl><div><dt>물약 보유</dt><dd>${potential.potion.quantity.toLocaleString()}개</dd></div><div><dt>성공확률</dt><dd>${chance}</dd></div></dl><button type="button" class="pe-button pe-potential-button" data-pet-potential-attempt>${potentialRollLabel(row.code)}</button><p class="pe-potential-result" data-pet-potential-result role="status">${esc(lastPotential||(!potential.settings.enabled?'잠재력 도전을 준비 중입니다.':'성공·실패와 관계없이 물약 1개를 소모합니다.'))}</p><small>같은 펫의 중복 보유분은 잠재력을 공유합니다.</small></section>`);
     }
     if(codex&&growth&&row?.owned)$('[data-pet-detail]').insertAdjacentHTML('afterbegin','<div class="pg-entry"><button type="button" class="pe-button pe-primary" data-pet-growth-open><img src="/assets/ui/pets/rework-20261114/stat-dice.webp" alt="" width="44" height="44"><span>능력치 · 특성 관리</span></button></div>');
     if(pendingPotential&&!row)$('[data-pet-detail]').insertAdjacentHTML('beforeend','<p>이전 물약 도전 결과를 확인해 주세요.</p><button type="button" data-pet-potential-attempt>도전 결과 재확인</button>');
@@ -157,6 +158,7 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
   }
   async function attemptPotential(){
     if(busy||disposed||review||pendingSupport)return;
+    const freshAttempt=!pendingPotential;
     if(!pendingPotential){
       const row=pet(),p=state?.potential;if(!row?.owned||row.potential==='MAGNET'||!p?.settings.enabled||p.settings.successPpm===null||p.potion.quantity<1)return;
       const chance=(p.settings.successPpm/10000).toLocaleString('ko-KR',{maximumFractionDigits:4});
@@ -166,8 +168,9 @@ export function mountPetEquipment(root,{review=false,codex=false,mode:initialMod
     }
     busy=true;controller=new AbortController();sync();status('잠재력 물약으로 도전하고 있습니다.');
     try{
-      const result=await request('pets/v1/potential',{method:'POST',body:pendingPotential,signal:controller.signal});
-      if(typeof result.success!=='boolean'||result.requestId!==pendingPotential.requestId)throw Error('도전 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인하세요.');
+      const dice=freshAttempt?playPotentialDice($('[data-pet-potential-attempt]'),pendingPotential.petCode,controller.signal):undefined;
+      const [result]=await Promise.all([request('pets/v1/potential',{method:'POST',body:pendingPotential,signal:controller.signal}),dice]);
+      if(typeof result.success!=='boolean'||result.requestId!==pendingPotential.requestId||result.petCode!==pendingPotential.petCode)throw Error('도전 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인하세요.');
       localStorage.removeItem(potentialKey());pendingPotential=null;
       needsRefresh=true;lastPotential=result.success?'자석 잠재력을 획득했습니다! 장착 후 다음 군단토벌부터 자동 흡수합니다.':'자석 잠재력을 얻지 못했습니다. 잠재력 물약 1개를 소모했습니다.';
       const value=await request(endpoint+'state',{signal:controller.signal});if(disposed)return;state=value;needsRefresh=false;render();status(lastPotential);

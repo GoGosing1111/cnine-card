@@ -1,4 +1,4 @@
-import {PET_GRADES,PET_STATS,PET_STAT_LABELS,PET_TRAITS,gradePool,perfectProbability} from '../shared/pet-growth-v2.mjs';
+import {PET_GRADES,PET_STATS,PET_STAT_LABELS,PET_TRAITS,gradePool,perfectProbability} from '../shared/pet-growth-v2.mjs?v=20261205-dwaejigu';
 import {PET_GROWTH_IMAGES,petTraitVisual} from '../shared/pet-trait-visuals-v2.mjs';
 import {preparePetDice,playPetDice} from './pet-dice-roll-v3.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -33,7 +33,8 @@ export function mountPetGrowth(root,{adapter,pet,petCatalog=[],onClose,onSelectP
   if(disposed)return;stopEffect();
   const petRow=current(),pending=state?.pending,locked=busy||!!failedRequest||!!pending;
   onLockChange(locked);root.setAttribute('aria-busy',String(busy));
-  const head='<div class="pg-heading"><div><h2>'+esc(pet.name)+'</h2><p>'+esc(pet.animal||'함께하는 동료')+'</p></div>'+(petRow?'<div class="pg-cap">성장 상한 '+badge(petRow.cap)+'</div>':'')+(embedded?'':'<button class="pg-button pg-quiet" type="button" data-pg-action="close">도감 목록으로</button>')+'</div>';
+  const cap=petRow?.cap||pet.growthCap;
+  const head='<div class="pg-heading"><div><h2>'+esc(pet.name)+'</h2><p>'+esc(pet.animal||'함께하는 동료')+'</p></div>'+(cap?'<div class="pg-cap">성장 상한 '+badge(cap)+'</div>':'')+(embedded?'':'<button class="pg-button pg-quiet" type="button" data-pg-action="close">도감 목록으로</button>')+'</div>';
   if(!state){root.innerHTML=head+'<p class="pg-status" role="status">'+esc(message||'펫 정보를 불러오고 있습니다.')+'</p>'+(busy?'':'<button class="pg-button" type="button" data-pg-action="refresh">다시 불러오기</button>');return;}
   const pendingPet=pending&&state.instances.find(row=>row.id===pending.instanceId);
   if(pending&&!pendingPet){root.innerHTML=head+'<section class="pg-empty"><h3>결과를 선택할 펫을 현재 보유하지 않았습니다</h3><p>기존 결과를 유지하면 남아 있는 선택을 종료합니다. 사용한 비용은 반환되지 않습니다.</p><button class="pg-button" data-pg-action="keep" '+(busy?'disabled':'')+'>기존 결과 유지</button></section>';return;}

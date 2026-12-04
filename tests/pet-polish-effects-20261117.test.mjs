@@ -28,7 +28,7 @@ test('saved grades gain new effects once; HP ratio, base pet buff and old snapsh
 });
 
 test('all grades increase meaningfully without changing costs, odds, species limits or unopened traits',()=>{
- assert.deepEqual(PET_GROWTH_POLICY.weights,{C:30,B:25,A:20,S:15,SS:7,SSS:3});
+ assert.deepEqual(PET_GROWTH_POLICY.weights,{C:30,B:25,A:20,S:15,SS:7,SSS:3,'SSS+':1});
  assert.deepEqual(PET_GROWTH_POLICY.costs,{stats:{coin:'5000000000000',masterStars:10000000},trait:{coin:'30000000000000',masterStars:50000000}});
  const expected={C:[0,0],B:[5,3],A:[10,6],S:[20,10],SS:[35,16],SSS:[50,25]};
  for(const [grade,[main,speed]] of Object.entries(expected)){

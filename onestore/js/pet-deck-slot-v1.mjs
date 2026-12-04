@@ -1,4 +1,4 @@
-import {openPetEquipment,petUiIcon} from '/onestore/js/pet-equipment-window-v1.mjs?v=20261105-pet-modes';
+import {openPetEquipment,petUiIcon} from '/onestore/js/pet-equipment-window-v1.mjs?v=20261205-dwaejigu';
 import {jointAccountRequest} from '/js/joint-account-transport.mjs';
 let refreshing=false,refreshPending=false;
 async function refresh(){

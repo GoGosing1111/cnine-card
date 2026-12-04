@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {petCodexFixture} from './helpers/pet-codex-grants-fixture.mjs';
+import {PET_ART_CATALOG} from '../shared/pet-art-catalog-v1.mjs';
 import {petSupportPosition} from '../preview/project-v-v3/source/battle/PetSupportLayout.mjs';
 const endpoint='admin/pets/grants';
 const preview={recipientType:'NICKNAME',recipient:'도감 검수',petCode:'PET-BONGSOON',quantity:3,reason:'이벤트 당첨 보상'};
@@ -8,7 +9,9 @@ async function prepare(f,input=preview){const r=await f.call(endpoint+'/preview'
 for(const postgres of [false,true])test(`pet codex and atomic grants (${postgres?'PostgreSQL':'SQLite'})`,async t=>{
  const f=await petCodexFixture(t,{postgres});
  await t.test('codex includes missing pets; equipped state still owns only; private GET and equip validation',async()=>{
-  const r=await f.call('pets/v1/codex');assert.equal(r.status,200);assert.equal(r.body.cards.length,7);assert.equal(r.body.ownedCount,1);assert.equal(r.body.cards.filter(p=>!p.owned).length,6);assert.equal(r.headers['cache-control'],'private, no-store');assert.equal(r.headers.vary,'Authorization');
+  const r=await f.call('pets/v1/codex');assert.equal(r.status,200);
+  assert.deepEqual(r.body.cards.map(p=>p.code),PET_ART_CATALOG.map(p=>p.code));
+  assert.equal(r.body.ownedCount,1);assert.equal(r.body.cards.filter(p=>!p.owned).length,PET_ART_CATALOG.length-1);assert.equal(r.headers['cache-control'],'private, no-store');assert.equal(r.headers.vary,'Authorization');
   assert.equal((await f.call('pets/v1/state')).body.cards.length,1);assert.equal((await f.call('pets/v1/codex',{user:null})).status,401);assert.equal((await f.call('pets/v1/codex',{body:{}})).status,405);
   assert.equal((await f.call('pets/v1/loadout',{body:{petCode:'PET-JOEUN',expectedRevision:0,petCmsRevision:4,requestId:crypto.randomUUID()}})).status,403);
   assert.equal((await f.call('pets/v1/loadout',{body:{petCode:'PET-BONGSOON',expectedRevision:0,petCmsRevision:4,requestId:crypto.randomUUID()}})).status,200);
@@ -31,7 +34,7 @@ for(const postgres of [false,true])test(`pet codex and atomic grants (${postgres
   const replay=await f.call(endpoint,{body});assert.equal(replay.status,200);assert.equal(replay.body.replayed,true);assert.equal(replay.body.after,5);
   assert.equal((await f.call(endpoint,{body:{...body,quantity:4}})).status,409);
   assert.equal((await f.p('SELECT COUNT(*) AS n FROM admin_logs').first()).n,1);assert.deepEqual(await f.record('pet_loadout_v1:2'),loadout);assert.deepEqual(await f.record('pet_potentials_v1:2'),potential);assert.equal(Number((await f.p('SELECT coin FROM users WHERE id=2').first()).coin),999);
-  const history=await f.call(endpoint);assert.equal(history.body.catalog.length,7);assert.equal(history.body.history.length,1);assert.equal(history.body.history[0].requestId,body.requestId);
+  const history=await f.call(endpoint);assert.deepEqual(history.body.catalog.map(p=>p.code).sort(),PET_ART_CATALOG.map(p=>p.code).sort());assert.equal(history.body.history.length,1);assert.equal(history.body.history[0].requestId,body.requestId);
  });
  await t.test('same request concurrency grants once; different requests from a stale preview cannot overwrite',async()=>{
   const body=await prepare(f),results=await Promise.all([f.call(endpoint,{body}),f.call(endpoint,{body})]);assert(results.every(r=>r.status===200));assert.equal(results.filter(r=>!r.body.replayed).length,1);assert.equal((await f.record('pet_collection_v1:2')).pets['PET-BONGSOON'],8);

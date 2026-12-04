@@ -1,14 +1,12 @@
 import {REWARD_BONUS_LABELS,ZERO_REWARD_BONUSES} from '../shared/collection-bonuses-v1.mjs?v=20261014-reward1';
 import {petBuffIcon} from '../js/pet-buff-fx-v1.mjs?v=20261003';
-import {emptyPetDraft,validatePetCmsDocument,PET_BUFF_TYPES,PET_BUFF_TARGETS} from '../shared/pet-cms-v1.mjs?v=20261014-reward1';
+import {emptyPetDraft,petDraftFromArt,validatePetCmsDocument,PET_BUFF_TYPES,PET_BUFF_TARGETS} from '../shared/pet-cms-v1.mjs?v=20261205-dwaejigu';
 import {withMercenaryDeadline} from '../shared/mercenary-loading-v1.mjs?v=20260925';
 import {mountPetPotentialCms} from './pet-potential-admin-v1.mjs?v=20261006-pet-live';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const resource=path=>path?'/'+path.replace(/^\//,''):'';
 const number=value=>Math.round(Number(value)||0).toLocaleString('ko-KR');
-const DEFAULT_BUFFS=Object.freeze({'PET-GUSUDAENG':'MAX_HP_PERCENT','PET-BONGSOON':'SPEED_PERCENT','PET-JOEUN':'ATTACK_PERCENT','PET-HEEYA':'START_SHIELD_PERCENT','PET-DIIM':'DEFENSE_PERCENT','PET-HEADSET-SHIBA':'ATTACK_PERCENT','PET-BEANIE-CAT':'DEFENSE_PERCENT'});
-const newPetDraft=code=>({...emptyPetDraft(code),buffs:[{type:DEFAULT_BUFFS[code]||'ATTACK_PERCENT',percent:10}]});
 async function request(path,options={}){
   const controller=new AbortController(),token=localStorage.getItem('cnine_admin_token')||sessionStorage.getItem('cnine_admin_token')||'';
   try{return await withMercenaryDeadline(async()=>{
@@ -163,8 +161,8 @@ export function mountCompanionCms(root){
   root.addEventListener('click',event=>{
     const target=event.target.closest('button');if(!target||target.disabled)return;
     if(target.hasAttribute('data-select-pet')){selected=target.dataset.selectPet;editor();syncButtons();return;}
-    if(target.hasAttribute('data-add')){let id=1;while(draft.pets.some(row=>row.code===`PET-${String(id).padStart(3,'0')}`))id++;if(draft.pets.length>=100){status('펫은 100마리까지 등록할 수 있습니다.',true);return;}const row=newPetDraft(`PET-${String(id).padStart(3,'0')}`);draft.pets.push(row);selected=row.code;changed();editor();syncButtons();}
-    if(target.hasAttribute('data-register-art')){const art=state.artCatalog?.find(art=>art.code===$('[data-art-preset]').value);if(!art){status('일러스트를 먼저 선택해 주세요.',true);return;}if(draft.pets.some(row=>row.code===art.code)||draft.pets.length>=100){status('이미 등록했거나 등록 한도를 초과했습니다.',true);return;}draft.pets.push({...newPetDraft(art.code),name:art.name,sourceArt:art.sourceArt});selected=art.code;changed();editor();syncButtons();}
+    if(target.hasAttribute('data-add')){let id=1;while(draft.pets.some(row=>row.code===`PET-${String(id).padStart(3,'0')}`))id++;if(draft.pets.length>=100){status('펫은 100마리까지 등록할 수 있습니다.',true);return;}const row=petDraftFromArt(emptyPetDraft(`PET-${String(id).padStart(3,'0')}`));draft.pets.push(row);selected=row.code;changed();editor();syncButtons();}
+    if(target.hasAttribute('data-register-art')){const art=state.artCatalog?.find(art=>art.code===$('[data-art-preset]').value);if(!art){status('일러스트를 먼저 선택해 주세요.',true);return;}if(draft.pets.some(row=>row.code===art.code)||draft.pets.length>=100){status('이미 등록했거나 등록 한도를 초과했습니다.',true);return;}draft.pets.push(petDraftFromArt(art));selected=art.code;changed();editor();syncButtons();}
     if(target.hasAttribute('data-delete')){draft.pets=draft.pets.filter(row=>row.code!==selected);selected=draft.pets[0]?.code||null;changed();editor();stage();syncButtons();}
     if(target.hasAttribute('data-save'))void save();
     if(target.hasAttribute('data-reload')&&(!dirty||window.confirm('저장하지 않은 편집 내용을 버리고 다시 불러올까요?')))void load();

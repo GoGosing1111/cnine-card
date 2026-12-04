@@ -166,5 +166,11 @@
     "portrait": "/assets/ui/pets/heeya-together-20261120/pet-heeya-together-portrait.webp",
     "source": "assets/ui/pets/heeya-together-20261120/pet-heeya-together-approved.png",
     "sourceSha256": "b80807ede3f6e42b635d945637dea0eb8f5d9a001aac9300e790fd00aac2ee06"
+  },
+  "PET-DWAEJIGU": {
+    "thumb": "/assets/ui/pets/dwaejigu-20261128/pet-dwaejigu-thumb.webp",
+    "portrait": "/assets/ui/pets/dwaejigu-20261128/pet-dwaejigu-portrait.webp",
+    "source": "assets/ui/pets/dwaejigu-20261128/pet-dwaejigu.png",
+    "sourceSha256": "94f28db25a2bf3d90865723581db478cbff98e22fc4254c5b942724a2834e445"
   }
 }

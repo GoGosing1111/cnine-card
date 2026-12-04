@@ -11,6 +11,15 @@ const keys=(value,list)=>plain(value)&&Object.keys(value).sort().join(',')===lis
 export const isPetSpritePath=value=>typeof value==='string'&&/^\/?assets\/[A-Za-z0-9_./-]+\.(?:png|webp)$/i.test(value)&&!value.includes('..');
 export function emptyPetCmsDocument(){return {version:1,...PET_CMS_LOCKS,pets:[]};}
 export function emptyPetDraft(code='PET-001'){return {code,name:'새 펫',sourceArt:'',battleSprite:'',enabled:false,modes:['PVE','PVP'],target:'ALL_ALLIES',buffs:[{type:'ATTACK_PERCENT',percent:null}],notes:''};}
+const artBuffs=Object.freeze({'PET-GUSUDAENG':'MAX_HP_PERCENT','PET-BONGSOON':'SPEED_PERCENT','PET-HEEYA':'START_SHIELD_PERCENT','PET-DIIM':'DEFENSE_PERCENT'});
+export function petDraftFromArt({code,name,sourceArt}){
+  const pet={...emptyPetDraft(code),name,sourceArt};
+  if(code!=='PET-DWAEJIGU')return {...pet,buffs:[{type:artBuffs[code]||'ATTACK_PERCENT',percent:10}]};
+  return {...pet,enabled:true,liveEnabled:true,
+    battleSprite:'assets/ui/pets/dwaejigu-20261128/pet-dwaejigu-portrait.webp',
+    buffs:[{type:'SPEED_PERCENT',percent:65}],
+    rewardBonuses:{dropPercent:35,accountXpPercent:65,coinPercent:65}};
+}
 export function validatePetDefinition(raw){
   if(raw&&Object.hasOwn(raw,'rewardBonuses')){const {rewardBonuses,...definition}=raw;return {...validatePetDefinition(definition),rewardBonuses:validateRewardBonuses(rewardBonuses)};}
   if(raw&&Object.hasOwn(raw,'liveEnabled')){

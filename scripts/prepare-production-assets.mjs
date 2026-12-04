@@ -38,6 +38,10 @@ for(const file of ['apocalypse-playback-20261012','cooperative-mixed-speed-20261
 }
 // The offline rear-line balance fixture leaves a Pages slot for the wall clock sprite.
 isolatedQaFixtures.add('tests/fixtures/s-rear-pve-20261010.json');
+// These offline balance fixtures make room for the three live Dwaejigu pet images.
+for(const name of ['apocalypse-grade-balance-20261008','blackcrown-sss-reference-20261027','ss-rear-pve-20261008']){
+ isolatedQaFixtures.add('tests/fixtures/'+name+'.json');
+}
 // scripts/qa-* are Node/Playwright runners, not browser imports. Keep them in Git
 // alongside the other unshipped runners so new game art fits the Pages file cap.
 // One-off scripts/ops tools and receipts also run only from the repository;

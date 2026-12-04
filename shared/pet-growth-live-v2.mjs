@@ -10,18 +10,19 @@ export const PET_GROWTH_CAPS=Object.freeze(Object.fromEntries([
  ['A',['GILDED-DRAGON','WHITE-SPIRIT','PUMPKIN-BONGSOON','PUMPKIN-JOEUN','DAENGSORYONG']],
  ['S',['CRIMSON-DEMON']],
  ['SS',['HEUKGU','JJANGGU-HEEYA']],
- ['SSS',['BAZZI-BONGSOON','PEPEGU','SUDAL','DDUNG-JOEUN','HEEYA-TOGETHER']]
+ ['SSS',['BAZZI-BONGSOON','PEPEGU','SUDAL','DDUNG-JOEUN','HEEYA-TOGETHER']],
+ ['SSS+',['DWAEJIGU']]
 ].flatMap(([grade,codes])=>codes.map(code=>['PET-'+code,grade]))));
 // Saved growth contains grades, so existing and pending rolls receive these
 // effects without rerolling. Species buffs, caps, odds and costs are unchanged.
-const stats=Object.freeze({C:0,B:5,A:10,S:20,SS:35,SSS:50});
-const speed=Object.freeze({C:0,B:3,A:6,S:10,SS:16,SSS:25});
-const traits=Object.freeze({C:2,B:5,A:10,S:20,SS:30,SSS:50});
-const haste=Object.freeze({C:1,B:3,A:6,S:10,SS:16,SSS:25});
-const luck=Object.freeze({C:2,B:4,A:7,S:12,SS:18,SSS:25});
+const stats=Object.freeze({C:0,B:5,A:10,S:20,SS:35,SSS:50,'SSS+':65});
+const speed=Object.freeze({C:0,B:3,A:6,S:10,SS:16,SSS:25,'SSS+':35});
+const traits=Object.freeze({C:2,B:5,A:10,S:20,SS:30,SSS:50,'SSS+':65});
+const haste=Object.freeze({C:1,B:3,A:6,S:10,SS:16,SSS:25,'SSS+':35});
+const luck=Object.freeze({C:2,B:4,A:7,S:12,SS:18,SSS:25,'SSS+':35});
 export const PET_GROWTH_VALUES=Object.freeze({attack:stats,defense:stats,hp:stats,speed,
  ASSAULT:traits,GUARD:traits,VITALITY:traits,HASTE:haste,HUNTER:traits,LUCK:luck});
-export const PET_GROWTH_POLICY=Object.freeze({enabled:true,revision:2,costs:PET_GROWTH_COSTS,weights:{C:30,B:25,A:20,S:15,SS:7,SSS:3},values:PET_GROWTH_VALUES,
+export const PET_GROWTH_POLICY=Object.freeze({enabled:true,revision:3,costs:PET_GROWTH_COSTS,weights:{C:30,B:25,A:20,S:15,SS:7,SSS:3,'SSS+':1},values:PET_GROWTH_VALUES,
  traitPools:Object.fromEntries(Object.keys(PET_GROWTH_CAPS).map(code=>[code,Object.keys(PET_TRAITS)]))});
 export const emptyPetGrowth=()=>({version:2,revision:0,pets:{},loadouts:{PVE:null,PVP:null},pending:null});
 export function initialPetGrowth(code,index=1){

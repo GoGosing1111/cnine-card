@@ -1,5 +1,5 @@
 // Growth grades are separate from the species cap. No production economy defaults.
-export const PET_GRADES=Object.freeze(['C','B','A','S','SS','SSS']);
+export const PET_GRADES=Object.freeze(['C','B','A','S','SS','SSS','SSS+']);
 export const PET_STATS=Object.freeze(['attack','defense','hp','speed']);
 export const PET_STAT_LABELS=Object.freeze({attack:'공격',defense:'방어',hp:'체력',speed:'속도'});
 export const PET_TRAITS=Object.freeze({
@@ -13,9 +13,9 @@ export const PET_TRAITS=Object.freeze({
 export class PetGrowthError extends Error{constructor(code,message){super(message);this.code=code;}}
 export function gradeIndex(grade){const index=PET_GRADES.indexOf(grade);if(index<0)throw new PetGrowthError('INVALID_GRADE','능력치 등급을 확인해 주세요.');return index;}
 export function gradePool(cap,weights){
- const max=gradeIndex(cap);
- if(!weights||PET_GRADES.some(g=>!Number.isSafeInteger(weights[g])||weights[g]<0))throw new PetGrowthError('INVALID_POLICY','등급별 확률 설정을 확인해 주세요.');
- const entries=PET_GRADES.slice(0,max+1).map(grade=>({grade,weight:weights[grade]}));
+ const grades=PET_GRADES.slice(0,gradeIndex(cap)+1);
+ if(!weights||grades.some(g=>!Number.isSafeInteger(weights[g])||weights[g]<0))throw new PetGrowthError('INVALID_POLICY','등급별 확률 설정을 확인해 주세요.');
+ const entries=grades.map(grade=>({grade,weight:weights[grade]}));
  const total=entries.reduce((n,row)=>n+row.weight,0);
  if(!Number.isSafeInteger(total)||total<1||total>0x100000000)throw new PetGrowthError('INVALID_POLICY','추첨 가능한 확률이 없습니다.');
  return {entries,total};
