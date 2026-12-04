@@ -287,13 +287,26 @@ test('a fully furnished home with an RC display can install a clock on its wall'
  assert.equal(raidResidenceSnapshot(home).pieces.find(p=>p.code==='wall-clock').surface,'wall');
 });
 
-test('five clock upgrades keep their purchase times and spend the displayed ingredients',()=>{
- let home={...funded(),level:4,rooms:['main']};
- for(const code of Object.keys(home.parts))home.parts[code]=100000;
- const target='wall-clock',times=[1000,2000,3000,4000,5000],totals={};
+test('clock tiers use 7, 15 and 30 cumulative first-win panels and allow immediate upgrades from stock',()=>{
+ let home={...emptyHideout(),level:4,rooms:['main']};
+ const raidParts=Object.entries(hideoutAward(event('clock-materials','RAID'),()=>9999));
+ for(const [code,amount] of raidParts)home.parts[code]=amount*15;
+ const panelPerDay=hideoutDailyAward({...event('clock-panel','LEGION'),startedAt:1000},()=>9999).gains.ALLOY_PANEL;
+ assert.equal(panelPerDay,1);home.parts.ALLOY_PANEL=30*panelPerDay;
+ const target='wall-clock',times=Array(5).fill(1000),totals={},panels=[0,0,7,8,15];
  for(const [i,at] of times.entries()){
   const price=hideoutCost(home,target),before=home.parts;
-  assert.equal(price.RC_SERVO,undefined);
+  const expected=Object.fromEntries(raidParts.map(([code,amount])=>[code,amount*(i+1)]));
+  if(panels[i]){
+   expected.ALLOY_PANEL=panels[i];
+   const short={...home,parts:{...home.parts,ALLOY_PANEL:panels[i]-1}};
+   assert.throws(()=>changeHideout(short,'upgrade',{target,revision:home.revision},{at}),e=>e.code==='HIDEOUT_PARTS');
+  }
+  assert.deepEqual(price,expected);
+  const maxWorkbench={...home,facilities:{...home.facilities,workbench:5}};
+  const discounted=hideoutCost(maxWorkbench,target);
+  assert.equal(discounted.ALLOY_PANEL,expected.ALLOY_PANEL);
+  assert.equal(discounted.CIRCUIT,Math.ceil(expected.CIRCUIT*.85));
   home=changeHideout(home,'upgrade',{target,revision:home.revision},{at});
   for(const [code,n] of Object.entries(price)){
    assert.equal(before[code]-home.parts[code],n);assert.ok(n<=(HIDEOUT_STOCK_LIMITS[code]??Infinity));
@@ -302,7 +315,8 @@ test('five clock upgrades keep their purchase times and spend the displayed ingr
   assert.deepEqual(home.clockUpgrades,times.slice(0,i+1));
   assert.equal(publicHideout(home).benefits.legionRechargeReductionPercent,(i+1)*10);
  }
- assert.deepEqual(totals,{STEEL:3040,WIRE:1900,CIRCUIT:22500,COOLANT:12000,DRIVE:7500,CORE:300,ALLOY_PANEL:100});
+ assert.deepEqual(totals,{CIRCUIT:90,COOLANT:60,DRIVE:60,ALLOY_PANEL:30});
+ assert.deepEqual(home.parts,emptyHideout().parts);
  assert.equal(hideoutCost(home,target),null);assert.equal(home.placements.filter(p=>p.code===target).length,1);
  assert.throws(()=>changeHideout(home,'upgrade',{target,revision:home.revision}),/최대/);
  assert.throws(()=>hideoutState({...home,clockUpgrades:times.slice(1)}),e=>e.code==='HIDEOUT_STATE');

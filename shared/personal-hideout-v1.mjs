@@ -15,11 +15,11 @@ const RC_DISPLAY_LEVELS=Object.freeze([
  {bonus:40,cost:{STEEL:1040,WIRE:650,CIRCUIT:11500,COOLANT:7500,DRIVE:5000,CORE:100,HOUSING_PLAN:81,STRUCTURE:29,ALLOY_PANEL:32,LEATHER_KIT:20,RC_SERVO:4}}
 ]);
 const WALL_CLOCK_LEVELS=Object.freeze([
- {coin: 5_000_000_000_000_000n,cost:{STEEL:240, WIRE:150,CIRCUIT:1500,COOLANT:800, DRIVE:500, CORE:15, ALLOY_PANEL:5}},
- {coin:10_000_000_000_000_000n,cost:{STEEL:400, WIRE:250,CIRCUIT:3000,COOLANT:1600,DRIVE:1000,CORE:30, ALLOY_PANEL:10}},
- {coin:20_000_000_000_000_000n,cost:{STEEL:560, WIRE:350,CIRCUIT:4500,COOLANT:2400,DRIVE:1500,CORE:50, ALLOY_PANEL:15}},
- {coin:30_000_000_000_000_000n,cost:{STEEL:800, WIRE:500,CIRCUIT:6000,COOLANT:3200,DRIVE:2000,CORE:80, ALLOY_PANEL:25}},
- {coin:50_000_000_000_000_000n,cost:{STEEL:1040,WIRE:650,CIRCUIT:7500,COOLANT:4000,DRIVE:2500,CORE:125,ALLOY_PANEL:45}}
+ {coin: 5_000_000_000_000_000n,cost:{CIRCUIT:6, COOLANT:4, DRIVE:4}},
+ {coin:10_000_000_000_000_000n,cost:{CIRCUIT:12,COOLANT:8, DRIVE:8}},
+ {coin:20_000_000_000_000_000n,cost:{CIRCUIT:18,COOLANT:12,DRIVE:12},fixedCost:{ALLOY_PANEL:7}},
+ {coin:30_000_000_000_000_000n,cost:{CIRCUIT:24,COOLANT:16,DRIVE:16},fixedCost:{ALLOY_PANEL:8}},
+ {coin:50_000_000_000_000_000n,cost:{CIRCUIT:30,COOLANT:20,DRIVE:20},fixedCost:{ALLOY_PANEL:15}}
 ]);
 const facilityRecipes=Object.freeze({[RC_DISPLAY]:RC_DISPLAY_LEVELS,[WALL_CLOCK]:WALL_CLOCK_LEVELS});
 const rcDisplayBonus=level=>RC_DISPLAY_LEVELS[level-1]?.bonus??0;
@@ -65,7 +65,7 @@ export const HIDEOUT_FURNITURE=Object.freeze([
  {code:'sofa',name:'휴식 소파',description:'전투 콘텐츠 코인 보상 증가 · 기존 보상 한도 유지',effect:'전투 코인',step:2,unit:'%'},
  {code:'lamp',name:'분석 조명',description:'일반 카드팩 SSR 이상 추첨 가중치 증가 · 한정·확정·천장 제외',effect:'일반 카드팩 고등급 가중치',step:2,unit:'%'},
  {code:RC_DISPLAY,name:'RC카 전시대',description:'군단토벌 성주가 주는 유니크 장비의 기본 드랍률을 높입니다. 무기고 보너스와 합산됩니다.',effect:'유니크 장비 드랍률',unit:'%'},
- {code:WALL_CLOCK,name:'벽걸이 시계',surface:'wall',description:'1인·파티 군단토벌의 내 행동력 회복 시간이 레벨마다 10%씩, 최대 50% 줄어듭니다. 회복 이벤트 중에는 더 큰 단축률을 적용합니다.',effect:'군단토벌 행동력 회복 시간',step:10,unit:'%',reduction:true}
+ {code:WALL_CLOCK,name:'벽걸이 시계',surface:'wall',description:'1인·파티 군단토벌의 내 행동력 회복 시간이 레벨마다 10%씩, 최대 50% 줄어듭니다. 회복 이벤트 중에는 더 큰 단축률을 적용합니다. 3단계부터 군단토벌 일일 첫 승리로 얻는 합금 외장 패널이 필요합니다.',effect:'군단토벌 행동력 회복 시간',step:10,unit:'%',reduction:true}
 ].map((p,i)=>Object.freeze({...p,image:furnitureImage(p.code),index:i})));
 const codes=HIDEOUT_FURNITURE.map(f=>f.code);
 const DECOR_LIMIT=114,PLACEMENT_LIMIT=DECOR_LIMIT+codes.length;
@@ -151,7 +151,7 @@ export function hideoutCost(raw,target){
  if(facilityRecipes[target]){
   const tier=facilityRecipes[target][level-1];
   if(!tier)return null;
-  return discountedCost(tier.cost,s.facilities.workbench*3);
+  return {...discountedCost(tier.cost,s.facilities.workbench*3),...tier.fixedCost};
  }
  if(level>(room?HIDEOUT_MAX_LEVEL:HIDEOUT_MAX_FACILITY_LEVEL))return null;
  if(room&&level===1)return {};
