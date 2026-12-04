@@ -66,6 +66,7 @@ async function levelRanking(env, viewerId, page) {
       SELECT u.id,u.nickname,COALESCE(p.total_ticks,0) AS ticks
       FROM users u LEFT JOIN account_rank_progress_v1 p ON p.user_id=u.id
       WHERE u.status='ACTIVE' AND (u.banned_until IS NULL OR u.banned_until<=CURRENT_TIMESTAMP)
+        AND UPPER(TRIM(COALESCE(u.role,'USER'))) NOT IN ('OWNER','ADMIN')
     ), ranked AS (
       SELECT id,nickname,ticks,RANK() OVER (ORDER BY ticks DESC) AS place,
         ROW_NUMBER() OVER (ORDER BY ticks DESC,id) AS position,COUNT(*) OVER () AS population FROM eligible
