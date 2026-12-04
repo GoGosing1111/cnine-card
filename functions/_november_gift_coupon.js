@@ -77,7 +77,16 @@ export const DECEMBER_RELIEF_COUPON=Object.freeze({
   Object.freeze({code:'ARDEN_ENERGY',name:'아르덴 에너지',amount:25})
  ])
 });
-const gifts=new Map([NOVEMBER_GIFT_COUPON,LUCKY_SEVEN_COUPON,SUWON_K1_COUPON,BONGSOON_ICON_COUPON,CNINE_CHEER_COUPON,REVERSECALL_FOUR_MONTH_COUPON,CNINE_BOWLING_COUPON,CNINE_STAR_COUPON,GARAGE_RENEWAL_COUPON,DECEMBER_RELIEF_COUPON].map(gift=>[gift.code,gift]));
+export const COW_PARTY_COUPON=Object.freeze({
+ code:'COWPARTY1500',type:'NOVEMBER_GIFT_COW_PARTY_20261204',maxUses:100,coin:1_500_000_000_000_000,
+ label:'카우방 파티 출정 쿠폰',
+ message:'코인 1,500조, 군단토벌 파티 카우방 입장권 2장, 계급 경험치 3배 물약(60분) 1개를 받았습니다. 물약은 인벤토리에서 사용하세요.',
+ items:Object.freeze([
+  Object.freeze({code:'LEGION_COW_PARTY_TICKET',name:'군단토벌 파티 카우방 입장권',amount:2}),
+  Object.freeze({code:'RANK_EXP_POTION_3X_60M',name:'계급 경험치 3배 물약 (60분)',amount:1})
+ ])
+});
+const gifts=new Map([NOVEMBER_GIFT_COUPON,LUCKY_SEVEN_COUPON,SUWON_K1_COUPON,BONGSOON_ICON_COUPON,CNINE_CHEER_COUPON,REVERSECALL_FOUR_MONTH_COUPON,CNINE_BOWLING_COUPON,CNINE_STAR_COUPON,GARAGE_RENEWAL_COUPON,DECEMBER_RELIEF_COUPON,COW_PARTY_COUPON].map(gift=>[gift.code,gift]));
 class GiftCouponError extends Error{constructor(message,status=409){super(message);this.status=status;}}
 const fail=(message,status)=>{throw new GiftCouponError(message,status);};
 const changed=(rows,message)=>{if(rows.length!==1)fail(message);return rows[0];};
