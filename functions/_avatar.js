@@ -1,6 +1,6 @@
 import {handleAvatarAdminGrant} from './_avatar_admin_grant.js';
 import {ensureRuntimeFoundation} from './_runtime_foundation.js';
-import {SANTA_AVATAR_KEY,ensureSantaAvatars,isSantaAvatar,avatarCoinCap,santaModeAllows} from './_avatar_santa.js';
+import {SANTA_ROSTER_KEY,ensureSantaAvatars,isSantaAvatar,avatarCoinCap,santaModeAllows} from './_avatar_santa.js';
 import {IYEJUN_AVATAR_KEY,ensureIyejunAvatar} from './_avatar_iyejun.js';
 
 /* REVERSE CALL AVATAR CATALOG V1
@@ -214,7 +214,7 @@ export async function ensureAvatarFoundation(env){
   return ensureRuntimeFoundation(env,FOUNDATION_CACHE,[
     FOUNDATION_KEY,EFFECT_OPTIONS_KEY,EQUIPMENT_ALPHA_V2_KEY,EQUIPMENT_ALPHA_V3_KEY,
     DIMWOOS_AVATAR_KEY,TERRAN_EMPRESS_JOEUN_AVATAR_KEY,HI_HEEYA_AVATAR_KEY,CHEON_AVATAR_KEY,
-    ORIKKUNG_AVATAR_KEY,SAENGBYUWANG_AVATAR_KEY,HANBOK_DIIM_AVATAR_KEY,T1_JOEUN_AVATAR_KEY,OWNERSHIP_EXPIRY_KEY,IYEJUN_AVATAR_KEY,SANTA_AVATAR_KEY
+    ORIKKUNG_AVATAR_KEY,SAENGBYUWANG_AVATAR_KEY,HANBOK_DIIM_AVATAR_KEY,T1_JOEUN_AVATAR_KEY,OWNERSHIP_EXPIRY_KEY,IYEJUN_AVATAR_KEY,SANTA_ROSTER_KEY
   ],async()=>{
     const marker=await env.DB.prepare('SELECT value FROM app_meta WHERE key=?').bind(FOUNDATION_KEY).first();
     if(marker?.value!=='1'){

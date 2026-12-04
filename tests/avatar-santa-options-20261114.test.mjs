@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {__postgresCompatTest} from '../functions/_postgres_d1_compat.js';
 import {JointSQLiteDB,jointFixtureSchema} from './helpers/joint-db.mjs';
-import {ensureSantaAvatars,SANTA_AVATAR_KEY,SANTA_CODES} from '../functions/_avatar_santa.js';
+import {ensureSantaAvatars,SANTA_AVATAR_KEY,SANTA_ROSTER_KEY,SANTA_CODES} from '../functions/_avatar_santa.js';
 import {avatarBattlePowerPercents} from '../functions/_avatar_power.js';
 import {avatarDropIncreasePercent,applyAvatarDropRate} from '../functions/_avatar_drop.js';
 import {accountRankAward} from '../functions/_account_rank.js';
 import {rankAwardBoosts} from '../functions/_avatar_santa_rank.js';
 import {rankPotionKey} from '../functions/_rank_exp_potion.js';
 import {nextRankPotion} from '../shared/rank-exp-potion-v1.mjs';
+import {publishSantaDiim} from '../scripts/ops/publish-santa-diim-20261204.mjs';
 const expected=[['DROP_RATE_PERCENT',50],['COIN_GAIN_PERCENT',175],['RAID_EXTRA_ENTRY',15],['BATTLE_POWER_PERCENT',7.7],['ACCOUNT_RANK_XP_PERCENT',30]].map(([type,value])=>({type,value}));
 const legacy=[['DROP_RATE_PERCENT',45],['COIN_GAIN_PERCENT',150],['RAID_EXTRA_ENTRY',15],['BATTLE_POWER_PERCENT',4.5]].map(([type,value])=>({type,value}));
 async function fixture(t,postgres){
@@ -65,13 +66,14 @@ for (const postgres of [false, true]) {
     assert.equal((await p('SELECT avatar_code FROM avatar_user_loadout_v1 WHERE user_id=2').first()).avatar_code, second);
   });
 }
-for(const pg of [false,true])test((pg?'PostgreSQL':'SQLite')+' · four private Santa catalog options, scoped equip multipliers, expiry and replay-safe rank credits',async t=>{
+for(const pg of [false,true])test((pg?'PostgreSQL':'SQLite')+' · Santa Diim matches Joeun through catalog, equipment, rewards and expiry',async t=>{
  const {env,p,set,api,call}=await fixture(t,pg),catalog=async()=>(await call('admin/avatars')).body.avatars;
  const rows=await catalog(),before=rows.find(x=>x.code==='IYEJUN');assert.deepEqual(before.effects,legacy);
  assert.equal((await call('avatar/catalog')).body.avatars.filter(x=>SANTA_CODES.includes(x.code)).length,0);
  for(const code of SANTA_CODES){const a=rows.find(i=>i.code===code);assert.deepEqual(a.effects,expected);assert.deepEqual([a.active,a.public,a.saleEnabled,a.coinGainCap,a.rankXpAllowed],[true,false,false,175,true]);const data=await call('admin/avatars',{action:'SAVE_AVATAR',...a,effects:expected});assert.equal(data.status,200);assert.deepEqual(data.body.avatar.effects,expected);}
  assert.equal((await call('admin/avatars',{action:'SAVE_AVATAR',...before,effects:expected})).status,400);
- const code=SANTA_CODES[0];let a=(await catalog()).find(x=>x.code===code);
+ const code='SANTA_DIIM';let a=(await catalog()).find(x=>x.code===code);
+ assert.deepEqual([a.serial,a.name,a.effects],['A-41','산타걸 디임',rows.find(x=>x.code==='SANTA_JOEUN').effects]);
  assert.equal((await call('admin/avatars',{action:'SAVE_AVATAR',...a,effects:expected,public:true})).status,200);
  await p("INSERT INTO avatar_user_ownership_v1(user_id,avatar_code,source_type) VALUES(2,?,'TEST')",code).run();
  let result=await call('avatar/equip',{avatarCode:code});assert.equal(result.status,200);
@@ -90,12 +92,45 @@ for(const pg of [false,true])test((pg?'PostgreSQL':'SQLite')+' · four private S
  await p('DELETE FROM avatar_user_loadout_v1 WHERE user_id=2').run();assert.equal(await award('potion-alone'),9600);
  const second=SANTA_CODES[1],existing=(await catalog()).find(x=>x.code===second);
  const edited=expected.map(e=>e.type==='ACCOUNT_RANK_XP_PERCENT'?{...e,value:28}:e);assert.equal((await call('admin/avatars',{action:'SAVE_AVATAR',...existing,effects:edited})).status,200);
- await p('DELETE FROM app_meta WHERE key=?',SANTA_AVATAR_KEY).run();await ensureSantaAvatars(env);
+ await p('DELETE FROM app_meta WHERE key=?',SANTA_ROSTER_KEY).run();await ensureSantaAvatars(env);
  const refreshed=await catalog();assert.deepEqual(refreshed.find(x=>x.code===second).effects,edited);assert.deepEqual(refreshed.find(x=>x.code==='IYEJUN'),before);
+});
+for(const pg of [false,true])test((pg?'PostgreSQL':'SQLite')+' · legacy Santa registration gains Diim once and preserves existing CMS edits',async t=>{
+ const {env,p,call}=await fixture(t,pg);
+ await p("UPDATE avatar_catalog_v1 SET name='딜러 남수댕' WHERE code='SANTA_SUDAENG'").run();
+ await p("DELETE FROM avatar_effect_options_v1 WHERE avatar_code='SANTA_DIIM'").run();
+ await p("DELETE FROM avatar_catalog_v1 WHERE code='SANTA_DIIM'").run();
+ await p('DELETE FROM app_meta WHERE key=?',SANTA_ROSTER_KEY).run();
+ assert.equal((await p('SELECT value FROM app_meta WHERE key=?',SANTA_AVATAR_KEY).first()).value,'1');
+ await ensureSantaAvatars(env);
+ await ensureSantaAvatars(env);
+ const {avatars}=(await call('admin/avatars')).body;
+ const diim=avatars.find(a=>a.code==='SANTA_DIIM'),joeun=avatars.find(a=>a.code==='SANTA_JOEUN');
+ assert.deepEqual(diim.effects,joeun.effects);
+ assert.equal(avatars.find(a=>a.code==='SANTA_SUDAENG').name,'딜러 남수댕');
+ assert.equal(Number((await p("SELECT COUNT(*) n FROM avatar_user_ownership_v1 WHERE avatar_code='SANTA_DIIM'").first()).n),0);
+ assert.equal((await p('SELECT value FROM app_meta WHERE key=?',SANTA_ROSTER_KEY).first()).value,'1');
+});
+test('publishing Diim copies the current Joeun options, rolls back a rehearsal and records one release',async t=>{
+ const {env,p,call}=await fixture(t,true);
+ const db=env.DB.client, commit='a'.repeat(40);
+ await db.query('CREATE TABLE admin_logs(id BIGSERIAL PRIMARY KEY,admin_id BIGINT,action_type TEXT,target_type TEXT,target_id TEXT,before_data TEXT,after_data TEXT)');
+ await p("UPDATE avatar_effect_options_v1 SET effect_value=27 WHERE avatar_code='SANTA_JOEUN' AND effect_type='ACCOUNT_RANK_XP_PERCENT'").run();
+ const findDiim=async()=>(await call('avatar/catalog')).body.avatars.find(a=>a.code==='SANTA_DIIM');
+ assert.equal((await publishSantaDiim(db,{commit,dryRun:true})).dryRun,true);
+ assert.equal(await findDiim(),undefined);
+ const applied=await publishSantaDiim(db,{commit});
+ const avatar=await findDiim();
+ assert.deepEqual([avatar.public,avatar.active,avatar.saleEnabled,avatar.owned],[true,true,false,false]);
+ assert.equal(avatar.effects.find(e=>e.type==='ACCOUNT_RANK_XP_PERCENT').value,27);
+ const replay=await publishSantaDiim(db,{commit});
+ assert.equal(replay.replayed,true);
+ assert.deepEqual(replay.receipt,applied.receipt);
+ assert.equal(Number((await p('SELECT COUNT(*) n FROM admin_logs').first()).n),1);
 });
 test('only site-ready responsive Santa files are public; cap fits the deployment budget',async()=>{
  const {isProductionFile}=await import('../scripts/prepare-production-assets.mjs');const {readFileSync}=await import('node:fs');const {execFileSync}=await import('node:child_process');const sharp=(await import('sharp')).default;
- const cwd=new URL('..',import.meta.url);for(const id of ['hiheeya','bongsoon','joeun','sudaeng'])for(const [kind,w] of [['equipment-640',640],['lobby-640',640],['lobby-1024',1024]]){const path='assets/ui/avatars-v1/santa-20261114/'+id+'-'+kind+'.webp';assert(isProductionFile(path));const m=await sharp(readFileSync(new URL(path,cwd))).metadata();
+ const cwd=new URL('..',import.meta.url);for(const id of ['hiheeya','bongsoon','joeun','sudaeng','diim'])for(const [kind,w] of [['equipment-640',640],['lobby-640',640],['lobby-1024',1024]]){const path='assets/ui/avatars-v1/santa-20261114/'+id+'-'+kind+'.webp';assert(isProductionFile(path));const m=await sharp(readFileSync(new URL(path,cwd))).metadata();
   // Dealer Namsudaeng keeps the user-approved portrait's native aspect ratio;
   // the full image must not be stretched or upscaled to the legacy 2:3 canvas.
   const size=id==='sudaeng'?({'equipment-640':[640,1280],'lobby-640':[640,1259],'lobby-1024':[894,1759]})[kind]:[w,w*1.5];
