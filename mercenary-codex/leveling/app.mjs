@@ -1,8 +1,8 @@
-import {MERCENARY_LEVEL_RULES as RULES, LEVEL_BONUS_TYPES, mercenaryLevelRequiredXp, mercenaryLevelXpMultiplier, levelProgress, quoteMercenaryAutoFill, planMercenaryTraining, planMercenaryBreakthrough} from '../../shared/mercenary-level-v1.mjs?v=20261201-auto-fill';
+import {MERCENARY_LEVEL_RULES as RULES, LEVEL_BONUS_TYPES, mercenaryLevelRequiredXp, mercenaryLevelXpMultiplier, mercenaryMaterialPower, levelProgress, quoteMercenaryAutoFill, planMercenaryTraining, planMercenaryBreakthrough} from '../../shared/mercenary-level-v1.mjs?v=20261204-material-power';
 import {mercenaryBreakthroughPity,mercenaryPityResultLabel} from '../../shared/mercenary-breakthrough-pity-v1.mjs';
 import {jointAccountRequest} from '../../js/joint-account-transport.mjs';
 import {createLevelClient} from './client.mjs?v=20261025-item-transfer-v2';
-import {levelDemo} from './demo.mjs?v=20261025-cap21-v1';
+import {levelDemo} from './demo.mjs?v=20261204-material-power';
 import {showBreakthrough} from './breakthrough.mjs?v=20261025-item-transfer-v2';
 import {presentLevelReceipt} from './receipt-presentation.mjs?v=20261016-growth-live-v1';
 import {renderGrowthAnalysis, growthSummary, growthLabel, resultBonusLabel} from './growth-view.mjs?v=20261025-cap21-v1';
@@ -30,16 +30,44 @@ function effect(m) {
   return m.bonus.type && m.bonus.value !== null ? `${LEVEL_BONUS_TYPES[m.bonus.type]} ${fmt(m.bonus.value)}${m.bonus.type === 'SKILL_COOLDOWN_TURNS' ? '턴' : '%'}` : '효과 미정';
 }
 function chance(m) { return m.successChancePpm === null ? '미정' : `${fmt(m.successChancePpm / 10000)}%`; }
+function autoMaterialList(materials, targetPower) {
+  const rows = materials.map(m => {
+    const card = account.cards.find(row => row.code === m.code);
+    return {...m, card, power:m.basePower ?? mercenaryMaterialPower(card)};
+  }).sort((a,b) => a.power - b.power || a.code.localeCompare(b.code));
+  const items = rows.map(({card,quantity,power}) => {
+    const comparison = power === targetPower ? '대상과 전투력 같음' : power > targetPower ? '대상보다 강함' : '';
+    const labels = [card.rank, mercenaryLevelXpMultiplier(card)>1?'리미티드':'',card.code===selected?`동일 ×${account.policy.sameCardMultiplier}`:''].filter(Boolean);
+    return `<li><span><strong>${esc(card.name)}</strong> <small>${esc(labels.join(' · '))}</small><small class="material-power">기본 전투력 ${fmt(power)}${comparison?` · <em>${comparison}</em>`:''}</small></span><b>${fmt(quantity)}장</b></li>`;
+  }).join('');
+  return `<ul class="fill-materials" aria-label="소모 예정 카드">${items}</ul>`;
+}
 function autoMaterials(quote) {
   if (!quote) return '';
   const need = `<div class="fill-need"><span>돌파까지 남은 경험치</span><b>${fmt(quote.neededXp)} <small>EXP</small></b></div>`;
   if (quote.shortfallXp) return `${need}<p class="fill-shortfall" data-auto-shortfall>중복 카드가 <b>${fmt(quote.shortfallXp)} EXP</b>만큼 부족합니다.</p>`;
-  const items = quote.materials.map(({code,quantity}) => {
-    const card = account.cards.find(row => row.code === code);
-    const label = [mercenaryLevelXpMultiplier(card)>1?'리미티드':'', code===selected?`동일 ×${account.policy.sameCardMultiplier}`:''].filter(Boolean).join(' · ');
-    return `<li><span>${esc(card.name)} ${label?`<small>${label}</small>`:''}</span><b>${fmt(quantity)}장</b></li>`;
-  }).join('');
-  return `${need}<ul class="fill-materials" aria-label="소모 예정 카드">${items}</ul>`;
+  return need + autoMaterialList(quote.materials, mercenaryMaterialPower(target()));
+}
+function confirmAutoMaterials(review) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'material-review cn-command-ui';
+  dialog.setAttribute('aria-labelledby','material-review-title');
+  dialog.setAttribute('aria-describedby','material-review-target');
+  dialog.innerHTML = `<form method="dialog" class="cn-ui-panel">
+    <h2 id="material-review-title">전수 재료를 확인하세요</h2>
+    <p id="material-review-target">성장 대상 <strong>${esc(target().name)}</strong> · 기본 전투력 ${fmt(review.targetPower)}</p>
+    <p>대상과 전투력이 같거나 더 강한 카드가 포함되어 있습니다. 전수하면 아래 중복 카드가 소모됩니다.</p>
+    ${autoMaterialList(review.materials, review.targetPower)}
+    <div class="review-actions"><button class="cn-ui-button" value="cancel" autofocus>취소</button><button class="cn-ui-button primary" value="confirm">소모 후 전수</button></div>
+  </form>`;
+  document.body.append(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'confirm');
+    }, {once:true});
+    dialog.showModal();
+  });
 }
 function render() {
   app.setAttribute('aria-busy', String(busy));
@@ -165,7 +193,8 @@ function describe(result, action) {
   if(action==='EXTRACT')return `경험치 물약 추출 완료 · ${fmt(result.xp)} EXP · 원래 용병 Lv.1·EXP 0·돌파 초기화`;
   if(action==='INFUSE')return `물약 사용 완료 · ${fmt(result.appliedXp)} EXP 적용 · ${fmt(result.bankedXp)} EXP 보관 · 이 용병은 재사용 불가`;
   const description = action === 'TRAIN' ? `경험치 전수 완료 · +${fmt(result.appliedXp)} EXP · Lv.${result.after.level}${result.overflowXp ? ` · 초과 ${fmt(result.overflowXp)} EXP 소멸` : ''}` : result.success ? `Lv.${result.before.level} 돌파 성공 · ${resultBonusLabel(result,effect(result.milestone))} 해금${result.complete ? ' · 최종 돌파 완료' : ` · Lv.${result.after.level}`}` : `돌파 실패 · Lv.${result.before.level} 유지 · 경험치 0%로 재시작합니다. 기존 효과는 유지됩니다.`;
-  return description+(result.pity?' · '+mercenaryPityResultLabel(result):'')+(result.transfer?` · 보관 경험치 ${fmt(result.transfer.appliedXp)} EXP 자동 적용 · 남은 ${fmt(result.transfer.bankedAfter)} EXP`: '');
+  const spent = result.consumed?.length ? ' · 소모한 카드 '+result.consumed.map(m => `${m.name} ${fmt(m.quantity)}장`).join(', ') : '';
+  return description+spent+(result.pity?' · '+mercenaryPityResultLabel(result):'')+(result.transfer?` · 보관 경험치 ${fmt(result.transfer.appliedXp)} EXP 자동 적용 · 남은 ${fmt(result.transfer.bankedAfter)} EXP`: '');
 }
 async function present(result, action, card) {
   if (action !== 'BREAKTHROUGH') return true;
@@ -190,8 +219,16 @@ async function act(action) {
   if (busy || !account.enabled || pending) return;
   const body = {mercenaryCode:selected, revision:target().growth.revision, ...(action === 'TRAIN' ? {materials:materials(),allowOverflow,...(autoFill?{autoFillPolicyRevision:account.policy.revision}:{})} : {})};
   if (action === 'TRAIN' && document.querySelector('#train').disabled || action === 'BREAKTHROUGH' && !progress().breakthroughReady) return;
-  busy = true; isError = false; render();
+  busy = true; isError = false;
+  let submitted = false;
   try {
+    const review = action === 'TRAIN' && autoFill && autoQuote?.powerReview;
+    if (review) {
+      if (!await confirmAutoMaterials(review)) return;
+      body.confirmedPowerReview = review;
+    }
+    submitted = true;
+    render();
     if (preview) {
       const card = target();
       const result = action === 'TRAIN' ? planMercenaryTraining({...trainingContext(),materials:body.materials,autoFillPolicyRevision:body.autoFillPolicyRevision}) : planMercenaryBreakthrough({policy:account.policy, state:card.growth, target:card, roll:qaResult === 'success' ? 0 : 999999, pityFailures:card.breakthroughPity?.failures??0});
@@ -215,7 +252,7 @@ async function act(action) {
   }
   finally {
     busy = false; render();
-    if (!isError) document.querySelector('.growth-stage')?.classList.add(action === 'TRAIN' ? 'just-trained' : 'just-revealed');
+    if (submitted && !isError) document.querySelector('.growth-stage')?.classList.add(action === 'TRAIN' ? 'just-trained' : 'just-revealed');
     if (account.cards.length) document.querySelector(action === 'BREAKTHROUGH' && !progress().breakthroughReady ? '[data-target][aria-pressed="true"]' : action === 'TRAIN' && progress().breakthroughReady ? '#breakthrough' : '#train')?.focus({preventScroll:true});
   }
 }

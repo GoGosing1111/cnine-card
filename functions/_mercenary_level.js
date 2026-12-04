@@ -22,9 +22,9 @@ import {ZERO_CODE} from '../shared/mercenary-zero-v1.mjs';
 import {LEONEL_CODE} from '../shared/mercenary-leonel-v1.mjs';
 import {JOKRO_CODE,jokroAccountAllowed} from '../shared/mercenary-jokro-v1.mjs';
 import {SHIRANUI_CODE} from '../shared/mercenary-shiranui-v1.mjs';
-import {MERCENARY_LEVEL_RELEASE_ENABLED as RELEASE,MERCENARY_LEVEL_RULES as RULES,MERCENARY_LEVEL_KEY as KEY,LEVEL_BONUS_TYPES,mercenaryGrowthSummary,mercenaryLevelReadiness,mercenaryLevelStateFromStorage,mercenaryLevelStorageLevel,normalizeLevelMaterials,planMercenaryTraining,planMercenaryBreakthrough,levelError} from '../shared/mercenary-level-v1.mjs';
+import {MERCENARY_LEVEL_RELEASE_ENABLED as RELEASE,MERCENARY_LEVEL_RULES as RULES,MERCENARY_LEVEL_KEY as KEY,LEVEL_BONUS_TYPES,mercenaryGrowthSummary,mercenaryLevelReadiness,mercenaryLevelStateFromStorage,mercenaryLevelStorageLevel,normalizeLevelMaterials,verifyMercenaryAutoFill,planMercenaryTraining,planMercenaryBreakthrough,levelError} from '../shared/mercenary-level-v1.mjs';
 import {readMercenaryLevelPolicy,saveMercenaryLevelPolicy,readMercenaryLevelState} from './_mercenary_level_policy.js';
-import {readMercenaryDocument} from './_mercenary_account.js';
+import {mercenaryBasePower,readMercenaryDocument} from './_mercenary_account.js';
 import {MERCENARY_CMS_SEED as SEED} from './_mercenary_cms_seed.js';
 import {ALL_LIMITED_MERCENARIES as LIMITED_MERCENARIES} from '../shared/mercenary-limited-catalog-v1.mjs';
 import {limitedDeploymentSnapshot} from '../shared/mercenary-limited-deployment-v1.mjs';
@@ -48,7 +48,7 @@ function captureGrowth(policy,result){
  return result;
 }
 const terminal=message=>Object.assign(levelError('MERCENARY_LEVEL_CONFLICT',message,409),{terminal:true});
-function levelCatalog(document,userId,hasJinmuPackIssue,hasJokroPackIssue,codes){return [...document.mercenaries.filter(c=>!codes||codes.has(c.code)).map(c=>({...c,sourceArt:SEED.catalog.cards.find(art=>art.code===c.code)?.sourceArt})),...[...LIMITED_MERCENARIES.map(c=>c.code),AWAKENED_PRIME_CODE,JOKSIN_CODE,ODIN_CODE,SERKA_CODE,SAINT_CODE,RYUJIN_CODE,JIN_JOKRO_CODE,HELIOS_KING_CODE,HAKUYA_CODE,CARDGU_CODE,KAMISHIRO_CODE,HEUKMU_CODE,AWAKENED_OMEGA_CODE,REVAN_CODE,EUNSEOL_CODE,GENERAL_JOK_CODE,PRIME_CODE,RAZAK_CODE,ASTRA_CODE,JINMU_CODE,KAIRON_CODE,SHIRANUI_CODE,JOKRO_CODE,LEONEL_CODE,ZERO_CODE].filter(code=>(!codes||codes.has(code))&&jinmuAccountAllowed(userId,code,hasJinmuPackIssue)&&jokroAccountAllowed(userId,code,Date.now(),hasJokroPackIssue)).map(limitedDeploymentSnapshot).filter(Boolean)];}
+function levelCatalog(document,userId,hasJinmuPackIssue,hasJokroPackIssue,codes){return [...document.mercenaries.filter(c=>!codes||codes.has(c.code)).map(c=>({...c,basePower:mercenaryBasePower(c.rank,c.code)??null,sourceArt:SEED.catalog.cards.find(art=>art.code===c.code)?.sourceArt})),...[...LIMITED_MERCENARIES.map(c=>c.code),AWAKENED_PRIME_CODE,JOKSIN_CODE,ODIN_CODE,SERKA_CODE,SAINT_CODE,RYUJIN_CODE,JIN_JOKRO_CODE,HELIOS_KING_CODE,HAKUYA_CODE,CARDGU_CODE,KAMISHIRO_CODE,HEUKMU_CODE,AWAKENED_OMEGA_CODE,REVAN_CODE,EUNSEOL_CODE,GENERAL_JOK_CODE,PRIME_CODE,RAZAK_CODE,ASTRA_CODE,JINMU_CODE,KAIRON_CODE,SHIRANUI_CODE,JOKRO_CODE,LEONEL_CODE,ZERO_CODE].filter(code=>(!codes||codes.has(code))&&jinmuAccountAllowed(userId,code,hasJinmuPackIssue)&&jokroAccountAllowed(userId,code,Date.now(),hasJokroPackIssue)).map(limitedDeploymentSnapshot).filter(Boolean)];}
 export async function ownedMercenaryLevelCatalog(env,userId,rows,document){
  const codes=new Set(rows.map(row=>row.mercenary_code));
  const [jinmu,jokro]=await Promise.all([readJinmuPackOwners(env,codes.has(JINMU_CODE)?[userId]:[]),readJokroPackOwners(env,codes.has(JOKRO_CODE)?[userId]:[])]);
@@ -66,9 +66,21 @@ function normalize(body,action,{preview=false}={}){
   if(!preview&&(!Number.isSafeInteger(body.expectedXp)||body.expectedXp<1))throw transferError('QUOTE','이전할 경험치와 초기화를 먼저 확인하세요.');
   return {action,mercenaryCode:body.mercenaryCode,revision:body.revision,transferRevision:body.transferRevision,policyRevision:body.policyRevision,sourceCode:body.sourceCode,sourceRevision:body.sourceRevision,...(preview?{}:{expectedXp:body.expectedXp})};
  }
- const autoFill=action==='TRAIN'&&body.autoFillPolicyRevision!==undefined;
- if(autoFill&&(!Number.isSafeInteger(body.autoFillPolicyRevision)||body.autoFillPolicyRevision<0))throw levelError('MERCENARY_LEVEL_CONFLICT','자동 채우기 예상 수량을 다시 확인하세요.',409);
- return {action,mercenaryCode:body.mercenaryCode,revision:body.revision,...(action==='TRAIN'?{materials:normalizeLevelMaterials(body.materials,{autoFill}),allowOverflow:body.allowOverflow===true,...(autoFill?{autoFillPolicyRevision:body.autoFillPolicyRevision}:{})}:{})};
+ const input={action,mercenaryCode:body.mercenaryCode,revision:body.revision};
+ if(action!=='TRAIN')return input;
+ const autoFill=body.autoFillPolicyRevision!==undefined;
+ input.materials=normalizeLevelMaterials(body.materials,{autoFill});
+ input.allowOverflow=body.allowOverflow===true;
+ if(!autoFill)return input;
+ if(!Number.isSafeInteger(body.autoFillPolicyRevision)||body.autoFillPolicyRevision<0)throw terminal('자동 채우기 예상 수량을 다시 확인하세요.');
+ input.autoFillPolicyRevision=body.autoFillPolicyRevision;
+ const review=body.confirmedPowerReview;
+ if(review!=null){
+  if(!Array.isArray(review.materials)||review.materials.length!==input.materials.length||!review.materials.every(m=>typeof m?.code==='string'))throw terminal('확인한 재료 목록을 다시 확인하세요.');
+  const materials=review.materials.map(({code,quantity,basePower})=>({code,quantity,basePower})).sort((a,b)=>a.code.localeCompare(b.code));
+  input.confirmedPowerReview={targetPower:review.targetPower,materials};
+ }
+ return input;
 }
 const loanLookup='SELECT 1 AS active FROM app_meta WHERE key=? AND value>CURRENT_TIMESTAMP';
 const usesLoanCode=input=>input.action==='TRANSFER'&&(LOAN_CODES.includes(input.mercenaryCode)||LOAN_CODES.includes(input.sourceCode));
@@ -116,7 +128,7 @@ export async function runPreparedMercenaryLevel(env,user,body,action,{randomInt=
    result=planned.result;transferNext=planned.next;
    if(result.xp!==input.expectedXp)throw transferError('QUOTE','이전 예상 경험치가 변경됐습니다. 다시 확인하세요.');
   }else{
-   result=action==='TRAIN'?planMercenaryTraining({...ctx,materials:input.materials,autoFillPolicyRevision:input.autoFillPolicyRevision}):planMercenaryBreakthrough({...ctx,roll:randomInt(1000000),pityFailures:ctx.pity?.failures??0});
+   result=action==='TRAIN'?planMercenaryTraining({...ctx,materials:input.materials,autoFillPolicyRevision:input.autoFillPolicyRevision,confirmedPowerReview:input.confirmedPowerReview??null}):planMercenaryBreakthrough({...ctx,roll:randomInt(1000000),pityFailures:ctx.pity?.failures??0});
    const memory=mercenaryTransferState(ctx.transfer.state,input.mercenaryCode);
    if(action==='BREAKTHROUGH'&&memory.bankedXp>0){
     const applied=applyTransferXp({policy:ctx.policy,state:result.after,target:ctx.target,xp:memory.bankedXp});
@@ -130,6 +142,10 @@ export async function runPreparedMercenaryLevel(env,user,body,action,{randomInt=
  },statements:async plan=>{
   const current=await context(env,user,input);
   if(current.raw!==plan.policyRaw||current.cmsRevision!==plan.cmsRevision)throw terminal('성장 정책 또는 용병 등급이 변경되었습니다. 다시 확인하세요.');
+  if(input.autoFillPolicyRevision!==undefined){
+   try{verifyMercenaryAutoFill(current,input.materials,input.autoFillPolicyRevision,input.confirmedPowerReview??null);}
+   catch(error){if(error.code==='MERCENARY_LEVEL_CONFLICT')throw terminal(error.message);throw error;}
+  }
   // Old pending growth receipts have no transfer snapshot; cancel only if this
   // account has since started using the new feature. Completed receipts replay.
   if(current.transfer.raw!==(plan.transferBeforeRaw??null))throw terminal('물약 보관 상태가 변경되었습니다. 다시 확인하세요.');
@@ -207,7 +223,7 @@ export async function handleMercenaryLevel({path,request,env,deps}){
    }
   }
   if(request.method!==(admin?'PATCH':'POST'))throw levelError('MERCENARY_LEVEL_METHOD','지원하지 않는 요청입니다.',405);
-  const fields=admin?['policy']:['transfer-preview','transfer'].includes(action)?['requestId','mercenaryCode','revision','policyRevision','transferRevision','sourceCode','sourceRevision',...(action==='transfer'?['expectedXp']:[])]:['extract-preview','extract','infuse'].includes(action)?['requestId','mercenaryCode','revision','policyRevision','transferRevision',...(action==='extract'?['expectedXp','group']:action==='infuse'?['potionId']:[])]:action==='breakthrough'?['requestId','mercenaryCode','revision']:['requestId','mercenaryCode','revision','materials','allowOverflow','autoFillPolicyRevision'];
+  const fields=admin?['policy']:['transfer-preview','transfer'].includes(action)?['requestId','mercenaryCode','revision','policyRevision','transferRevision','sourceCode','sourceRevision',...(action==='transfer'?['expectedXp']:[])]:['extract-preview','extract','infuse'].includes(action)?['requestId','mercenaryCode','revision','policyRevision','transferRevision',...(action==='extract'?['expectedXp','group']:action==='infuse'?['potionId']:[])]:action==='breakthrough'?['requestId','mercenaryCode','revision']:['requestId','mercenaryCode','revision','materials','allowOverflow','autoFillPolicyRevision','confirmedPowerReview'];
   const body=await readJointBody(request,{fields,maxBytes:16384});
   if(admin){const policy=await saveMercenaryLevelPolicy(env,user,body.policy);return reply({revision:policy.revision,policy,releaseEnabled:RELEASE});}
   // The historical prepared core remains replay-compatible. Only a complete V2

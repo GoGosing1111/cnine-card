@@ -23,6 +23,7 @@ export {mercenaryGrowthDraft,mercenaryGrowthSummary,mercenaryGrowthStatPreview,m
 import {MERCENARY_GROWTH_MAX_LEVEL,validateMercenaryGrowth,mercenaryGrowthSummary,mercenaryGrowthStatPreview,mercenaryGrowthReadiness,mercenaryGrowthOpeningGauge} from './mercenary-growth-review-v2.mjs?v=20261025-cap21-v1';
 import {SHIRANUI_CODE} from './mercenary-shiranui-v1.mjs';
 import {MERCENARY_RANKS} from './mercenary-ranks-v1.mjs';
+import {MERCENARY_POWER_STANDARD} from './equipment-mercenary-power-v1.mjs';
 import {ALL_LIMITED_MERCENARIES as LIMITED_MERCENARIES} from './mercenary-limited-catalog-v1.mjs';
 import {KAIRON_CODE} from './mercenary-kairon-v1.mjs';
 import {JINMU_CODE} from './mercenary-jinmu-v1.mjs';
@@ -97,6 +98,8 @@ export function normalizeLevelMaterials(value,{autoFill=false}={}){
  check([...counts.values()].reduce((a,b)=>a+b,0)<=limit,'한 번에 재료 100장까지 사용할 수 있습니다.','MERCENARY_LEVEL_MATERIALS');
  return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([code,quantity])=>({code,quantity}));
 }
+export const mercenaryMaterialPower=card=>card.basePower??MERCENARY_POWER_STANDARD.basePowerByRank[card.rank];
+
 // A quote stops at the first locked seal. Only two card denominations exist:
 // regular duplicates grant one unit and the target's duplicates grant three.
 export function quoteMercenaryAutoFill({policy,state,target,owned,catalog}){
@@ -111,44 +114,58 @@ export function quoteMercenaryAutoFill({policy,state,target,owned,catalog}){
   neededXp+=xp;
  }
  const byCode=new Map(catalog.map(card=>[card.code,card]));
- let identical=0,otherCopies=0;
+ const targetPower=mercenaryMaterialPower(byCode.get(target.code)??target);
+ let identical=0,otherCopies=0,weakerCopies=0,weakerOrEqualCopies=0;
  const others=[];
  for(const row of owned){
   const code=row.code??row.mercenary_code,card=byCode.get(code);
   const copies=Number(row.totalCopies??row.total_copies),duplicates=Number(row.duplicates??row.duplicate_count);
   if(card?.rank!==target.rank||!Number.isSafeInteger(duplicates)||duplicates<1||copies!==duplicates+1)continue;
   if(code===target.code)identical=duplicates;
-  else{others.push({code,duplicates,limited:mercenaryLevelXpMultiplier(card)>1});otherCopies+=duplicates;}
+  else{
+   const power=mercenaryMaterialPower(card);
+   others.push({code,duplicates,power,limited:mercenaryLevelXpMultiplier(card)>1});
+   otherCopies+=duplicates;
+   if(power<targetPower)weakerCopies+=duplicates;
+   if(power<=targetPower)weakerOrEqualCopies+=duplicates;
+  }
  }
  const shortfallXp=Math.max(0,neededXp-(identical*multiplier+otherCopies)*base);
- if(shortfallXp)return {checkpoint,neededXp,shortfallXp,materials:[]};
+ if(shortfallXp)return {checkpoint,neededXp,shortfallXp,materials:[],powerReview:null};
  const units=Math.ceil(neededXp/base);
- let sameCount=Math.min(identical,Math.floor(units/multiplier));
- let regularCount=units-sameCount*multiplier;
- // When an exact combination is impossible, one extra identical card alone
- // yields the smallest possible overflow. Never add regular cards on top.
- if(regularCount>otherCopies){sameCount++;regularCount=0;}
+ // Reserve matching copies until weaker donors can no longer fill the seal.
+ const gapAfterWeaker=Math.max(0,units-weakerCopies);
+ let sameCount=Math.min(identical,Math.ceil(gapAfterWeaker/multiplier),Math.floor(units/multiplier));
+ // Prefer one remaining matching copy to spending a stronger card for the tail.
+ if(sameCount<identical&&units-sameCount*multiplier>weakerOrEqualCopies)sameCount++;
+ let regularCount=Math.max(0,units-sameCount*multiplier);
  const materials=sameCount?[{code:target.code,quantity:sameCount}]:[];
- others.sort((a,b)=>Number(a.limited)-Number(b.limited)||b.duplicates-a.duplicates||a.code.localeCompare(b.code));
+ others.sort((a,b)=>a.power-b.power||Number(a.limited)-Number(b.limited)||b.duplicates-a.duplicates||a.code.localeCompare(b.code));
  for(const card of others){
   if(!regularCount)break;
   const quantity=Math.min(card.duplicates,regularCount);
   materials.push({code:card.code,quantity});regularCount-=quantity;
  }
  materials.sort((a,b)=>a.code.localeCompare(b.code));
- return {checkpoint,neededXp,shortfallXp:0,materials};
+ const compared=materials.map(m=>({...m,basePower:mercenaryMaterialPower(byCode.get(m.code))}));
+ const powerReview=compared.some(m=>m.basePower>=targetPower)?{targetPower,materials:compared}:null;
+ return {checkpoint,neededXp,shortfallXp:0,materials,powerReview};
+}
+export function verifyMercenaryAutoFill(context,selected,policyRevision,confirmedPowerReview){
+ const quote=quoteMercenaryAutoFill(context);
+ check(policyRevision===context.policy.revision&&quote&&!quote.shortfallXp&&JSON.stringify(quote.materials)===JSON.stringify(selected),'보유 카드 또는 성장 설정이 바뀌었습니다. 자동 채우기 수량을 다시 확인하세요.','MERCENARY_LEVEL_CONFLICT');
+ // Read-only previews omit consent. A debit must match the exact powers,
+ // codes and quantities shown at confirmation, including on a pending retry.
+ if(confirmedPowerReview!==undefined)check(JSON.stringify(quote.powerReview)===JSON.stringify(confirmedPowerReview),'성장 대상과 전투력이 같거나 더 강한 재료가 있습니다. 재료 목록과 전투력을 다시 확인하세요.','MERCENARY_LEVEL_CONFLICT');
 }
 function configured(policy){const ready=mercenaryLevelReadiness(policy);if(!ready.ready)throw levelError('MERCENARY_LEVEL_UNCONFIGURED','경험치·돌파 확률과 효과 설정을 완료해야 합니다.',409);}
-export function planMercenaryTraining({policy,state,target,materials,owned,catalog,autoFillPolicyRevision}){
+export function planMercenaryTraining({policy,state,target,materials,owned,catalog,autoFillPolicyRevision,confirmedPowerReview}){
  configured(policy);const before=mercenaryLevelState(state),progress=levelProgress(policy,before,target);
  check(!progress.complete,'최대 21레벨에 도달한 용병입니다.','MERCENARY_LEVEL_MAX');check(!progress.breakthroughReady,'경험치가 가득 찼습니다. 먼저 돌파를 시도하세요.','MERCENARY_LEVEL_BREAKTHROUGH_REQUIRED');
  const rank=target?.rank;check(MERCENARY_RANKS.includes(rank),'성장 대상의 등급을 확인하세요.','MERCENARY_LEVEL_RANK');
  const autoFill=autoFillPolicyRevision!==undefined;
  const selected=normalizeLevelMaterials(materials,{autoFill});
- if(autoFill){
-  const quote=quoteMercenaryAutoFill({policy,state,target,owned,catalog});
-  check(autoFillPolicyRevision===policy.revision&&quote&&!quote.shortfallXp&&JSON.stringify(quote.materials)===JSON.stringify(selected),'보유 카드 또는 성장 설정이 바뀌었습니다. 자동 채우기 수량을 다시 확인하세요.','MERCENARY_LEVEL_CONFLICT');
- }
+ if(autoFill)verifyMercenaryAutoFill({policy,state,target,owned,catalog},selected,autoFillPolicyRevision,confirmedPowerReview);
  const consumed=selected.map(m=>{
   const card=catalog.find(c=>c.code===m.code),row=owned.find(c=>(c.code||c.mercenary_code)===m.code),copies=Number(row?.totalCopies??row?.total_copies),duplicates=Number(row?.duplicates??row?.duplicate_count);
   check(card?.rank===rank,'대상과 같은 등급의 용병 카드만 사용할 수 있습니다.','MERCENARY_LEVEL_RANK');

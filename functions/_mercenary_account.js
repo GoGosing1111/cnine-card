@@ -138,7 +138,7 @@ export async function rankedSelectedMercenaries(env,selections,rules=RANKED_SERI
   return new Map(ids.map(id=>[id,leveled.get(id).map(snapshot=>equipmentForMercenary(equipment,id,snapshot.code)?.items.length?{...snapshot,equipment:equipmentForMercenary(equipment,id,snapshot.code)}:snapshot)]));
 }
 
-const mercenaryBasePower=(rank,code)=>code===KANGYUN_CODE?IMPERIAL_ARCHER_COMBAT.basePower:MERCENARY_POWER_STANDARD.basePowerByRank[rank];
+export const mercenaryBasePower=(rank,code)=>code===KANGYUN_CODE?IMPERIAL_ARCHER_COMBAT.basePower:MERCENARY_POWER_STANDARD.basePowerByRank[rank];
 export const MERCENARY_RUNTIME_DRAFT=Object.freeze({revision:0,version:'mercenary-runtime-draft-20260913',mode:'OFF',approved:false,
   opening:{paymentKind:'UNSET',coinPerOpen:null,itemCode:null,itemsPerOpen:null,maxBatch:10},training:{itemCode:null,experiencePerItem:null},statMode:'RANK_FIXED',upgrade:MERCENARY_UPGRADE_PLAN,combat:MERCENARY_COMBAT_DRAFT});
 export const MERCENARY_RUNTIME_SCHEMA=[
