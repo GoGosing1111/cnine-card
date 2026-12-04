@@ -116,7 +116,7 @@ export class BattleEngine extends ScrapyardEngine{
     }
   }
   async applyBattlePayload(payload){
-    this.huntRegionBackground=/^\/assets\/ui\/legion-regions-v1\/(coast|desert|theatre|viscera|sky)\/background-v1\.webp$/.test(payload.battlefieldBackground||'')?payload.battlefieldBackground:null;
+    this.huntRegionBackground=/^\/assets\/ui\/legion-regions-v1\/(coast|desert|theatre|viscera|sky|eclipse-observatory)\/background-v1\.webp$/.test(payload.battlefieldBackground||'')?payload.battlefieldBackground:null;
     this.huntPlaybackPlan=payload.huntPlayback||null;
     while(this.enemies.length<CAPACITY){
       const a=new BattleCharacter({id:'HUNT_SLOT_'+this.enemies.length,name:'몬스터',team:TEAM.ENEMY,texture:Texture.EMPTY,fullBodyTexture:Texture.EMPTY,fullBodyHeight:245,scale:.4,accent:0xe9aa65});
@@ -128,7 +128,9 @@ export class BattleEngine extends ScrapyardEngine{
   }
   bindMonster(row){
     const a=super.bindMonster(row);a.animationAdapter.kill();a.huntElite=!!row.elite;a.useFullBodySprite(a.texture,row.battleHeight||(row.boss?395:245));
-    a.fullBodySprite.scale.x=(this.huntRegionBackground?1:-1)*Math.abs(a.fullBodySprite.scale.x);a.captureNeutralAvatarPose();
+    // Observatory artwork faces left already. Counter the inherited enemy rig mirror on every spawn, including the boss.
+    const mirrorSource=this.huntRegionBackground&&this.battleData?.regionId!=='eclipse-observatory';
+    a.fullBodySprite.scale.x=(mirrorSource?1:-1)*Math.abs(a.fullBodySprite.scale.x);a.captureNeutralAvatarPose();
     a.setAnimationAdapter(this.huntRegionBackground?(a.huntUprightAnimation??=new UprightMonsterAnimation(a)):a.animationController);
     this.layoutMonsterHud(a,row);
     return a;

@@ -1,3 +1,4 @@
+import {ECLIPSE_AREA} from '../shared/legion-ticket-expeditions.mjs';
 import {drawBlueprintDrop,activeBlueprintDrop} from './_blueprint_drop.js';
 import {cowTicketOutcome} from './_legion_cow_tickets.js';
 import {withoutHyperTickets,isRetiredHyperReward} from './_hyper_ticket_retirement.js';
@@ -32,10 +33,13 @@ export async function settleLegionHuntRewards(env,user,{key,before,run,policyRaw
     const finishedAt=run.state.startedAt+(result.combatMs||0);
     const ticket=await cowTicketOutcome(env,user.id,'LEGION_SOLO',run.state.id,finishedAt);
     if(run.entry?.status==='CONSUMED'){
-      const blueprint=await activeBlueprintDrop(env,drawBlueprintDrop('LEGION'),run.state.id);
+      const blueprint=await activeBlueprintDrop(env,drawBlueprintDrop(run.state.policy.regionId===ECLIPSE_AREA?'LEGION_ECLIPSE':'LEGION'),run.state.id);
       if(blueprint)result.inventory=[...result.inventory,{...blueprint,code:'INVENTORY_ITEM:'+blueprint.code}];
     }
-    if(ticket)result.inventory=[...result.inventory,{type:'INVENTORY_ITEM',code:'INVENTORY_ITEM:'+ticket.code,ref:ticket.code,name:ticket.name,image:'/'+ticket.image,quantity:1}];
+    const eclipseTicket=run.entry?.status==='CONSUMED'?run.entry.eclipseTicket:null;
+    for(const award of [ticket,eclipseTicket]){
+      if(award)result.inventory=[...result.inventory,{type:'INVENTORY_ITEM',code:'INVENTORY_ITEM:'+award.code,ref:award.code,name:award.name,image:'/'+award.image,quantity:1}];
+    }
   }
   run.rewardStatus='SETTLED';
   return commitHuntRewards(env,user,{key,before,run,policyRaw,regionPolicyRaw,result,items:result.inventory,requestId:`LEGION_HUNT:${run.state.id}:FINISH`});

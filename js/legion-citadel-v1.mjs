@@ -6,7 +6,8 @@ import {mountLightVehicleSupport} from './legion-citadel-vehicle-fx.mjs';
 import {legionDurationLabel} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-wall-clock';
 import {portraitSheets} from './legion-party-portrait-sheets-v1.mjs?v=20261126';
 import {SAINT_CODE,SAINT_EVENT,SAINT_FIELD_RATE,SAINT_IMPACT_EVENT} from '../shared/mercenary-lightning-saint-v1.mjs?v=hatsu-field-20261126';
-import {COW_AREA,COW_REGION} from '../shared/legion-cow-room.mjs';
+import {ECLIPSE_AREA,ECLIPSE_REGION,ECLIPSE_TICKET_ONE_IN_PER_KIND,ticketExpedition} from '../shared/legion-ticket-expeditions.mjs';
+import {COW_AREA} from '../shared/legion-cow-room.mjs';
 import {jointAccountRequest} from './joint-account-transport.mjs';
 import {DAMAGE_FONT_FAMILY,ensureDamageFont} from '../shared/battle-damage-font.mjs';
 import {createServerClock} from '../shared/server-clock-v1.mjs';
@@ -75,7 +76,7 @@ function mountLite(host,payload,units,icons){
   allies.set(c.id,{kind,index,enemy:false,name:c.title||c.name,src:sprite(file)});
  }
  const {manifest,forms}=payload.cooperativeEncounter.citadel,enemies=new Map(units.filter(u=>u.side==='B').map((u,i)=>[u.id,{kind:'cards',enemy:true,index:manifest[i][0],name:(manifest[i][3]?'정예 ':'')+forms[manifest[i][2]].title,src:sprite(forms[manifest[i][2]].battleSprite)}]));
- const arena=document.createElement('div');arena.className=payload.legionCowRoom?'ct-lite ct-cow-room':payload.sceneAssetKey==='CLAN_DOCKYARD'?'ct-lite ct-dockyard':'ct-lite';arena.setAttribute('aria-label','성채 전투 · 경량 화면');host.replaceChildren(arena);
+ const arena=document.createElement('div');arena.className=payload.regionId===ECLIPSE_AREA?'ct-lite ct-eclipse':payload.legionCowRoom?'ct-lite ct-cow-room':payload.sceneAssetKey==='CLAN_DOCKYARD'?'ct-lite ct-dockyard':'ct-lite';arena.setAttribute('aria-label','성채 전투 · 경량 화면');host.replaceChildren(arena);
  const vehicles=mountLightVehicleSupport(arena,payload.battleV2.teams,liteTile);
  const supportImpact=event=>vehicles?.impact(event);
  const surface=document.createElement('canvas'),ctx=surface.getContext('2d');if(ctx){
@@ -310,11 +311,12 @@ function mountLootBag(section,toast) {
  }
  return {update,destroy(){clearTimeout(timer);resize.disconnect();expand.onclick=null;}};
 }
-async function ensureCitadelRenderer(){
- if(window.ProjectVPixiBattle?.legionCitadelVersion===3)return;
+async function ensureCitadelRenderer(eclipse=false){
+ const supported=()=>window.ProjectVPixiBattle?.legionCitadelVersion===3&&(!eclipse||window.ProjectVPixiBattle.legionEclipseObservatory);
+ if(supported())return;
  // An installed shell may already have a cached V3 bundle from another game mode.
- if(!bundleUpgrade)bundleUpgrade=new Promise((resolve,reject)=>{const script=document.createElement('script');script.async=true;script.src='/preview/project-v-v3/project-v-pixi-battle.bundle.js?citadel=3&compat=1&attack=citadel-clean-attack-20261117-v1&iphone=iphone-combat-20261114-v1&vehicleBuffs=20261125';
- script.onload=()=>window.ProjectVPixiBattle?.legionCitadelVersion===3?resolve():reject(Error('성채 전투 화면을 다시 불러오세요.'));script.onerror=()=>reject(Error('성채 전투 화면을 내려받지 못했습니다.'));document.head.append(script);}).finally(()=>{bundleUpgrade=null;});
+ if(!bundleUpgrade)bundleUpgrade=new Promise((resolve,reject)=>{const script=document.createElement('script');script.async=true;script.src='/preview/project-v-v3/project-v-pixi-battle.bundle.js?eclipse=20261204&citadel=3&compat=1&attack=citadel-clean-attack-20261117-v1&iphone=iphone-combat-20261114-v1&vehicleBuffs=20261125';
+ script.onload=()=>supported()?resolve():reject(Error('성채 전투 화면을 다시 불러오세요.'));script.onerror=()=>reject(Error('성채 전투 화면을 내려받지 못했습니다.'));document.head.append(script);}).finally(()=>{bundleUpgrade=null;});
  return bundleUpgrade;
 }
 const glyphPaths = {
@@ -358,13 +360,13 @@ function expeditionGuide(dock,rechargeHours,showOwnerRewards) {
     (showOwnerRewards?'<p><b>OWNER 처치 코인</b> · 2인 전투 시작 시 솔로 행동력이 있으면 1을 소모해 처치 코인을 적립합니다. 솔로 행동력이 0이면 처치 코인 없이 전투를 진행합니다.</p>':'')+'</div>'+
     '<label class="ct-quality">전투 화면 <select data-quality aria-label="전투 화면">'+choices+'</select></label></div></details>';
 }
-function finder({open,cow,cowTickets,tiers,selectedTier,rooms,tierLabel,waiting,test,nextEntryAt,dock,lockedReason,rechargeHours,unlimited}) {
+function finder({open,expedition,ticketCount,tiers,selectedTier,rooms,tierLabel,waiting,test,nextEntryAt,dock,lockedReason,rechargeHours,unlimited}) {
   const tier=tiers.find(t=>t.id===selectedTier)||tiers[0];
   const cards=tiers.map(t=>'<label class="ct-tier"><input type="radio" name="ct-tier" data-tier value="'+esc(t.id)+'" '+(tier?.id===t.id?'checked':'')+'>'+
-    '<span class="ct-tier-face" data-tier-art="'+esc(t.id)+'">'+illustratedIcon(cow?COW_REGION.boss.sprite:dock?dockArt+'stage3-boss.webp':unitArt+(tierArt[t.id]||tierArt.gate)+'.webp','ct-tier-portrait')+'<span><small>'+(dock?'클랜 전용':esc(t.stage)+'단계')+'</small><b>'+esc(t.name)+'</b></span></span></label>').join('');
+    '<span class="ct-tier-face" data-tier-art="'+esc(t.id)+'">'+illustratedIcon(expedition?expedition.region.boss.sprite:dock?dockArt+'stage3-boss.webp':unitArt+(tierArt[t.id]||tierArt.gate)+'.webp','ct-tier-portrait')+'<span><small>'+(dock?'클랜 전용':esc(t.stage)+'단계')+'</small><b>'+esc(t.name)+'</b></span></span></label>').join('');
   const refresh='<button type="button" class="ct-refresh" data-act="refresh" aria-label="모집 상태 새로고침">'+glyph('refresh')+'<span>새로고침</span></button>';
   const disabled=nextEntryAt?' disabled':'';
-  const create=open?'<button type="button" class="ct-primary ct-create" data-act="create"'+(cow&&!cowTickets?' disabled':disabled)+'>'+glyph('plus')+'파티 만들기'+glyph('arrow')+'</button>':
+  const create=open?'<button type="button" class="ct-primary ct-create" data-act="create"'+(expedition&&!ticketCount?' disabled':disabled)+'>'+glyph('plus')+'파티 만들기'+glyph('arrow')+'</button>':
     '<div class="ct-locked" data-paused>'+glyph('lock')+esc(lockedReason||'파티 입장 일시 중지')+'</div>';
   const roomList=rooms.map(r=>'<li><span class="ct-party-flag">'+tactical('duo')+'</span><div><b>'+esc(r.host)+'</b><small>'+esc(tierLabel(r.tier))+' · 1/2명</small></div><button class="ct-join" data-act="join" data-id="'+esc(r.id)+'"'+disabled+'>참가'+glyph('arrow')+'</button></li>').join('');
   const empty='<div class="ct-quiet"><div class="ct-muster">'+tactical('clan')+'</div>'+'<b>'+(open?'모집 중인 파티가 없습니다':'현재 모집이 닫혀 있습니다')+'</b><p>'+(open?'먼저 파티를 만들고 함께할 대원을 기다려 보세요.':'모집이 열리면 이곳에서 파티를 찾을 수 있습니다.')+'</p></div>';
@@ -373,17 +375,17 @@ function finder({open,cow,cowTickets,tiers,selectedTier,rooms,tierLabel,waiting,
     (cards?'<fieldset class="ct-tiers" aria-label="파티 개설 난이도">'+cards+'</fieldset><p class="ct-recommend"><b>'+(dock?'참가 조건':'권장')+'</b><span data-tier-guide>'+esc((tier.guide||'').replace(/^권장\s+|\s*권장$/g,''))+'</span></p>'+
      (tier.uniqueFamilies?.length?'<div class="ct-reliquary"><strong>성주 전리품</strong><ul>'+tier.uniqueFamilies.map((name,i)=>'<li>'+illustratedIcon('/assets/ui/mercenary-equipment/unique-regalia-20261109/'+(i+1)+'-weapon.webp','ct-armory-icon')+'<span>'+esc(name)+'</span></li>').join('')+'</ul><small>유니크 1~3단계 · 종말의 왕좌와 멸화의 심장은 같은 확률</small></div>':''):'')+create+'</section>'+
     '<section class="ct-panel ct-board"><div class="ct-panel-head"><h2>'+tactical('duo')+(dock?'우리 클랜 파티':'모집 중인 파티')+(open?'<span class="ct-count">'+rooms.length+'</span>':'')+'</h2>'+refresh+'</div>'+
-    (open&&rooms.length?'<ul class="ct-rooms">'+roomList+'</ul>':empty)+(waiting?'<button data-act="leave">대기 파티 나가기</button>':'')+'</section></div>'+(cow?'':expeditionGuide(dock,rechargeHours,unlimited&&!test));
+    (open&&rooms.length?'<ul class="ct-rooms">'+roomList+'</ul>':empty)+(waiting?'<button data-act="leave">대기 파티 나가기</button>':'')+'</section></div>'+(expedition?'':expeditionGuide(dock,rechargeHours,unlimited&&!test));
 }
 
 export function openCitadel(trigger,firstRead=null){
  if(active){firstRead?.controller.abort();return;}
 
- style('/css/legion-citadel-v1.css?tiers=20261126&zsWard=20261130&v=cow-renewal-20261120-vehicle-20261125&portraits=20261126');
+ style('/css/legion-citadel-v1.css?eclipse=20261204&tiers=20261126&zsWard=20261130&v=cow-renewal-20261120-vehicle-20261125&portraits=20261126');
  const d=document.createElement('dialog');
  active=d;d.className='citadel';d.setAttribute('aria-labelledby','ct-title');
  d.innerHTML='<header class="ct-bar"><div class="ct-brand">'+citadelCrest()+'<b>군단토벌 파티</b></div><button type="button" class="ct-close" data-act="close" aria-label="화면 닫기">'+glyph('close')+'</button></header>'+
-   '<div class="ct-scroll"><nav class="ct-areas" aria-label="토벌 전장"><button type="button" data-ct-area="public" aria-pressed="true">'+tactical('legion')+'불타는 성채</button><button type="button" data-ct-area="clan-dockyard" aria-pressed="false">'+tactical('clan')+'클랜 전용 사냥터<small data-clan-access>시즌 5 · 아지트 3단계</small></button><button type="button" data-ct-area="cow-room" aria-pressed="false">카우방<small>입장권 원정</small></button></nav><div class="ct-hero"><picture aria-hidden="true"><source media="(max-width:700px)" srcset="'+root+'720.webp"><img alt="" src="'+root+'1440.webp" decoding="async" width="1440" height="810"></picture><img class="ct-castellan" src="'+unitArt+'castellan-moloch.webp" alt="" width="276" height="276" decoding="async">'+
+   '<div class="ct-scroll"><nav class="ct-areas" aria-label="토벌 전장"><button type="button" data-ct-area="public" aria-pressed="true">'+tactical('legion')+'불타는 성채</button><button type="button" data-ct-area="clan-dockyard" aria-pressed="false">'+tactical('clan')+'클랜 전용 사냥터<small data-clan-access>시즌 5 · 아지트 3단계</small></button><button type="button" data-ct-area="cow-room" aria-pressed="false">카우방<small>입장권 원정</small></button><button type="button" data-ct-area="eclipse-observatory" aria-pressed="false">흑식 천문대<small>최상위 · 250%</small></button></nav><div class="ct-hero"><picture aria-hidden="true"><source media="(max-width:700px)" srcset="'+root+'720.webp"><img alt="" src="'+root+'1440.webp" decoding="async" width="1440" height="810"></picture><img class="ct-castellan" src="'+unitArt+'castellan-moloch.webp" alt="" width="276" height="276" decoding="async">'+
    '<div class="ct-hero-copy"><div class="ct-status" data-ct-status>모집 확인 중</div><h1 id="ct-title">불타는 성채</h1><p>밀려드는 군단을 사냥하고, 잿불 성주 몰록을 처치하세요.</p></div></div>'+
    '<div class="ct-expedition-hud"><section class="ct-energy" aria-label="파티 행동력"><div><b>파티 행동력</b><strong data-party-energy>확인 중</strong></div><div><span data-charge-label>다음 충전</span><time data-charge-time>—</time></div></section>'+
    '<ul class="ct-facts"><li>'+tactical('duo')+'<span>원정 인원 <b>2인 협동</b></span></li><li>'+glyph('clock')+'<span>사냥 시간 <b>7분</b></span></li><li>'+tactical('inventory')+'<span>전리품 <b>개인 획득</b></span></li></ul></div>'+
@@ -391,23 +393,25 @@ export function openCitadel(trigger,firstRead=null){
  document.body.append(d);d.showModal();const $=q=>d.querySelector(q),main=$('[data-region]'),box=$('[data-arena]'),msg=$('.ct-message[role="status"]'),scope=new AbortController(),sig=scope.signal,clock=createServerClock();
  let readingEpoch=null,entryOpen=true,resolved=false,tiers=[],selectedTier='gate',nextEntryAt=null,unlimited=false,rechargeHours=6,partyEnergy=null,recoveryEvent=null;
  let area='public',publicOpen=false,clanOpen=false,publicRooms=[],ownRooms=[],hideout=null,heroArea='public';
- let cowOpen=false,cowRooms=[],cowTickets=0;
- const cowSelected=()=>area===COW_AREA;
+ let cowOpen=false,cowRooms=[],cowTickets=0,eclipseOpen=false,eclipseRooms=[],eclipseTickets=0;
+ const selectedExpedition=()=>ticketExpedition(area);
+ const ticketCount=()=>area===ECLIPSE_AREA?eclipseTickets:cowTickets;
  const dockSelected=()=>area===dockArea;
  const reason=()=>!hideout?.seasonOpen?'시즌 5 개막 후 입장 가능':hideout.stage<3?'소속 클랜 아지트 3단계 필요':'군단토벌 입장 일시 중지';
  function syncArea(){
-  entryOpen=cowSelected()?cowOpen:dockSelected()?clanOpen:publicOpen;rooms=cowSelected()?cowRooms:dockSelected()?ownRooms:publicRooms;
+  entryOpen=area===ECLIPSE_AREA?eclipseOpen:area===COW_AREA?cowOpen:dockSelected()?clanOpen:publicOpen;
+  rooms=area===ECLIPSE_AREA?eclipseRooms:area===COW_AREA?cowRooms:dockSelected()?ownRooms:publicRooms;
   for(const button of d.querySelectorAll('[data-ct-area]')){
    button.disabled=!!state;button.setAttribute('aria-pressed',String(button.dataset.ctArea===area));
   }
   txt($('[data-clan-access]'),clanOpen?'드랍률 150%':!hideout?.seasonOpen?'시즌 5 개방':'아지트 3단계 필요');
   if(heroArea===area)return;heroArea=area;
-  const cow=cowSelected(),dock=dockSelected(),banner=cow?COW_REGION.background:dock?dockArt+'stage3-dockyard.webp':null;
+  const expedition=selectedExpedition(),dock=dockSelected(),banner=expedition?.region.background||(dock?dockArt+'stage3-dockyard.webp':null);
   $('.ct-hero source').srcset=banner||root+'720.webp';$('.ct-hero picture img').src=banner||root+'1440.webp';
-  $('.ct-castellan').src=cow?COW_REGION.boss.sprite:dock?dockArt+'stage3-boss.webp':unitArt+'castellan-moloch.webp';
-  txt($('#ct-title'),cow?'카우방':dock?'봉쇄된 물류기지':'불타는 성채');txt($('.ct-hero-copy p'),cow?'방장이 입장권 1장을 사용해 2명이 출전합니다. 1인 최대 10조 코인 · 종말의 왕좌 기준 드랍률 150%.':dock?'같은 클랜원과 항만을 탈환하세요. 아이템·장비 드랍 확률 150%.':'밀려드는 군단을 사냥하고, 잿불 성주 몰록을 처치하세요.');
+  $('.ct-castellan').src=expedition?expedition.region.boss.sprite:dock?dockArt+'stage3-boss.webp':unitArt+'castellan-moloch.webp';
+  txt($('#ct-title'),expedition?expedition.region.name:dock?'봉쇄된 물류기지':'불타는 성채');txt($('.ct-hero-copy p'),area===ECLIPSE_AREA?'두 대원이 전장에 도착하면 개설자의 파티권 1장을 사용합니다. 멸화의 심장 대비 아이템·장비 드랍률 250%.':area===COW_AREA?'방장이 입장권 1장을 사용해 2명이 출전합니다. 1인 최대 10조 코인 · 종말의 왕좌 기준 드랍률 150%.':dock?'같은 클랜원과 항만을 탈환하세요. 아이템·장비 드랍 확률 150%.':'밀려드는 군단을 사냥하고, 잿불 성주 몰록을 처치하세요.');
  }
- const tierLabel=id=>{if(cowSelected())return '카우방';if(dockSelected())return '봉쇄된 물류기지';const t=tiers.find(v=>v.id===(id??'gate'));return t?t.stage+'단계 · '+t.name:state?.tierName||'재앙의 성문';};
+ const tierLabel=id=>{if(selectedExpedition())return selectedExpedition().region.name;if(dockSelected())return '봉쇄된 물류기지';const t=tiers.find(v=>v.id===(id??'gate'));return t?t.stage+'단계 · '+t.name:state?.tierName||'재앙의 성문';};
  const paused=()=>!entryOpen&&(!state||state.status==='LOBBY'||state.status==='LOADING');
  let lootBag=null,hitReceipts=null,energyTimer,impactTimer,impactRaf;
  const energyHud=$('.ct-energy'),energyHome=$('.ct-facts');
@@ -419,7 +423,7 @@ export function openCitadel(trigger,firstRead=null){
  // Expanded capacity has a recharge deadline even when another entry is available.
  const chargeDeadline=()=>partyEnergy?partyEnergy.nextRechargeAt:nextEntryAt;
  function nextEnergySyncAt(){
-  if(cowSelected())return Infinity;
+  if(selectedExpedition())return Infinity;
   const deadline=displayTest||unlimited?null:chargeDeadline();
   return Math.min(deadline??Infinity,recoveryEvent?.endsAt??Infinity);
  }
@@ -427,8 +431,8 @@ export function openCitadel(trigger,firstRead=null){
   clearTimeout(energyTimer);
   if(closed||document.hidden||!resolved)return;
   const now=clock.now();
-  const cow=cowSelected();txt(energyHud.querySelector('div>b'),cow?'파티 카우방 입장권':'파티 행동력');
-  if(cow){txt(energyValue,cowTickets+'장');txt(chargeLabel,'출전 비용');txt(chargeTime,'방장 1장');$('[data-party-recovery-notice]').hidden=true;return;}
+  const expedition=selectedExpedition();txt(energyHud.querySelector('div>b'),expedition?expedition.tickets.party.name:'파티 행동력');
+  if(expedition){txt(energyValue,ticketCount()+'장');txt(chargeLabel,'출전 비용');txt(chargeTime,'방장 1장');$('[data-party-recovery-notice]').hidden=true;return;}
   const recovery=recoveryEvent&&now<recoveryEvent.endsAt?recoveryEvent.label:'',notice=$('[data-party-recovery-notice]');if(notice.hidden!==!recovery)notice.hidden=!recovery;txt(notice,recovery);
   const hours=$('[data-party-recharge-hours]');if(hours)txt(hours,legionDurationLabel(rechargeHours*3600000));
   const chargeAt=chargeDeadline();
@@ -458,7 +462,7 @@ export function openCitadel(trigger,firstRead=null){
    if(state){
     const roomDelay=status==='ACTIVE'?Math.max(120,Math.min(9000,state.startsAt+(state.next??state.duration)-now+100,state.startsAt+state.duration-now+80)):status==='LOADING'?1000:2000;
     ms=Math.min(ms,roomDelay);
-   }else if(cowSelected()||unlimited||displayTest||!nextEntryAt){
+   }else if(selectedExpedition()||unlimited||displayTest||!nextEntryAt){
     ms=Math.min(ms,8000);
    }
   }
@@ -468,8 +472,8 @@ export function openCitadel(trigger,firstRead=null){
  async function refresh(initial=null){
   if(closed||busy||document.hidden||readingEpoch===epoch)return;const e=++epoch,at=initial?.sentAt??performance.now();readingEpoch=e;pauseNet();
   try{const readLobby=!state||clock.now()>=nextEnergySyncAt();
-   const v=await (initial?.lobby||request(readLobby?'lobby':'state?id='+state.id));if(closed||e!==epoch)return;if(v.rooms){publicRooms=v.rooms;cowRooms=v.cowRooms||[];cowOpen=v.cowOpen===true;cowTickets=v.cowTickets||0;ownRooms=v.clanRooms||[];clanOpen=v.clanOpen===true;hideout=v.clanHideout||null;publicOpen=v.open===true;}
-   else if('open'in v){if(v.state?.area===dockArea)clanOpen=v.open;else if(v.state?.area===COW_AREA)cowOpen=v.open;else publicOpen=v.open;}
+   const v=await (initial?.lobby||request(readLobby?'lobby':'state?id='+state.id));if(closed||e!==epoch)return;if(v.rooms){publicRooms=v.rooms;cowRooms=v.cowRooms||[];cowOpen=v.cowOpen===true;cowTickets=v.cowTickets||0;eclipseRooms=v.eclipseRooms||[];eclipseOpen=v.eclipseOpen===true;eclipseTickets=v.eclipseTickets||0;ownRooms=v.clanRooms||[];clanOpen=v.clanOpen===true;hideout=v.clanHideout||null;publicOpen=v.open===true;}
+   else if('open'in v){if(v.state?.area===dockArea)clanOpen=v.open;else if(v.state?.area===COW_AREA)cowOpen=v.open;else if(v.state?.area===ECLIPSE_AREA)eclipseOpen=v.open;else publicOpen=v.open;}
    if(v.tiers)tiers=v.tiers;if('test'in v)displayTest=v.test;
    if(Number.isFinite(v.partyRechargeHours)&&v.partyRechargeHours>0)rechargeHours=v.partyRechargeHours;
    if('partyEnergy'in v)partyEnergy=v.partyEnergy;
@@ -498,10 +502,10 @@ export function openCitadel(trigger,firstRead=null){
   if(prewarm)return prewarm;
   const roomId=state?.id,available=()=>!closed&&state?.id===roomId&&!paused()&&!terminal(state?.status);
   prewarm=(async()=>{if(lightweight()||!webglAvailable())return;await (window.ensureFeatureResources||window.CNineCoreRaidBridge?.ensureFeatureResources)('battleV2');
-   if(!available())return;await ensureCitadelRenderer();if(!available())return;
+   if(!available())return;await ensureCitadelRenderer(area===ECLIPSE_AREA);if(!available())return;
    if(!document.hidden&&!navigator.connection?.saveData){
     const compact=matchMedia('(pointer:coarse), (max-width:860px)').matches||navigator.deviceMemory<=4;
-    preparation=window.ProjectVPixiBattle?.prepareCooperativeRoom?.(cowSelected()?COW_REGION.background:root+(compact?'720':'1440')+'.webp');
+    preparation=window.ProjectVPixiBattle?.prepareCooperativeRoom?.(selectedExpedition()?.region.background||root+(compact?'720':'1440')+'.webp');
     warmSelectedMercenaries();
    }
   })().catch(e=>{prewarm=null;throw e;});return prewarm;
@@ -536,8 +540,8 @@ export function openCitadel(trigger,firstRead=null){
  }
  function draw(force=false){
   if(closed||!paused()&&['ACTIVE','LOADING'].includes(state?.status))return;
-  const blockedUntil=!cowSelected()&&!unlimited&&!displayTest?nextEntryAt:null;
-  const key=JSON.stringify([area,cowTickets,hideout?.seasonOpen,hideout?.stage,entryOpen,selectedTier,tiers,readQuality(),state?.id,state?.status,state?.members,state?.claimed,state?.drops,state?.coins,rooms,picker,selected,!!options,busy,displayTest,blockedUntil,unlimited,rechargeHours]);
+  const blockedUntil=!selectedExpedition()&&!unlimited&&!displayTest?nextEntryAt:null;
+  const key=JSON.stringify([area,ticketCount(),hideout?.seasonOpen,hideout?.stage,entryOpen,selectedTier,tiers,readQuality(),state?.id,state?.status,state?.members,state?.claimed,state?.drops,state?.coins,rooms,picker,selected,!!options,busy,displayTest,blockedUntil,unlimited,rechargeHours]);
   drawEnergy();if(key===displayKey&&!force)return;displayKey=key;
   const focus=document.activeElement?.dataset,restore=main.contains(document.activeElement)?[focus?.act,focus?.id]:null;
   const oldScroll=main.querySelector('.ct-grid')?.scrollTop||0;
@@ -546,7 +550,7 @@ export function openCitadel(trigger,firstRead=null){
   const choice=control?.matches('[data-tier]')?control.value:null;
   const inGuide=control?.matches('summary')?'summary':control?.matches('[data-quality]')?'[data-quality]':null;
   if(!state||paused()){
-   main.innerHTML=finder({open:entryOpen&&resolved,cow:cowSelected(),cowTickets,dock:dockSelected(),lockedReason:dockSelected()?reason():'',tiers:cowSelected()?[{id:'throne',stage:3,name:'젖소왕 토벌',guide:'파티 입장권은 방장만 1장 사용합니다.'}]:dockSelected()?[{id:'gate',stage:3,name:'물류기지 탈환',guide:'소속 클랜 아지트 3단계 이상 · 클랜원 2명'}]:tiers,selectedTier,rooms,tierLabel,waiting:!!state,test:displayTest,nextEntryAt:blockedUntil,rechargeHours,unlimited});
+   main.innerHTML=finder({open:entryOpen&&resolved,expedition:selectedExpedition(),ticketCount:ticketCount(),dock:dockSelected(),lockedReason:dockSelected()?reason():'',tiers:area===ECLIPSE_AREA?[{id:'crucible',stage:5,name:'개기식 · '+ECLIPSE_REGION.boss.name,guide:'기존 군단토벌 정산에서 개인권·파티권 각각 '+(100/ECLIPSE_TICKET_ONE_IN_PER_KIND)+'%. 파티원은 표 없이 참가할 수 있습니다.'}]:area===COW_AREA?[{id:'throne',stage:3,name:'젖소왕 토벌',guide:'파티 입장권은 방장만 1장 사용합니다.'}]:dockSelected()?[{id:'gate',stage:3,name:'물류기지 탈환',guide:'소속 클랜 아지트 3단계 이상 · 클랜원 2명'}]:tiers,selectedTier,rooms,tierLabel,waiting:!!state,test:displayTest,nextEntryAt:blockedUntil,rechargeHours,unlimited});
   }
   else if(terminal(state.status)){
    const coins=state.coins?'<p><b>처치 코인 '+coinNumber.format(state.coins)+'</b></p>':'';
@@ -624,7 +628,7 @@ export function openCitadel(trigger,firstRead=null){
   txt(box.querySelector('[data-time]'),state.status==='LOADING'?'전장 준비':Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));
  }
  function showBattle(){
-  if(box.hidden){void ensureDamageFont();clearTimeout(energyTimer);d.classList.add('in-battle');box.hidden=false;box.innerHTML='<section class="coop-battle-portal"><header class="coop-battle-top"><div><small>'+(cowSelected()?'군단토벌':dockSelected()?'클랜 원정':'불타는 성채')+' · '+esc(state.tierName||tierLabel(state.tier))+'</small><b data-stage>두 분대 집결 중</b></div><div><small data-farm-count></small><strong data-time></strong><button data-act="leave" hidden>집결 취소</button><button data-act="close">닫기</button></div><section class="ct-loot" aria-label="내가 획득한 전리품"><div class="ct-loot-head"><b>획득 전리품</b><span data-bag-coins></span><button type="button" aria-expanded="false" aria-controls="ct-party-bag" hidden>전체 보기</button></div><p data-bag-empty>아직 획득한 아이템이 없습니다</p><ul id="ct-party-bag" data-bag-items></ul></section></header><div class="coop-battle-mount"></div><div class="ct-hit-layer" aria-hidden="true"></div><output class="ct-pickup" aria-live="polite" hidden></output><div data-ground aria-label="내 필드 전리품"></div><div class="coop-battle-notice" role="status">선택한 용병과 아이콘을 불러오는 중입니다.</div></section>';style('/raid/cooperative/style.css');
+  if(box.hidden){void ensureDamageFont();clearTimeout(energyTimer);d.classList.add('in-battle');box.hidden=false;box.innerHTML='<section class="coop-battle-portal"><header class="coop-battle-top"><div><small>'+(selectedExpedition()?'군단토벌':dockSelected()?'클랜 원정':'불타는 성채')+' · '+esc(state.tierName||tierLabel(state.tier))+'</small><b data-stage>두 분대 집결 중</b></div><div><small data-farm-count></small><strong data-time></strong><button data-act="leave" hidden>집결 취소</button><button data-act="close">닫기</button></div><section class="ct-loot" aria-label="내가 획득한 전리품"><div class="ct-loot-head"><b>획득 전리품</b><span data-bag-coins></span><button type="button" aria-expanded="false" aria-controls="ct-party-bag" hidden>전체 보기</button></div><p data-bag-empty>아직 획득한 아이템이 없습니다</p><ul id="ct-party-bag" data-bag-items></ul></section></header><div class="coop-battle-mount"></div><div class="ct-hit-layer" aria-hidden="true"></div><output class="ct-pickup" aria-live="polite" hidden></output><div data-ground aria-label="내 필드 전리품"></div><div class="coop-battle-notice" role="status">선택한 용병과 아이콘을 불러오는 중입니다.</div></section>';style('/raid/cooperative/style.css');
    box.querySelector('.coop-battle-top>div').after(energyHud);
    lootBag=mountLootBag(box.querySelector('.ct-loot'),box.querySelector('.ct-pickup'));}
   drawEnergy();
@@ -655,7 +659,7 @@ export function openCitadel(trigger,firstRead=null){
      replay.openingFrame=seed;
     }
     replay.frames=citadelPlaybackFrames(v.chunk,replay,seed);
-    const host=box.querySelector('.coop-battle-mount');let mounted;if(renderer){try{mounted=await renderer.mountCoopBattle(host,replay.payload,{title:cowSelected()?'군단토벌 · 카우방':'군단토벌 · 불타는 성채',playerName:cowSelected()?'카우방 토벌대':'성채 토벌대',clock});}catch{if(!valid())return;liteOnly=true;preparation?.close?.();preparation=null;void window.ProjectVPixiBattle?.releaseBattle?.({onlyIfIdle:true})?.catch?.(()=>{});}}if(!mounted){d.classList.add('ct-light-field');const sprites=icons||await loadIconSprites();if(!valid())return;mounted=mountLite(host,replay.payload,replay.units,sprites);}
+    const host=box.querySelector('.coop-battle-mount');let mounted;if(renderer){try{mounted=await renderer.mountCoopBattle(host,replay.payload,{title:'군단토벌 · '+(selectedExpedition()?.region.name||'불타는 성채'),playerName:replay.payload.accountNickname||'성채 토벌대',clock});}catch{if(!valid())return;liteOnly=true;preparation?.close?.();preparation=null;void window.ProjectVPixiBattle?.releaseBattle?.({onlyIfIdle:true})?.catch?.(()=>{});}}if(!mounted){d.classList.add('ct-light-field');const sprites=icons||await loadIconSprites();if(!valid())return;mounted=mountLite(host,replay.payload,replay.units,sprites);}
     if(!valid()){mounted.destroy();return;}battle=mounted;
     hitReceipts=mountHitReceipts(box.querySelector('.ct-hit-layer'),mounted.projection||(()=>window.ProjectVPixiBattle.citadelProjection()),replay,!!mounted.projection,mounted.supportImpact);
     if(!mounted.projection)for(const type of ['awakened-prime-impact',JOKSIN_IMPACT_EVENT,SAINT_IMPACT_EVENT,SERKA_IMPACT_EVENT,ODIN_IMPACT_EVENT])host.addEventListener(type,e=>{
@@ -689,7 +693,7 @@ export function openCitadel(trigger,firstRead=null){
    say('');draw();return;
   }
   busy=true;pauseNet();const e=++epoch;draw(true);say('');
-  const body=kind==='create'?{requestId:createId,...(cowSelected()?{area:COW_AREA,tier:'throne'}:dockSelected()?{area:dockArea,tier:'gate'}:tiers.length?{tier:selectedTier}:{})}:kind==='join'?{id}:kind==='ready'?{id:state.id,...selected}:{id:state.id};
+  const body=kind==='create'?{requestId:createId,...(selectedExpedition()?{area,tier:selectedExpedition().partyTier}:dockSelected()?{area:dockArea,tier:'gate'}:tiers.length?{tier:selectedTier}:{})}:kind==='join'?{id}:kind==='ready'?{id:state.id,...selected}:{id:state.id};
   try{const at=performance.now(),pending=request(kind,{method:'POST',body});
    if(kind==='create'||kind==='join')ensureOptions();
    const v=await pending;if(closed||e!==epoch)return;apply(v.state,at);
@@ -703,7 +707,7 @@ export function openCitadel(trigger,firstRead=null){
  d.addEventListener('click',e=>{
   const areaTab=e.target.closest('[data-ct-area]');
   if(areaTab&&!areaTab.disabled&&!busy&&!state&&areaTab.dataset.ctArea!==area){
-   area=areaTab.dataset.ctArea;selectedTier=cowSelected()?'throne':'gate';createId=crypto.randomUUID();options=null;fetchOptions=null;apply(null);schedule();return;
+   area=areaTab.dataset.ctArea;selectedTier=selectedExpedition()?.partyTier||'gate';createId=crypto.randomUUID();options=null;fetchOptions=null;apply(null);schedule();return;
   }
   const b=e.target.closest('[data-act]');if(b&&!b.disabled)void act(b.dataset.act,b.dataset.id);});
  main.innerHTML='<div class="ct-initial"><p role="status">원정 모집 현황을 확인하고 있습니다.</p><button data-act="refresh">다시 불러오기</button></div>';void refresh(firstRead);return {close};

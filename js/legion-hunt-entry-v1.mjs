@@ -1,3 +1,4 @@
+import {ECLIPSE_AREA,ECLIPSE_TICKET_ONE_IN_PER_KIND,ticketExpedition} from '../shared/legion-ticket-expeditions.mjs';
 import {COW_AREA,COW_TICKET_ONE_IN_PER_KIND,cowTicketDropMultiplier} from '../shared/legion-cow-room.mjs?ticketRate=20261203';
 import {legionHuntEnergyText,legionHuntEnergyView,legionDurationLabel,legionRechargeMs} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-wall-clock';
 import {CONTENT_ENERGY_RECHARGE_MS as LEGION_BASE} from '../shared/content-energy-v1.mjs';
@@ -13,12 +14,24 @@ const imagePath=value=>{
   return '/'+path;
 };
 const power=value=>Math.round(Number(value)||0).toLocaleString('ko-KR');
+function huntDifficulties(data,regionId){
+  const rows=(regionId?data?.regionExpansion?.difficulties:data?.difficulties)||[];
+  const expedition=ticketExpedition(regionId);
+  if(!expedition)return rows;
+  if(regionId===ECLIPSE_AREA){
+    const choice=data?.regionExpansion?.regions.find(r=>r.id===regionId)?.entryDifficulty;
+    return choice?[choice]:[];
+  }
+  return rows.filter(d=>d.id===expedition.soloDifficulty);
+}
+function soloTickets(data,regionId){
+  return (regionId===ECLIPSE_AREA?data?.eclipseTickets:data?.cowTickets)||0;
+}
 export function createHuntEntry({request=jointAccountRequest,render,enter,dispose}){
   let state={phase:'loading',difficulty:'normal',regionId:undefined,data:null,error:''},revision=0,serverOffset=0;
-  const difficulties=()=>state.regionId===COW_AREA?state.data?.regionExpansion?.difficulties.filter(d=>d.id==='calamity'):state.regionId?state.data?.regionExpansion?.difficulties:state.data?.difficulties;
+  const difficulties=()=>huntDifficulties(state.data,state.regionId);
   const selectDifficulty=(data,regionId,current)=>{
-    if(regionId===COW_AREA)return 'calamity';
-    const available=regionId?data?.regionExpansion?.difficulties:data?.difficulties;
+    const available=huntDifficulties(data,regionId);
     return available?.some(d=>d.id===current)?current:available?.[0]?.id||'normal';
   };
   const update=next=>{state={...state,...next};render(state);};
@@ -42,7 +55,7 @@ export function createHuntEntry({request=jointAccountRequest,render,enter,dispos
     select(id){if(state.phase==='lobby'&&state.difficulty!==id&&difficulties()?.some(d=>d.id===id))update({difficulty:id});},
     selectRegion(id){if(state.phase==='lobby'&&(id===null||state.data?.regionExpansion?.regions.some(r=>r.id===id)))update({regionId:id,difficulty:selectDifficulty(state.data,id,state.difficulty)});},
     enter(){
-      if(state.phase!=='lobby'||!state.data?.loadout||state.error||(state.regionId===COW_AREA?!state.data.cowTickets:!state.data.entries?.unlimited&&this.energy()?.remaining===0))return;
+      if(state.phase!=='lobby'||!state.data?.loadout||state.error||(ticketExpedition(state.regionId)?!soloTickets(state.data,state.regionId):!state.data.entries?.unlimited&&this.energy()?.remaining===0))return;
       update({phase:'battle'});enter(state.difficulty,state.regionId);
     },
     close(){++revision;state={...state,phase:'closed'};dispose();}
@@ -97,8 +110,8 @@ export function openLegionHunt(button){
     if(state.phase==='battle')return;
     const data=state.data,loadout=data?.loadout,loading=state.phase==='loading';
     const expansion=data?.regionExpansion,region=expansion?.regions.find(r=>r.id===state.regionId);
-    const cow=region?.id===COW_AREA;
-    const choices=cow?expansion.difficulties.filter(d=>d.id==='calamity'):region?expansion.difficulties:data?.difficulties||[];
+    const cow=region?.id===COW_AREA,expedition=ticketExpedition(region?.id),tickets=soloTickets(data,region?.id);
+    const choices=huntDifficulties(data,region?.id);
     const cowMultiplier=data?cowTicketDropMultiplier(controller.serverNow()):1;
     const redraw=data!==drawnData||state.regionId!==drawnRegion||cowMultiplier!==drawnCowMultiplier||!dialog.hasAttribute('data-difficulty');
     if(redraw){
@@ -128,6 +141,8 @@ export function openLegionHunt(button){
       if(cow){
         const perTicketPercent=100*cowMultiplier/COW_TICKET_ONE_IN_PER_KIND;
         find('.legion-region-loot').innerHTML=`<h2>카우방 전리품</h2><p>활성 군단토벌 지역 한 곳의 재앙 전리품이 등장합니다. 아이템·장비 드랍률 150%, 판당 최대 5조 코인.</p><p>군단토벌과 PVE 전투 정산 시 카우방 입장권 획득 확률은 총 ${2*perTicketPercent}%입니다(솔로·파티 각각 ${perTicketPercent}%).</p>`;
+      }else if(region?.id===ECLIPSE_AREA){
+        find('.legion-region-loot').innerHTML='<h2>흑식 천문대 전리품</h2><p>개방된 지역 한 곳의 파멸 전리품을 추첨합니다. 아이템·장비 드랍률은 파멸의 250%입니다.</p><p>성주가 개기식으로 전원을 공격하면, 이어지는 광환 균열에 화력을 집중하세요.</p><p>기존 개인·파티 군단토벌 정산 시 개인권과 파티권이 각각 '+(100/ECLIPSE_TICKET_ONE_IN_PER_KIND)+'% 확률로 등장합니다.</p>';
       }else if(region){
         const gear=expansion.equipment.filter(i=>i.regionId===region.id);
         find('.legion-region-loot').innerHTML=`<div class="legion-section-heading"><div><span>REGION EXCLUSIVE</span><h2>용병장비 · ${escape(region.setName)}</h2></div><span class="legion-pve-tag">PVE 전용 효과</span></div><p class="legion-region-counter">${escape(region.counter)}</p><div class="legion-loot-grid">${gear.map(i=>`<figure class="${i.kind==='UNIQUE'?'unique':''}"><img src="${escape(imagePath(i.image))}" alt="${escape(i.name)}" loading="lazy"><figcaption><small>${i.kind==='UNIQUE'?'용병 고유장비':'용병 세트장비'}</small><strong>${escape(i.name)}</strong><span>${escape(i.kind==='UNIQUE'?i.description:'기본 전투력 '+power(i.totalPower))}</span></figcaption></figure>`).join('')}</div><div class="legion-set-effects"><p><b>2세트</b> ${escape(equipmentEffectText(region.two))}</p><p><b>4세트</b> ${escape(equipmentEffectText(region.four))}</p></div><p class="legion-stone-guide">보스 처치 시 연마석 <b></b> · 용병 장비 드랍률이 상향되었습니다.${expansion.ascendantAvailable?' 상위 1~10단계 장비도 보스에게서 획득할 수 있으며, 높은 단계일수록 더 희귀합니다. <a href="/mercenary-codex/equipment/">용병 장비 보기</a>':''}<br><small>확정 연마석은 원정 가방에 바로 보관됩니다. 용병장비는 직접 줍거나 자석 펫으로 수집하세요. </small></p>`;
@@ -138,14 +153,14 @@ export function openLegionHunt(button){
       const amount=choices.find(d=>d.id===state.difficulty)?.loot?.bossStones||0;
       if(stone&&stone.textContent!==amount+'개 확정')stone.textContent=amount+'개 확정';
     }
-    const unlimited=data?.entries?.unlimited===true,exhausted=cow?!data.cowTickets:!unlimited&&data?.entries?.remaining===0;
+    const unlimited=data?.entries?.unlimited===true,exhausted=expedition?!tickets:!unlimited&&data?.entries?.remaining===0;
     find('[data-hunt-enter]').disabled=loading||!loadout||!!state.error||exhausted;
-    find('[data-hunt-enter]').textContent=loading?'편성 불러오는 중':cow?(exhausted?'솔로 입장권 필요':'입장권 1장으로 출전'):exhausted?'행동력 충전 대기':'토벌 입장';
+    find('[data-hunt-enter]').textContent=loading?'편성 불러오는 중':expedition?(exhausted?'개인 입장권 필요':'입장권 1장으로 출전'):exhausted?'행동력 충전 대기':'토벌 입장';
     find('[data-hunt-refresh]').disabled=loading;
     const recoveryNotice=data?.recovery?.kind==='SETTLED'?'이전 원정의 전리품 정산을 완료했습니다.':data?.recovery?.refunded?'중단된 원정의 행동력 1회를 복구했습니다.':'';
     displayRechargeMs=data?.entries?.rechargeMs??legionRechargeMs(LEGION_BASE,Date.now());
     const recharge=legionDurationLabel(displayRechargeMs);
-    find('.legion-entry-status').textContent=state.error||recoveryNotice||(cow?'입장권 '+data.cowTickets+'장 보유 · 전투 시작 시 1장 사용':loading?'저장된 편성을 불러오는 중입니다.':unlimited?'OWNER 계정 · 입장 횟수 제한 없음':exhausted?recharge+'마다 행동력이 1회 충전됩니다.':'코인 수급 후 중단 시 행동력 사용 · '+recharge+'마다 1회 충전');
+    find('.legion-entry-status').textContent=state.error||recoveryNotice||(expedition?'입장권 '+tickets+'장 보유 · 전투 시작 시 1장 사용':loading?'저장된 편성을 불러오는 중입니다.':unlimited?'OWNER 계정 · 입장 횟수 제한 없음':exhausted?recharge+'마다 행동력이 1회 충전됩니다.':'코인 수급 후 중단 시 행동력 사용 · '+recharge+'마다 1회 충전');
     find('.legion-entry-status').classList.toggle('error',!!state.error);
     find('[data-hunt-reward-mode]').textContent=data?.access?.liveRewards&&(!region||expansion.mode==='ON')?(state.difficulty==='ruin'?'재앙 대비 재화·소모품·재료 ×2.5 · 코인 상한 750억':'코인은 사냥 중 자동 지급 · 아이템은 종료 정산'):data?.access?.mode==='TEST'||region&&expansion.mode==='TEST'?'TEST · 지정 참여자 검수 · 계정 보상 미지급':'';
     if(redraw){
@@ -169,8 +184,8 @@ export function openLegionHunt(button){
     find('[data-hunt-coin-note]').textContent=cow?'처치 진행도에 따라 지급 · 보너스 포함 상한':data?.access?.liveRewards&&(!region||expansion.mode==='ON')?(data.coinEntries?.remaining===0?'코인 수급 행동력 충전 대기 · '+recharge+'마다 1회 충전':'처치 즉시 자동 습득 · 보너스 포함 상한'):'TEST · 실제 코인은 지급되지 않습니다.';
     find('.legion-limit').textContent=selected?'보스전 포함 총 7분':'';
     if(selected)find('[data-hunt-boss-at]').textContent=Math.floor(selected.huntDurationMs/60000)+':'+String(selected.huntDurationMs/1000%60).padStart(2,'0')+' · 최종 보스';
-    find('.legion-entries').textContent=cow?'솔로 입장권 '+data.cowTickets+'장':unlimited?'무제한':data?.entries?legionHuntEnergyText(data.entries,data.entries.serverNow):'';
-    find('[data-hunt-entry-limit]').parentElement.hidden=cow;
+    find('.legion-entries').textContent=expedition?(cow?'솔로 입장권 ':'천문대 개인권 ')+tickets+'장':unlimited?'무제한':data?.entries?legionHuntEnergyText(data.entries,data.entries.serverNow):'';
+    find('[data-hunt-entry-limit]').parentElement.hidden=!!expedition;
     find('[data-hunt-entry-limit]').textContent=unlimited?'무제한':data?.entries?data.entries.limit+'회':'—';
     dialog.dataset.difficulty=state.difficulty;
   };
@@ -179,12 +194,12 @@ export function openLegionHunt(button){
     catch(error){console.warn('[Legion Hunt] Previous battle resource release failed',error);}
     if(controller.state.phase!=='battle')return;
     find('.legion-lobby').hidden=true;find('.legion-play').hidden=false;
-    frame=document.createElement('iframe');frame.title='군단토벌 전투';frame.src='/pve/legion-hunt/?tiers=20261126&brand=20261110&v=20261120-cow-room&vehicleBuffs=20261125';frame.allow='autoplay; fullscreen';find('.legion-play').append(frame);
+    frame=document.createElement('iframe');frame.title='군단토벌 전투';frame.src='/pve/legion-hunt/?eclipse=20261204&tiers=20261126&brand=20261110&v=20261120-cow-room&vehicleBuffs=20261125';frame.allow='autoplay; fullscreen';find('.legion-play').append(frame);
   },dispose:()=>{clearInterval(energyTimer);clearFrame();window.removeEventListener('message',onMessage);dialog.close();dialog.remove();active=null;button?.focus({preventScroll:true});}});
   energyTimer=setInterval(()=>{
     const state=controller.state;if(state.phase!=='lobby'||!state.data)return;
     if(cowTicketDropMultiplier(controller.serverNow())!==drawnCowMultiplier)render(state);
-    if(state.regionId===COW_AREA)return;
+    if(ticketExpedition(state.regionId))return;
     const energy=controller.energy();if(!energy?.maximum)return;
     if(energy.rechargeMs!==displayRechargeMs)render({...state,data:{...state.data,entries:energy}});
     setText('.legion-entries',energy.unlimited?'OWNER 무제한 · 코인 '+energy.current+' / '+energy.maximum:legionHuntEnergyText(energy,energy.serverNow));
@@ -218,13 +233,13 @@ export function openLegionHunt(button){
   dialog.addEventListener('cancel',event=>{event.preventDefault();if(event.target===find('.legion-poster-view'))find('.legion-poster-view').close();else controller.close();});
   window.addEventListener('message',onMessage);active=controller;document.body.append(dialog);dialog.showModal();void controller.refresh();
 }
-const citadelSheet='/css/legion-citadel-v1.css?tiers=20261126&zsWard=20261130&v=cow-renewal-20261120-vehicle-20261125&portraits=20261126';
+const citadelSheet='/css/legion-citadel-v1.css?eclipse=20261204&tiers=20261126&zsWard=20261130&v=cow-renewal-20261120-vehicle-20261125&portraits=20261126';
 let openingCitadel=null,citadelModule=null;
 function loadCitadelShell(priority){
   if(!document.querySelector('link[href="'+citadelSheet+'"]')){
     const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=citadelSheet;sheet.fetchPriority=priority;document.head.append(sheet);
   }
-  if(!citadelModule)citadelModule=import('./legion-citadel-v1.mjs?joksin=20261203-pve4&awakPrime=20261203-v3&odin=20261130&zsWard=20261130&serka=20261129&tiers=20261126&v=cow-hideout-growth-20261120-vehicle-20261125-hatsu-field&pveFormation=20261126&portraits=20261126&recovery=20261128-server-deadline&wallClock=20261204').catch(error=>{citadelModule=null;throw error;});
+  if(!citadelModule)citadelModule=import('./legion-citadel-v1.mjs?eclipse=20261204&joksin=20261203-pve4&awakPrime=20261203-v3&odin=20261130&zsWard=20261130&serka=20261129&tiers=20261126&v=cow-hideout-growth-20261120-vehicle-20261125-hatsu-field&pveFormation=20261126&portraits=20261126&recovery=20261128-server-deadline&wallClock=20261204').catch(error=>{citadelModule=null;throw error;});
   return citadelModule;
 }
 function prepareCitadelFinder(){

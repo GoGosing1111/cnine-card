@@ -1,3 +1,4 @@
+import {ECLIPSE_AREA} from '../shared/legion-ticket-expeditions.mjs';
 import {pveMonsterDamageCapHp} from '../shared/mercenary-combat-link-v2103.mjs';
 
 // Opt-in enemy mechanics; all hits run through the canonical damage/KO pipeline.
@@ -44,6 +45,12 @@ export function castLegionRegionAction(actor,allies,enemies,{damage,knockout,emi
     emit('LEGION_PATTERN',{actorId:actor.id,label,stage,counter:'기생체가 남아 있으면 여왕이 회복합니다'});
     if(parasites.length)heal(actor,.012*parasites.length,'기생체 흡수');
     for(const target of turn%3===0?targets:[strongest])attack(target,turn%3===0?.45:.9,label);
+  }else if(actor.legionRegion===ECLIPSE_AREA){
+    const phase=(turn-1)%3;
+    label=['식의 전조','개기식','광환 균열'][phase];
+    actor.legionVulnerability=[.85,1,1.45][phase];
+    emit('LEGION_PATTERN',{actorId:actor.id,label,stage:phase+1,counter:['다음 행동에 전원 피격','개기식 뒤 성주의 방어 약화','다음 행동까지 집중 공격'][phase]});
+    for(const target of phase===1?targets:[strongest])attack(target,[.85,.72,.55][phase],label);
   }else if(actor.legionRegion==='sky'){
     const phase=(turn-1)%3;actor.legionVulnerability=phase===2?1.5:1;
     label=['천공 포식조 · 날개 폭격','천공 포식조 · 급습','천공 포식조 · 착지'][phase];

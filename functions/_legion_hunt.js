@@ -1,6 +1,7 @@
 import {randomInt} from 'node:crypto';
-import {COW_AREA,COW_REGION,COW_DROP_FACTOR,COW_SOLO_CAP} from '../shared/legion-cow-room.mjs';
-import {cowTicketCount,requireCowTicket,spendCowTicket} from './_legion_cow_tickets.js';
+import {COW_AREA,COW_REGION,COW_SOLO_CAP} from '../shared/legion-cow-room.mjs';
+import {ECLIPSE_EXPEDITION,ECLIPSE_POWER_FACTOR,ECLIPSE_ATTACK_FACTOR,ticketExpedition} from '../shared/legion-ticket-expeditions.mjs';
+import {entryTicketBalances,requireEntryTicket,spendEntryTicket,rollEclipseTicket} from './_legion_entry_tickets.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {readCollectionBonuses} from './_collection_bonuses.js';
 import {createHuntSession,restoreHuntSession,DIFFICULTIES} from '../preview/sustained-hunt-v2/session.mjs';
@@ -17,11 +18,22 @@ import {readRegionPolicy,saveRegionPolicy,regionAccess,regionBootstrap,regionRew
 import {LEGION_REGIONS_KEY,regionalDifficulty,regionById} from '../shared/legion-regions-v1.mjs';
 import {readSupportBenefits} from './_supporter_benefits.js';
 import {SUPPORT_PLAN} from '../shared/server-support-v1.mjs';
+import {CHALLENGER_REWARD_MULTIPLIER} from '../shared/challenger-pve-rewards-v1.mjs';
 import {LEGION_COIN_CAPS,createLegionCoins,legionCoinSummary} from '../shared/legion-hunt-coins-v1.mjs';
 import {saveLegionCoinProgress} from './_legion_hunt_coins.js';
 import {EXTREME_PULSE_KEY} from '../shared/extreme-burning-v1.mjs';
 const TTL=30*60*1000;
 const ACTIONS={start:['difficulty','version','regionId'],begin:['id'],reveal:['id','seq','seqs'],claim:['id','dropId','token','x','y'],finish:['id','seq'],cancel:['id'],recover:[]};
+// Five-row CMS documents predate Ruin. Inherit their live loot without adding a public difficulty to those maps.
+function eclipseSoloDifficulty(difficulties){
+  const ruin=regionalDifficulty('ruin'),configured=difficulties.find(d=>d.id===ruin.id);
+  const calamity=difficulties.find(d=>d.id==='calamity');
+  const base={...ruin,...configured};
+  return {...base,name:'개기식 · 최상위',recommendation:'파멸 돌파 편성 권장 · 마지막 30초 보스전',
+    power:Math.round(base.power*ECLIPSE_POWER_FACTOR),bossPower:Math.round(base.bossPower*ECLIPSE_POWER_FACTOR),
+    attack:Math.round(base.attack*ECLIPSE_ATTACK_FACTOR),
+    loot:configured?.loot||{...calamity.loot,bossStones:calamity.loot.bossStones*CHALLENGER_REWARD_MULTIPLIER}};
+}
 export function legionHuntEnergy(run,at,support=null,user=null){
   const bonus=support?.active&&support.startsAt<=at&&support.endsAt>at?SUPPORT_PLAN.extraLegionEntries:0,maximum=LEGION_ENERGY_MAXIMUM+bonus+(support?.hideout?.legionEnergy||0);
   const day=new Date(at+9*3600000).toISOString().slice(0,10),legacy=user?.role==='OWNER'?run?.coinDaily:run?.daily;
@@ -118,7 +130,7 @@ export function interruptedLegionRun(run,user,at,support,{keepCollected=false}={
   const energyRefund=!consumeEntry&&(run.entry?.energyCharged??(charged||run.entry?.coinCharged));
   const energy=contentEnergy({...balance,current:Math.min(balance.maximum,balance.current+(energyRefund?1:0))},{at,maximum:balance.maximum,clockUpgrades:balance.clockUpgrades});
   const interruption={id:state.id,kind:'INTERRUPTED',at,refunded:!!energyRefund,day,...legionCoinSummary(run.coins)};
-  return {...run,daily,coinDaily,energy,entry:{...run.entry,charged:!!charged,day,status:consumeEntry||run.entry?.cowTicket?'CONSUMED':'REFUNDED'},interruption,state:{...state,ended:true}};
+  return {...run,daily,coinDaily,energy,entry:{...run.entry,charged:!!charged,day,status:consumeEntry||run.entry?.cowTicket||run.entry?.ticketCode?'CONSUMED':'REFUNDED'},interruption,state:{...state,ended:true}};
 }
 async function recoverRun(env,user,{key,before,policyRaw,access,at,support}){
   const run=interruptedLegionRun(before.run,user,at,support);
@@ -180,25 +192,29 @@ export async function handleLegionHunt({path,request,env,deps}){
         return {policy,access,support,saved,recovery};
       });
       if(recovering)requireAccess(policy,user);
-      const [squad,expansion,cowTickets]=await Promise.all([
+      const [squad,expansion,ticketBalances]=await Promise.all([
         accountSnapshot(env,user,deps).then(loadout=>({loadout,loadoutError:null})).catch(error=>{
           if(error.code!=='HUNT_DECK')throw error;
           return {loadout:null,loadoutError:error.message};
         }),
         readRegionPolicy(env).then(async ({policy:regional})=>{
           const expansion=regionBootstrap(regional,user,regionAccess(regional,user)?await regionRewardCatalog(env):[]);
-          if(expansion?.regions.length&&access.liveRewards&&regional.mode==='ON')expansion.regions.push(COW_REGION);
+          if(expansion?.regions.length&&access.liveRewards&&regional.mode==='ON'){
+            expansion.regions.push(COW_REGION);
+            const {id,name,recommendation,huntDurationMs}=eclipseSoloDifficulty(regional.difficulties);
+            expansion.regions.push({...ECLIPSE_EXPEDITION.region,entryDifficulty:{id,name,recommendation,huntDurationMs}});
+          }
           return expansion;
         }),
-        cowTicketCount(env.DB,user.id,'solo')
+        entryTicketBalances(env.DB,user.id,'solo')
       ]);
-      return json({ok:true,access,difficulties:DIFFICULTIES,regionExpansion:expansion,cowTickets,cowCoinCap:COW_SOLO_CAP,entries:legionHuntEntries(saved.run,now(),user,support),coinEntries:coinEntries(saved.run,now(),support,user),coinCaps:LEGION_COIN_CAPS,...squad,revision:policy.revision,activeItems:policy.items.filter(i=>i.enabled&&i.weight>0).length,...(recovering?{recovery}:{})});
+      return json({ok:true,access,difficulties:DIFFICULTIES,regionExpansion:expansion,...ticketBalances,cowCoinCap:COW_SOLO_CAP,entries:legionHuntEntries(saved.run,now(),user,support),coinEntries:coinEntries(saved.run,now(),support,user),coinCaps:LEGION_COIN_CAPS,...squad,revision:policy.revision,activeItems:policy.items.filter(i=>i.enabled&&i.weight>0).length,...(recovering?{recovery}:{})});
     }
     if(!Object.hasOwn(ACTIONS,action))return json({error:'군단토벌 경로를 확인하세요.'},404);
     if(request.method!=='POST')return json({error:'지원하지 않는 요청입니다.'},405);
     const body=await readJointBody(request,{maxBytes:4096,fields:ACTIONS[action]});
-    const cow=body.regionId===COW_AREA;
-    if(action==='start'&&!(cow?body.difficulty==='calamity':body.regionId?regionById(body.regionId)&&regionalDifficulty(body.difficulty):DIFFICULTIES.some(d=>d.id===body.difficulty)))throw jointError('HUNT_SELECTION','지역과 난이도를 선택하세요.');
+    const expedition=ticketExpedition(body.regionId);
+    if(action==='start'&&!(expedition?body.difficulty===expedition.soloDifficulty:body.regionId?regionById(body.regionId)&&regionalDifficulty(body.difficulty):DIFFICULTIES.some(d=>d.id===body.difficulty)))throw jointError('HUNT_SELECTION','지역과 난이도를 선택하세요.');
     if(action==='start'&&!(body.regionId?body.version===5:[4,5].includes(body.version)))throw jointError('HUNT_CLIENT_UPDATE','군단토벌이 개선됐습니다. 게임을 새로고침한 뒤 입장하세요.',409);
     if(!['start','recover'].includes(action)&&!idValid(body.id))throw jointError('HUNT_SESSION','원정 번호를 확인하세요.');
     return json(await deps.withUserMutationLock(env,user.id,path,async()=>{
@@ -217,15 +233,15 @@ export async function handleLegionHunt({path,request,env,deps}){
       const entries=legionHuntEntries(before.run,now(),user,support);
       if(action==='recover')return {ok:true,recovery,entries};
       if(action==='start'){
-        if(cow)await requireCowTicket(env.DB,user.id,'solo');else requireEntry(entries);
+        if(expedition)await requireEntryTicket(env.DB,user.id,expedition,'solo');else requireEntry(entries);
         let regionPolicy=null,regionDifficulty=null,sourceRegionId=body.regionId;
         if(body.regionId){
           regionPolicy=(await readRegionPolicy(env)).policy;
           const enabled=regionPolicy.regions.filter(r=>r.enabled);
-          if(cow&&enabled.length)sourceRegionId=enabled[randomInt(enabled.length)].id;
-          if(!regionAccess(regionPolicy,user)||!enabled.some(r=>r.id===sourceRegionId)||cow&&(!access.liveRewards||regionPolicy.mode!=='ON'))
+          if(expedition&&enabled.length)sourceRegionId=enabled[randomInt(enabled.length)].id;
+          if(!regionAccess(regionPolicy,user)||!enabled.some(r=>r.id===sourceRegionId)||expedition&&(!access.liveRewards||regionPolicy.mode!=='ON'))
             throw jointError('HUNT_REGION_CLOSED','선택한 지역은 현재 이용할 수 없습니다.',403);
-          regionDifficulty=regionPolicy.difficulties.find(d=>d.id===body.difficulty);
+          regionDifficulty=expedition===ECLIPSE_EXPEDITION?eclipseSoloDifficulty(regionPolicy.difficulties):regionPolicy.difficulties.find(d=>d.id===body.difficulty);
           if(!regionDifficulty)throw jointError('HUNT_SELECTION','아직 개방되지 않은 지역 난이도입니다.',400);
         }
         const d=regionDifficulty||policy.difficulties.find(r=>r.id===body.difficulty);
@@ -233,11 +249,11 @@ export async function handleLegionHunt({path,request,env,deps}){
         const snapshot=await accountSnapshot(env,user,deps);
         const [miracleDropPercent,collection]=await Promise.all([readMiracleDropPercent(env),readCollectionBonuses(env,user.id)]);
         const collectionPercent=collection.totals.dropPercent;
-        const scale=pct=>cow?Math.min(100,pct*COW_DROP_FACTOR):pct;
+        const scale=pct=>expedition?Math.min(100,pct*expedition.dropFactor):pct;
         const boosted=(base,equipment=false)=>scale(legionDropPercent(base,miracleDropPercent,collectionPercent+(equipment?(collection.hideout?.mercenaryEquipmentPercent||0):0)));
         const paying=access.liveRewards&&(!regionPolicy||regionPolicy.mode==='ON');
         const coins=createLegionCoins(sourceRegionId,body.difficulty,{live:paying,bonusPercent:collection.totals.coinPercent});
-        if(cow)coins.cap=COW_SOLO_CAP;
+        if(body.regionId===COW_AREA)coins.cap=COW_SOLO_CAP;
         const regionLoot=regionDifficulty?{...regionDifficulty.loot}:null;
         if(regionLoot)for(const key of ['stonePercent','eliteStonePercent','eliteSetPercent','bossSetPercent','bossUniquePercent'])regionLoot[key]=boosted(regionLoot[key],['eliteSetPercent','bossSetPercent','bossUniquePercent'].includes(key));
         const ascendant=regionPolicy?.ascendantDrops?.enabled===true;
@@ -247,14 +263,16 @@ export async function handleLegionHunt({path,request,env,deps}){
         ]);
         const dropPolicy=regionPolicy?{regionLoot,dropLifeMs:regionLoot.lifetimeSeconds*1000,items}:{dropChance:boosted(d.dropPercent)/100,bossDropChance:boosted(d.bossDropPercent)/100,dropLifeMs:d.lifetimeSeconds*1000,items};
         if(ascendant){
-          dropPolicy.ascendantDrops=regionPolicy.ascendantDrops.tiers.map(row=>({tier:row.tier,bossPercent:scale(ascendantBossPercent(row.expectedRuns,miracleDropPercent,collectionPercent+(collection.hideout?.mercenaryEquipmentPercent||0)))}));
-          const tier10=dropPolicy.ascendantDrops.find(row=>row.tier===10);
-          dropPolicy.tuningDrops=legionTuningDropTiers(tuningParts,tier10.bossPercent);
+          const tiers=regionPolicy.ascendantDrops.tiers.map(row=>({tier:row.tier,bossPercent:ascendantBossPercent(row.expectedRuns,miracleDropPercent,collectionPercent+(collection.hideout?.mercenaryEquipmentPercent||0))}));
+          dropPolicy.ascendantDrops=tiers.map(row=>({...row,bossPercent:scale(row.bossPercent)}));
+          const tier10=tiers.find(row=>row.tier===10).bossPercent;
+          dropPolicy.tuningDrops=expedition===ECLIPSE_EXPEDITION?legionTuningDropTiers(tuningParts,tier10,expedition.dropFactor):legionTuningDropTiers(tuningParts,scale(tier10));
         }
-        if(cow)dropPolicy.sourceRegionId=sourceRegionId;
+        if(expedition)dropPolicy.sourceRegionId=sourceRegionId;
         const fieldDrops=regionPolicy?.regions.find(r=>r.id===sourceRegionId)?.fieldDrops;
         if(fieldDrops){
-          const field=fieldDrops.difficulties.find(r=>r.id===body.difficulty);
+          const field=fieldDrops.difficulties.find(r=>r.id===body.difficulty)||
+            (expedition===ECLIPSE_EXPEDITION&&fieldDrops.difficulties.find(r=>r.id==='calamity'));
           dropPolicy.fieldDrops={items:fieldDrops.items,dropChance:boosted(field.dropPercent)/100,bossDropChance:boosted(field.bossDropPercent)/100};
           if(body.difficulty==='ruin')dropPolicy.challengerResourceCodes=await additionalChallengerResources(env.DB,fieldDrops.items.filter(i=>i.type==='INVENTORY_ITEM').map(i=>i.ref));
           dropPolicy.dropLifeMs=field.lifetimeSeconds*1000;
@@ -275,21 +293,27 @@ export async function handleLegionHunt({path,request,env,deps}){
       }
       if(before.run.interruption||before.run.expiresAt<=now())throw jointError('HUNT_SESSION_EXPIRED','원정이 중단됐습니다. 입장 화면에서 행동력을 복구해 주세요.',409);
       const session=restoreHuntSession(before.run.state,{now});
-      let result,chargeCow=false,cowRegionRaw;
+      let result,entryExpedition=null,entryRegionRaw;
       if(action==='begin'){
         if(before.run.state.startedAt===null&&!before.run.state.ended){
-          chargeCow=before.run.state.policy.regionId===COW_AREA;
-          if(chargeCow){
-            if(!access.liveRewards||!before.run.liveRewards)throw jointError('HUNT_REGION_CLOSED','카우방 입장이 일시 중지됐습니다.',423);
-            const [regional]=await Promise.all([readRegionPolicy(env),requireCowTicket(env.DB,user.id,'solo')]);
-            if(regional.policy.mode!=='ON'||!regional.policy.regions.some(r=>r.enabled&&r.id===before.run.state.policy.sourceRegionId))throw jointError('HUNT_REGION_CLOSED','카우방 입장이 일시 중지됐습니다.',423);
-            cowRegionRaw=regional.raw;
+          entryExpedition=ticketExpedition(before.run.state.policy.regionId);
+          if(entryExpedition){
+            const paused=entryExpedition.region.name+' 입장이 일시 중지됐습니다.';
+            if(!access.liveRewards||!before.run.liveRewards)throw jointError('HUNT_REGION_CLOSED',paused,423);
+            const [regional]=await Promise.all([readRegionPolicy(env),requireEntryTicket(env.DB,user.id,entryExpedition,'solo')]);
+            if(regional.policy.mode!=='ON'||!regional.policy.regions.some(r=>r.enabled&&r.id===before.run.state.policy.sourceRegionId)||
+              entryExpedition!==ECLIPSE_EXPEDITION&&!regional.policy.difficulties.some(d=>d.id===entryExpedition.soloDifficulty))throw jointError('HUNT_REGION_CLOSED',paused,423);
+            entryRegionRaw=regional.raw;
           }else requireEntry(entries);
           const balance=legionHuntEnergy(before.run,now(),support,user);
-          const coinEligible=!!(before.run.coins?.live&&access.liveRewards&&(chargeCow||balance.current>0));
-          const charged=!chargeCow&&(!entries.unlimited||coinEligible);
+          const coinEligible=!!(before.run.coins?.live&&access.liveRewards&&(entryExpedition||balance.current>0));
+          const charged=!entryExpedition&&(!entries.unlimited||coinEligible);
           before.run.energy=contentEnergy({...balance,current:balance.current-(charged?1:0)},{at:now(),maximum:balance.maximum,clockUpgrades:balance.clockUpgrades});
-          before.run.entry={charged:!chargeCow&&!entries.unlimited,energyCharged:charged,status:'RESERVED',...(chargeCow?{cowTicket:true}:{})};
+          before.run.entry={charged:!entryExpedition&&!entries.unlimited,energyCharged:charged,status:'RESERVED',...(entryExpedition?{ticketCode:entryExpedition.tickets.solo.code}:{})};
+          if(before.run.liveRewards&&access.liveRewards&&entryExpedition!==ECLIPSE_EXPEDITION){
+            const ticket=await rollEclipseTicket(env.DB);
+            if(ticket)before.run.entry.eclipseTicket=ticket;
+          }
           if(before.run.coins)before.run.coins.eligible=coinEligible;
         }
         result={...session.begin(),entries:legionHuntEntries(before.run,now(),user,support),...legionCoinSummary(before.run.coins)};
@@ -324,14 +348,14 @@ export async function handleLegionHunt({path,request,env,deps}){
       if(action==='reveal'||action==='finish'){
         const credited=await saveLegionCoinProgress(env,user,{key,before:before.raw,run:next,policyRaw,access,saveRun});
         Object.assign(result,credited.summary);
-      }else if(chargeCow){
+      }else if(entryExpedition){
         const db=env.DB,tag=crypto.randomUUID(),raw=JSON.stringify({...next,writeToken:tag});
         try{await db.batch([
           ...(db.dialect==='postgres'?[db.prepare('SELECT id FROM users WHERE id=? FOR UPDATE').bind(user.id)]:[]),
           db.prepare('UPDATE app_meta SET value=?,updated_at=CURRENT_TIMESTAMP WHERE key=? AND value=?').bind(raw,key,before.raw),
-          jointGuard(db,tag,'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',[key,raw,LEGION_HUNT_SETTINGS_KEY,policyRaw,LEGION_REGIONS_KEY,cowRegionRaw]),
-          ...spendCowTicket(db,user.id,'solo',body.id),jointGuardEnd(db,tag)
-        ]);}catch{throw jointError('HUNT_COW_ENTRY_RETRY','입장 상태를 다시 확인해 주세요.',409);}
+          jointGuard(db,tag,'EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?)',[key,raw,LEGION_HUNT_SETTINGS_KEY,policyRaw,LEGION_REGIONS_KEY,entryRegionRaw]),
+          ...spendEntryTicket(db,user.id,entryExpedition,'solo',body.id),jointGuardEnd(db,tag)
+        ]);}catch{throw jointError(entryExpedition.region.id===COW_AREA?'HUNT_COW_ENTRY_RETRY':'HUNT_ECLIPSE_ENTRY_RETRY','입장 상태를 다시 확인해 주세요.',409);}
       }else await saveRun(env,key,before.raw,next,action==='begin'?pulseRaw:undefined);
       return result;
     }));

@@ -11,7 +11,7 @@ export function calamityMaterialCodes(regions){
 // Compile when the room departs. Each roll is per player and per confirmed kill.
 // Map-specific gear retains the chance in its own map. Common field rows occur
 // only once, using the best available individual rate if the source maps differ.
-export function calamityPartyDrops(regions,loot,ascendant,gear,stone,soloPercent,itemMultiplier=CITADEL_ITEM_MULTIPLIER,tuningParts=[]){
+export function calamityPartyDrops(regions,loot,ascendant,gear,stone,soloPercent,itemMultiplier=CITADEL_ITEM_MULTIPLIER,tuningParts=[],tuningFactor=1){
  const groups=[[],[],[]],fields=[new Map(),new Map(),new Map()];
  const entry=(item,chance,min=1,max=min)=>({item,percent:Math.min(100,chance*itemMultiplier),min,max});
  function uniform(kind,items,base){
@@ -24,7 +24,7 @@ export function calamityPartyDrops(regions,loot,ascendant,gear,stone,soloPercent
   const group=uniform(2,gear.filter(g=>g.kind==='ASCENDANT'&&g.tier===tier),100/expectedRuns);
   if(tier===10 && group){
    const bossPercent=group.reduce((sum,row)=>sum+row.percent,0);
-   for(const {parts,percent} of legionTuningDropTiers(tuningParts,bossPercent)){
+   for(const {parts,percent} of legionTuningDropTiers(tuningParts,bossPercent/tuningFactor,tuningFactor)){
     groups[2].push(parts.map(item=>({item,percent:percent/parts.length,min:1,max:1})));
    }
   }

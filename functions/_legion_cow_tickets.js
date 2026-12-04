@@ -1,7 +1,6 @@
 import {COW_TICKETS,COW_TICKET_ONE_IN_PER_KIND,cowTicketDropMultiplier} from '../shared/legion-cow-room.mjs';
 import {readRuntimeData,cacheRuntimeData} from './_runtime_data_cache.js';
-import {jointError} from './_joint_request.js';
-import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
+import {entryTicketCount} from './_legion_entry_tickets.js';
 
 export const COW_DRAW_KEY='legion_cow_draw_seed_v1';
 const sql=(db,query,...args)=>db.prepare(query).bind(...args);
@@ -80,20 +79,6 @@ export async function cowTicketAward(env,userId,source,eventId,{guard='1=1',valu
   ]};
 }
 
-export async function cowTicketCount(db,userId,kind){
-  const row=await sql(db,'SELECT quantity FROM cnine_user_inventory WHERE user_id=? AND item_code=?',userId,COW_TICKETS[kind].code).first();
-  return Number(row?.quantity||0);
-}
-export async function requireCowTicket(db,userId,kind){
-  if(await cowTicketCount(db,userId,kind)<1)throw jointError('HUNT_COW_TICKET',COW_TICKETS[kind].name+' 1장이 필요합니다.',409);
-}
-// Called in the same guarded transaction as the transition to active combat.
-export function spendCowTicket(db,userId,kind,runId){
-  const {code}=COW_TICKETS[kind],token=crypto.randomUUID();
-  return [
-    jointGuard(db,token,'EXISTS(SELECT 1 FROM cnine_user_inventory WHERE user_id=? AND item_code=? AND quantity>=1)',[userId,code]),
-    sql(db,'UPDATE cnine_user_inventory SET quantity=quantity-1,unseen_quantity=MIN(unseen_quantity,quantity-1),updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND item_code=? AND quantity>=1',userId,code),
-    sql(db,"INSERT INTO inventory_logs(user_id,item_code,change_amount,balance_after,reason,reference_type,reference_id) SELECT user_id,item_code,-1,quantity,'카우방 출전','LEGION_COW_ENTRY',? FROM cnine_user_inventory WHERE user_id=? AND item_code=?",runId,userId,code),
-    jointGuardEnd(db,token)
-  ];
+export function cowTicketCount(db,userId,kind){
+  return entryTicketCount(db,userId,COW_TICKETS[kind]);
 }

@@ -970,7 +970,7 @@
     },
     {
       "file": "preview/project-v-v3/source/battle/BattleEngine.js",
-      "sha256": "d7f324c1af6bc06940ee8ae9ec302c6d6bd4e80e92c42799c1f5f59b65a9bf56"
+      "sha256": "c973fb13acd3195c3dd35031cd2e5ab3067dfbe8299d23e6b4340f331dfcd1e8"
     },
     {
       "file": "preview/project-v-v3/source/battle/BattleCharacter.js",
@@ -1380,7 +1380,7 @@
   "outputs": [
     {
       "file": "preview/project-v-v3/project-v-pixi-battle.bundle.js",
-      "sha256": "360541510afbeda369894150771889403cfb4f2cd85e26f78f0f8167d96e8894",
+      "sha256": "0976bca9be44da19cbc70efddbf429b752ca1337572d5ba8963b3f1ee2db426b",
       "commonGrid": true
     },
     {
@@ -1431,7 +1431,7 @@
     },
     {
       "file": "preview/sustained-hunt-v2/battle.bundle.js",
-      "sha256": "a2daf27b194df161867e386b9643a67349c01000a4ad1d29cddce741b45bbd4e",
+      "sha256": "b543ac787de640c739bc3ac14648671fcd2292d7be026b3fa34469f54173a574",
       "commonGrid": true
     }
   ],

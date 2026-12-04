@@ -110,9 +110,9 @@ export async function readGarageTuningDropParts(env) {
   return stages;
 }
 
-export function legionTuningDropTiers(partsByStage, tier10Percent) {
+export function legionTuningDropTiers(partsByStage, tier10Percent, dropFactor = 1) {
   const base = Math.min(100, tier10Percent);
-  return partsByStage.map((parts, index) => ({ parts, percent: base / 2 ** index }))
+  return partsByStage.map((parts, index) => ({ parts, percent: Math.min(100, base / 2 ** index * dropFactor) }))
     .filter(tier => tier.parts.length && tier.percent > 0);
 }
 

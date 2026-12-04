@@ -1,3 +1,4 @@
+import {ECLIPSE_EXPEDITION} from '../shared/legion-ticket-expeditions.mjs';
 import {mercenaryRandomInt} from './_mercenary_draw_accounting.js';
 
 // Base odds per eligible result, without equipment, collection or event multipliers.
@@ -5,6 +6,8 @@ const thresholds=Object.freeze({LEGION:5,APOCALYPSE:5,NOX:20});
 const codes=['SCAR','M14'].flatMap(weapon=>[1,2,3].map(chapter=>weapon+'_BLUEPRINT_CHAPTER_'+chapter));
 
 export function drawBlueprintDrop(source,randomInt=mercenaryRandomInt){
+  // Double the draw space to represent 2.5 × 5/10,000 exactly.
+  if(source==='LEGION_ECLIPSE')return randomInt(20000)<2*thresholds.LEGION*ECLIPSE_EXPEDITION.dropFactor?codes[randomInt(codes.length)]:null;
   return randomInt(10000)<thresholds[source]?codes[randomInt(codes.length)]:null;
 }
 

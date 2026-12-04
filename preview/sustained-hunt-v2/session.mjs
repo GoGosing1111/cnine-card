@@ -5,12 +5,13 @@ import {buildFighter,buildMonsterFighter,buildBattleSuitFighter,buildPvePlayerTe
 import {buildPreviewDeck,BATTLE_SUIT} from '../idle-v3-v1/source/idle-model.mjs';
 import {CAPACITY,DIFFICULTIES,PARTIES,MONSTERS,BOSSES,LOOT_ITEMS,selectDifficulty,selectParty,chooseDropPosition,ENGINE_BASE} from './hunt-rules.mjs';
 import {compactHuntTimeline} from './timeline.mjs';
+import {ECLIPSE_REGION,ECLIPSE_AREA} from '../../shared/legion-ticket-expeditions.mjs';
 import {COW_REGION,COW_AREA} from '../../shared/legion-cow-room.mjs';
 import {regionById,regionalDifficulty} from '../../shared/legion-regions-v1.mjs';
 import {regionKillLoot,regionBossGuarantee,secureLegionRolls} from '../../shared/legion-region-loot-v1.mjs';
 export {DIFFICULTIES,PARTIES};
 export function createHuntSession({snapshot,catalog,equipment,difficulty='normal',regionId=null,regionDifficulty=null,party='standard',seed=randomInt(1,0x7fffffff),now=Date.now,random=secureLegionRolls(),limitMs,dropPolicy}={}){
-  const region=regionId?regionById(regionId===COW_AREA?dropPolicy?.sourceRegionId:regionId):null;
+  const region=regionId===ECLIPSE_AREA?ECLIPSE_REGION:regionId?regionById(regionId===COW_AREA?dropPolicy?.sourceRegionId:regionId):null;
   const displayRegion=regionId===COW_AREA?COW_REGION:region;
   if(regionId&&!region)throw Error('INVALID_HUNT_REGION');
   const policy={...(region?regionalDifficulty(difficulty):selectDifficulty(difficulty)),...(regionDifficulty||{}),...(dropPolicy||{}),...(region?{regionId}:{} )},partyPolicy=selectParty(party),id=randomUUID();

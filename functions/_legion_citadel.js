@@ -1,7 +1,9 @@
 import {isZsSuit} from '../shared/zs-body-v1.mjs';
 import {COW_AREA} from '../shared/legion-cow-room.mjs';
+import {ECLIPSE_AREA,ECLIPSE_EXPEDITION,ticketExpedition} from '../shared/legion-ticket-expeditions.mjs';
+import {entryTicketBalances,requireEntryTicket,spendEntryTicket,rollEclipseTicket} from './_legion_entry_tickets.js';
 import {drawBlueprintDrop,activeBlueprintDrop} from './_blueprint_drop.js';
-import {cowTicketCount,requireCowTicket,spendCowTicket,cowTicketOutcome} from './_legion_cow_tickets.js';
+import {cowTicketOutcome} from './_legion_cow_tickets.js';
 import {HIDEOUT_KEY,hideoutBenefits} from '../shared/personal-hideout-v1.mjs';
 import {HIDEOUT_PARTY_ENERGY_KEY,hideoutPartyEnergy} from '../shared/personal-hideout-energy-v1.mjs';
 import {hideoutEnabled} from './_personal_hideout.js';
@@ -72,7 +74,7 @@ function guard(db,...snapshots){
  });
  return [jointGuard(db,token,conditions.join(' AND '),values),jointGuardEnd(db,token)];
 }
-const listPrefix=scope=>scope?.area===COW_AREA?P+'cow:open:':scope?.clanId?P+'clan:'+scope.roundId+':'+scope.clanId+':open:':P+'open:';
+const listPrefix=scope=>scope?.area===ECLIPSE_AREA?P+'eclipse:open:':scope?.area===COW_AREA?P+'cow:open:':scope?.clanId?P+'clan:'+scope.roundId+':'+scope.clanId+':open:':P+'open:';
 const listKey=r=>listPrefix(r)+String(r.expiresAt).padStart(16,'0')+':'+r.id;
 const phase=(r,at)=>r.phase==='ACTIVE'&&at>=r.startsAt+r.duration?(r.won?'VICTORY':'DEFEAT'):['LOBBY','LOADING'].includes(r.phase)&&at>=r.expiresAt?'CANCELLED':r.phase;
 function needsSeasonResult(env,r,at){
@@ -90,7 +92,7 @@ function view(r,user,at){
   units+=kind===2?5:kind===1?3:1;killTime=time;
  }
  const coins=m.coins?m.coins.partyMultiplier*earnedLegionCoins(m.coins,units,killTime,m.coins.huntDurationMs):0;
- return {id:r.id,status,area:r.area||'public',tier:r.tier??FIRST_TIER,tierName:r.area===COW_AREA?'카우방':r.area===DOCKYARD.id?DOCKYARD.name:tierById(r.tier??FIRST_TIER).name,you:m.id,hostId:r.hostId,serverNow:at,expiresAt:r.expiresAt,startsAt:r.startsAt||null,nextEntryAt:m.nextEntryAt==null?null:entryDeadline(String(m.nextEntryAt)),duration:r.duration||0,
+ return {id:r.id,status,area:r.area||'public',tier:r.tier??FIRST_TIER,tierName:ticketExpedition(r.area)?.region.name??(r.area===DOCKYARD.id?DOCKYARD.name:tierById(r.tier??FIRST_TIER).name),you:m.id,hostId:r.hostId,serverNow:at,expiresAt:r.expiresAt,startsAt:r.startsAt||null,nextEntryAt:m.nextEntryAt==null?null:entryDeadline(String(m.nextEntryAt)),duration:r.duration||0,
   members:r.members.map(({id,name,ready,loaded,summary})=>({id,name,ready:!!ready,loaded:!!loaded,summary:summary||null})),selection:m.selection||null,
   ...(status==='DEFEAT'&&r.resultReason?{resultReason:r.resultReason}:{}),kills,bosses,coins,drops:[],ground:[],claimed:!!m.claimed,canClaim:false,test:!r.paying};
 }
@@ -105,8 +107,9 @@ async function present(env,r,user,at){
  const earned=farmView(f,Math.min(r.duration,at-r.startsAt),state.status==='ACTIVE');
  const member=r.members.find(m=>m.id===Number(user.id));
  if(['VICTORY','DEFEAT'].includes(state.status)){
-  const ticket=member.cowTicket;
-  if(ticket)earned.drops.push({type:'INVENTORY_ITEM',ref:ticket.code,name:ticket.name,image:'/'+ticket.image,quantity:1});
+  for(const ticket of [member.cowTicket,member.eclipseTicket]){
+   if(ticket)earned.drops.push({type:'INVENTORY_ITEM',ref:ticket.code,name:ticket.name,image:'/'+ticket.image,quantity:1});
+  }
   if(member.blueprintDrop)earned.drops.push(member.blueprintDrop);
  }
  return {...state,...earned,canClaim:['VICTORY','DEFEAT'].includes(state.status)&&(earned.drops.length>0||state.coins>0)&&!state.claimed};
@@ -153,20 +156,18 @@ async function eligibleUsers(env,r,policy){
  const users=r.members.map(m=>rows.find(u=>Number(u.id)===m.id));if(users.some(u=>!canAccessLegionHunt(policy,u)))fail('CLOSED','두 참가자 모두 군단토벌 이용이 가능해야 합니다.',403);
  return users;
 }
-async function paidEntryStatements(env,users,members,at,nextEntryAt,deps,cowHost,roomId,entryVersions){
+async function paidEntryStatements(env,users,members,at,nextEntryAt,deps,room,entryVersions){
  const db=env.DB;
+ const expedition=ticketExpedition(room.area);
+ if(expedition)await requireEntryTicket(db,room.hostId,expedition,'party');
  const balances=await Promise.all(users.map(async (u,index)=>{
   const k='legion_hunt_owner_session_v1:'+u.id;
   const entry=await readWithEntry(db,k,u.id,env,at),{value:old,deadline,storedDeadline,pulses,pulseRaw}=entry;
   const solo=old?JSON.parse(old):{};
   const activeSolo=solo.state&&!solo.state.ended&&!solo.state.receipt&&!solo.interruption&&solo.expiresAt>at;
-  const ownerCoins=cowHost===null&&u.role==='OWNER'&&members[index].coins;
+  const ownerCoins=!expedition&&u.role==='OWNER'&&members[index].coins;
   const checks=[[k,old]],writes=[],locks=[];
-  if(cowHost!==null){
-   if(Number(u.id)===cowHost){await requireCowTicket(db,u.id,'party');writes.push(...spendCowTicket(db,u.id,'party',roomId));}
-   return writes;
-  }
-  if(u.role!=='OWNER'){
+  if(!expedition&&u.role!=='OWNER'){
    if(entry.party){if(entry.party.current<1)fail('COOLDOWN',u.nickname+'님의 파티 행동력이 부족합니다.');}
    else requireEntry(deadline,at,u.nickname);
    if(entry.party){
@@ -188,24 +189,28 @@ async function paidEntryStatements(env,users,members,at,nextEntryAt,deps,cowHost
     else next={...next,energy:{version:1,current:e.current-1,maximum:e.maximum,updatedAt:e.updatedAt}};
    }
    if(next!==solo){
-    if(cowHost!==null||u.role==='OWNER')checks.push([EXTREME_PULSE_KEY,pulseRaw]);
+    if(expedition||u.role==='OWNER')checks.push([EXTREME_PULSE_KEY,pulseRaw]);
     // Reveal and pickup can update this row in another transaction. Lock it
     // before validating the snapshot and committing the two members together.
     if(old!==null&&db.dialect==='postgres')locks.push(stmt(db,'SELECT key FROM app_meta WHERE key=? FOR UPDATE',k));
     writes.push(put(db,k,JSON.stringify(next)));
    }
   }
-  if(!writes.length&&cowHost===null)return [];
+  if(!writes.length)return [];
   for(const [key,value] of checks)entryVersions.set(key,value);
   return [...locks,...guard(db,...checks),...writes];
- }));return balances.flat();
+ }));
+ const writes=balances.flat();
+ if(expedition)writes.push(...spendEntryTicket(db,room.hostId,expedition,'party',room.id));
+ return writes;
 }
 async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
  const db=env.DB,uid=Number(user.id),now=deps.now||Date.now;
  const who=userKey(uid),at=now();let id=b.id,prior;
  if(action==='create'){
-  if(b.area!==undefined&&!['public',DOCKYARD.id,COW_AREA].includes(b.area))fail('AREA','토벌 전장을 확인하세요.',400);
-  if(b.area===COW_AREA&&b.tier!=='throne')fail('TIER','카우방은 종말의 왕좌 기준으로 출전합니다.',400);
+  if(b.area!==undefined&&!['public',DOCKYARD.id].includes(b.area)&&!ticketExpedition(b.area))fail('AREA','토벌 전장을 확인하세요.',400);
+  const expedition=ticketExpedition(b.area);
+  if(expedition&&b.tier!==expedition.partyTier)fail('TIER',expedition.region.name+' 전용 난이도를 선택하세요.',400);
   if(b.area===DOCKYARD.id&&(b.tier??FIRST_TIER)!==FIRST_TIER)fail('TIER','클랜 원정 난이도를 확인하세요.',400);
   if(!tierById(Object.hasOwn(b,'tier')?b.tier:FIRST_TIER))fail('TIER','성채 난이도를 선택하세요.',400);
   if(typeof b.requestId!=='string'||!/^[a-zA-Z0-9_-]{12,80}$/.test(b.requestId))fail('INPUT','파티 개설 요청을 다시 보내세요.',400);
@@ -213,7 +218,7 @@ async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
  }else if(!idOK(id))fail('INPUT','파티 번호를 확인하세요.',400);
  const key=roomKey(id),old=await raw(db,key),r=old&&JSON.parse(old);
  const admission=entryActions.has(action);
- const area=action==='create'?(b.area??'public'):(r?.area||'public'),privateRaid=area===DOCKYARD.id,cow=area===COW_AREA;
+ const area=action==='create'?(b.area??'public'):(r?.area||'public'),privateRaid=area===DOCKYARD.id,expedition=ticketExpedition(area);
  const entering=admission&&!(action==='loaded'&&r&&['ACTIVE','VICTORY','DEFEAT'].includes(phase(r,at)));
  let clan=null;
  const out=[],check=[],entryVersions=new Map();
@@ -224,7 +229,7 @@ async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
    const ids=r&&['join','start','loaded'].includes(action)?[...new Set([uid,...r.members.map(m=>m.id)])]:[uid];
    await Promise.all(ids.filter(id=>id!==uid).map(id=>requireClanHideout(env,id,DOCKYARD.stage,clan)));
    check.push(...clanEntryGuards(db,ids,DOCKYARD.stage,clan));
-  }else{requireOpen(citadel.policy);if(cow&&policy.mode!=='ON')fail('CLOSED','정식 군단토벌 운영 중에 카우방에 입장할 수 있습니다.',403);}
+  }else{requireOpen(citadel.policy);if(expedition&&policy.mode!=='ON')fail('CLOSED','정식 군단토벌 운영 중에 입장권 원정을 이용할 수 있습니다.',403);}
  }
  const pointer=['join','create','leave'].includes(action)?await current(db,uid,env,at):null;
  if(action==='create'||action==='join'){
@@ -236,9 +241,9 @@ async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
  let room=r;
  if(action==='create'){
   if(r){if((r.area||'public')!==area||r.hostId!==uid||phase(r,at)!=='LOBBY'||pointer.ptr!==id||(r.tier??FIRST_TIER)!==(b.tier??FIRST_TIER))fail('OLD','이미 사용한 개설 요청입니다. 파티를 새로 만드세요.');return present(env,r,user,at);}
-  if(cow)await requireCowTicket(db,uid,'party');
+  if(expedition)await requireEntryTicket(db,uid,expedition,'party');
   else if(policy.mode==='ON'&&user.role!=='OWNER'){if(pointer.party){if(pointer.party.current<1)fail('COOLDOWN','파티 행동력이 부족합니다.');}else requireEntry(pointer.deadline,at,user.nickname);}
-  room={id,...(cow?{area}:{}),...(clan?{area,clanId:clan.clanId,roundId:clan.roundId}:{}),hostId:uid,tier:b.tier??FIRST_TIER,phase:'LOBBY',expiresAt:at+900000,paying:policy.mode==='ON',members:[emptyMember(user)]};
+  room={id,...(expedition?{area}:{}),...(clan?{area,clanId:clan.clanId,roundId:clan.roundId}:{}),hostId:uid,tier:b.tier??FIRST_TIER,phase:'LOBBY',expiresAt:at+900000,paying:policy.mode==='ON',members:[emptyMember(user)]};
  }else{
   if(!r){if(action==='claim'){const receipt=await raw(db,receiptKey(id,uid));if(receipt)return {...JSON.parse(receipt),serverNow:at};}fail('MISSING','파티가 종료되었거나 존재하지 않습니다.',404);}
   const status=phase(r,at),idx=r.members.findIndex(m=>m.id===uid),me=r.members[idx];
@@ -246,7 +251,7 @@ async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
    if(status!=='LOBBY')fail('CLOSED','모집이 종료됐습니다.');
    if(!me){
     if(r.members.length!==1)fail('FULL','두 명이 모두 입장했습니다.');
-    if(!cow&&r.paying&&user.role!=='OWNER'){if(pointer.party){if(pointer.party.current<1)fail('COOLDOWN','파티 행동력이 부족합니다.');}else requireEntry(pointer.deadline,at,user.nickname);}
+    if(!expedition&&r.paying&&user.role!=='OWNER'){if(pointer.party){if(pointer.party.current<1)fail('COOLDOWN','파티 행동력이 부족합니다.');}else requireEntry(pointer.deadline,at,user.nickname);}
     r.members.push(emptyMember(user));
    }
    else if(pointer.ptr===id)return present(env,r,user,at);
@@ -287,10 +292,14 @@ async function change({action,b,env,user,deps,policy,policyRaw,citadel}){
      const confirmedAt=now();
      if(confirmedAt>=r.expiresAt)fail('LOADING','전장 준비 시간이 종료됐습니다. 행동력은 차감되지 않습니다.');
      r.startsAt=confirmedAt+1200;
-     if(r.paying)out.push(...await paidEntryStatements(env,us,r.members,confirmedAt,r.startsAt+PARTY_ENTRY_INTERVAL_MS,deps,cow?r.hostId:null,id,entryVersions));
+     if(r.paying)out.push(...await paidEntryStatements(env,us,r.members,confirmedAt,r.startsAt+PARTY_ENTRY_INTERVAL_MS,deps,r,entryVersions));
      if(r.paying){
-      const blueprints=await Promise.all(us.map(()=>activeBlueprintDrop(env,drawBlueprintDrop('LEGION'),id)));
+      const blueprints=await Promise.all(us.map(()=>activeBlueprintDrop(env,drawBlueprintDrop(area===ECLIPSE_AREA?'LEGION_ECLIPSE':'LEGION'),id)));
       for(const [i,blueprint] of blueprints.entries())if(blueprint)r.members[i].blueprintDrop=blueprint;
+      if(expedition!==ECLIPSE_EXPEDITION){
+       const tickets=await Promise.all(us.map(()=>rollEclipseTicket(db)));
+       for(const [i,ticket] of tickets.entries())if(ticket)r.members[i].eclipseTicket=ticket;
+      }
      }
      r.phase='ACTIVE';
     }
@@ -380,14 +389,17 @@ export async function handleLegionCitadel({path,request,env,deps}){
   if(request.method==='GET'){
    if(action==='lobby'){
     const cowOpen=open&&policy.mode==='ON';
-    const [here,list,hideout,cowRooms,cowTickets]=await Promise.all([current(DB,user.id,env,at),open?rooms(DB,at):[],clanHideout(env,user.id),cowOpen?rooms(DB,at,{area:COW_AREA}):[],cowOpen?cowTicketCount(DB,user.id,'party'):0]);
+    const [here,list,hideout,cowRooms,eclipseRooms,ticketBalances]=await Promise.all([
+     current(DB,user.id,env,at),open?rooms(DB,at):[],clanHideout(env,user.id),
+     cowOpen?rooms(DB,at,{area:COW_AREA}):[],cowOpen?rooms(DB,at,{area:ECLIPSE_AREA}):[],
+     cowOpen?entryTicketBalances(DB,user.id,'party'):{cowTickets:0,eclipseTickets:0}]);
     const clanOpen=policy.mode==='ON'&&hideout.seasonOpen&&hideout.stage>=DOCKYARD.stage;
     const clanRooms=clanOpen?await rooms(DB,at,hideout):[];
     const state=here.r&&here.r.members.some(m=>m.id===Number(user.id))&&phase(here.r,at)!=='CANCELLED'?await resultState(here.r):null;
     const unlimited=user.role==='OWNER';
     const nextEntryAt=!unlimited&&policy.mode==='ON'?(here.party?(here.party.current>0?null:here.party.nextRechargeAt):entryDeadline(here.deadline)):null;
     const rechargeMs=here.party?.rechargeMs??legionRechargeMs(PARTY_ENTRY_INTERVAL_MS,at);
-    return reply({ok:true,partyEnergy:here.party,open,cowOpen,cowRooms,cowTickets,clanOpen,clanHideout:hideout,clanRooms,tiers:citadelTierMenu,state,rooms:list,test:policy.mode!=='ON',unlimited,serverNow:at,partyRechargeHours:rechargeMs/3600000,recoveryEvent:legionRecoveryEventAt(at),nextEntryAt:nextEntryAt>at?nextEntryAt:null});
+    return reply({ok:true,partyEnergy:here.party,open,cowOpen,cowRooms,eclipseOpen:cowOpen,eclipseRooms,...ticketBalances,clanOpen,clanHideout:hideout,clanRooms,tiers:citadelTierMenu,state,rooms:list,test:policy.mode!=='ON',unlimited,serverNow:at,partyRechargeHours:rechargeMs/3600000,recoveryEvent:legionRecoveryEventAt(at),nextEntryAt:nextEntryAt>at?nextEntryAt:null});
    }
    if(action==='options'){
      if(new URL(request.url).searchParams.get('area')===DOCKYARD.id){if(policy.mode!=='ON')fail('CLOSED','군단토벌 일시 중지',403);await requireClanHideout(env,user.id,DOCKYARD.stage);}
@@ -397,7 +409,7 @@ export async function handleLegionCitadel({path,request,env,deps}){
    const v=await raw(DB,roomKey(id));if(!v)fail('MISSING','종료된 파티입니다.',404);
    const r=JSON.parse(v),state=action==='state'?await resultState(r):await present(env,r,user,at);
    if(action!=='state'&&!['LOADING','ACTIVE'].includes(state.status))fail('EARLY','현재 재생할 전투가 없습니다.');
-   if(action==='state')return reply({ok:true,open:r.area===DOCKYARD.id?policy.mode==='ON':open,state});
+   if(action==='state')return reply({ok:true,open:r.area===DOCKYARD.id?policy.mode==='ON':open&&(!ticketExpedition(r.area)||policy.mode==='ON'),state});
    if(state.status==='LOADING'){requireReadyParty(r.members);if(r.area===DOCKYARD.id)await requireClanHideout(env,user.id,DOCKYARD.stage,r);else requireOpen(citadel.policy);}
    const part=Number(new URL(request.url).searchParams.get('part')||0);
    if(!Number.isInteger(part)||part<0||part>=r.parts)fail('PART','전투 구간을 확인하세요.',400);
@@ -407,6 +419,6 @@ export async function handleLegionCitadel({path,request,env,deps}){
   if(request.method!=='POST'||!Object.hasOwn(fields,action))fail('METHOD','지원하지 않는 요청입니다.',405);
   const b=await readJointBody(request,{fields:fields[action],maxBytes:2048});
   return reply({ok:true,open,state:await mutate(action,b)});
- }catch(err){const known=/^(CITADEL|HUNT_COW_TICKET|CLAN|MERCENARY|COOP_SELECTION|JOINT)_?/.test(err.code||'');if(!known)console.error('[legion citadel]',err.name,err.code||'storage');return reply({ok:false,code:known?err.code:'CITADEL_RETRY',error:known?err.message:'파티 정보를 저장하거나 읽지 못했습니다. 같은 화면에서 다시 시도하세요.'},known?(err.status||400):503);}
+ }catch(err){const known=/^(CITADEL|HUNT_COW_TICKET|HUNT_ECLIPSE_TICKET|CLAN|MERCENARY|COOP_SELECTION|JOINT)_?/.test(err.code||'');if(!known)console.error('[legion citadel]',err.name,err.code||'storage');return reply({ok:false,code:known?err.code:'CITADEL_RETRY',error:known?err.message:'파티 정보를 저장하거나 읽지 못했습니다. 같은 화면에서 다시 시도하세요.'},known?(err.status||400):503);}
 }
 

@@ -1,6 +1,7 @@
 import {additionalChallengerResources} from './_challenger_pve_resources.js';
 import {isChallengerResource,scaledStackQuantity} from '../shared/challenger-pve-rewards-v1.mjs';
-import {COW_AREA,COW_PARTY_CAP,COW_DROP_FACTOR} from '../shared/legion-cow-room.mjs';
+import {ECLIPSE_EXPEDITION,ticketExpedition} from '../shared/legion-ticket-expeditions.mjs';
+import {COW_AREA,COW_PARTY_CAP} from '../shared/legion-cow-room.mjs';
 import {prepareUnifiedDropGrant} from './_drop_pool.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {ascendantBossPercent,legionDropPercent,readRegionPolicy,regionAccess} from './_legion_regions.js';
@@ -148,7 +149,8 @@ async function activeCatalogRows(db,select,codes){
 }
 export async function citadelLoot(env,users,drops=defaultCitadelPolicy().drops,tier=FIRST_TIER,area=null){
  const cow=area===COW_AREA;
- const itemMultiplier=cow?CITADEL_ITEM_MULTIPLIER*COW_DROP_FACTOR:area===DOCKYARD.id?DOCKYARD.itemMultiplier:CITADEL_ITEM_MULTIPLIER;
+ const expedition=ticketExpedition(area);
+ const itemMultiplier=area===DOCKYARD.id?DOCKYARD.itemMultiplier:CITADEL_ITEM_MULTIPLIER*(expedition?.dropFactor??1);
  const configured=new Map(drops.supplies.map(v=>[v.code,v]));
  const codes=[...new Set([...configured.keys(),POLISH_ITEM_CODE])];
  const [inventory,region,bonuses,miracle]=await Promise.all([
@@ -189,8 +191,8 @@ export async function citadelLoot(env,users,drops=defaultCitadelPolicy().drops,t
   const uniqueBase=tier10?ascendantBossPercent(tier10.expectedRuns,miracle,uniqueBonus)*uniqueScale:0;
   const {revision,cap,referenceUnits,multiplier}=createLegionCoins('coast','calamity',{bonusPercent:coinPercent});
   return {...parties[i],...(resourceMultiplier?{resourceMultiplier,challengerResourceCodes}:{}),itemMultiplier,supplyDropMultiplier:miracle===100?2:1,rates:{normalPercent,elitePercent,bossPercent,bossMultiplier},
-   calamity:regions.length?calamityPartyDrops(regions,calamity,ascendant,gear,material(stoneRow),(base,item)=>legionDropPercent(base,miracle,dropPercent+(item?.type==='EQUIPMENT'?(hideout?.mercenaryEquipmentPercent||0):0)),itemMultiplier,tuningParts):null,
-   unique:uniquePools.map(row=>({pieces:row.seats[i],percent:Math.min(100,uniqueBase/row.divisor*(cow?COW_DROP_FACTOR:area===DOCKYARD.id?DOCKYARD.itemMultiplier:1))})),
+   calamity:regions.length?calamityPartyDrops(regions,calamity,ascendant,gear,material(stoneRow),(base,item)=>legionDropPercent(base,miracle,dropPercent+(item?.type==='EQUIPMENT'?(hideout?.mercenaryEquipmentPercent||0):0)),itemMultiplier,tuningParts,expedition===ECLIPSE_EXPEDITION?expedition.dropFactor:1):null,
+   unique:uniquePools.map(row=>({pieces:row.seats[i],percent:Math.min(100,uniqueBase/row.divisor*(area===DOCKYARD.id?DOCKYARD.itemMultiplier:expedition?.dropFactor??1))})),
    coins:{revision,cap:cow?COW_PARTY_CAP:cap,referenceUnits,multiplier,huntDurationMs:regionalDifficulty('calamity').huntDurationMs,partyMultiplier:cow?1:CITADEL_COIN_MULTIPLIER*(resourceMultiplier??1)}};
  });
 }

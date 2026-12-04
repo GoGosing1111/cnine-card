@@ -1,13 +1,13 @@
 {
   "date": "2026-09-26",
   "engineBase": "0d67ae862a1f9763605ad7323e889acf5d51ad41",
-  "sourceRevision": "0eee3bd0875307c3e2ce188b13e4eeee001a99a5",
+  "sourceRevision": "843731c1a4d8792b810c796e1c57b72d6d282be7",
   "pixi": "8.20.0",
   "gsap": "3.13.0",
-  "serverHash": "86959f7a09e27fd8ea766c4d2102be3542c03661dc1f942f3e0f389781db96f7",
-  "engineHash": "73ec2390ddde65071e13783fb7fec63798a6fbd3c900893d0e8777085bc91b4c",
+  "serverHash": "3f55de849ee7bd04738792374ff8cd795270c70b2cb03fecd294208f5f0a6e2a",
+  "engineHash": "c973fb13acd3195c3dd35031cd2e5ab3067dfbe8299d23e6b4340f331dfcd1e8",
   "playbackHash": "48f5df78be7787763348be8c76cb2501371d9664a894ed210b03ebe3a9c54e3b",
-  "bundleHash": "a2daf27b194df161867e386b9643a67349c01000a4ad1d29cddce741b45bbd4e",
+  "bundleHash": "b543ac787de640c739bc3ac14648671fcd2292d7be026b3fa34469f54173a574",
   "commonInputs": [
     "preview/project-v-v3/source/battle/mercenary-advancement/catalog.mjs",
     "preview/project-v-v3/source/battle/mercenary-advancement/AdvancementEffects.mjs",

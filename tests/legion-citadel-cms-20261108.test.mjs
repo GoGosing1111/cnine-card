@@ -110,7 +110,7 @@ test('public Citadel requires a boss kill and survival, with escalating pressure
  }
  const gate=buildCitadelBattle(veteran,5,'gate'),keep=buildCitadelBattle(veteran,5,'keep');
  assert.ok(gate.won&&keep.won);assert.ok(keep.kills.find(k=>k[1]===2)[0]>gate.kills.find(k=>k[1]===2)[0]);
- const timeout=buildCitadelBattle(veteran,5,'throne');
+ const timeout=buildCitadelBattle(veteranCitadelSquads({gear:10000000}),5,'throne');
  assert.equal(timeout.duration,420000);assert.equal(timeout.won,false);assert.equal(timeout.reason,'BOSS_SURVIVED');
  const clear=buildCitadelBattle(veteranCitadelSquads({gear:24000000}),5,'throne');
  assert.ok(clear.won);assert.equal(clear.duration,420000);assert.ok(clear.kills.some(k=>k[1]===2));
