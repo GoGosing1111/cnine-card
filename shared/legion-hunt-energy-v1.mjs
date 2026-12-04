@@ -11,8 +11,9 @@ const november29Event=Object.freeze({
 });
 export const LEGION_RECOVERY_EVENT=Object.freeze({
   startsAt:Date.parse('2026-12-02T13:10:00+09:00'),
-  endsAt:Date.parse('2026-12-04T18:00:00+09:00'),
-  label:'회복시간 50% 단축 · 12월 4일 오후 6시까지'
+  endsAt:Date.parse('2026-12-10T00:00:00+09:00'),
+  label:'회복시간 50% 단축 · 12월 9일 23:59까지',
+  poster:'/assets/ui/legion-regions-v1/recovery-event-20261209.webp'
 });
 // Chronological, non-overlapping windows. Stored progress can span the gap.
 const recoveryEvents=[november25Event,november29Event,LEGION_RECOVERY_EVENT];

@@ -3,7 +3,7 @@ import {JOKSIN_CODE,JOKSIN_EVENT,JOKSIN_IMPACT_EVENT} from '../shared/mercenary-
 import {ODIN_CODE,ODIN_EVENT,ODIN_IMPACT_EVENT} from '../shared/mercenary-odin-v1.mjs';
 import {SERKA_CODE,SERKA_EVENT,SERKA_IMPACT_EVENT} from '../shared/mercenary-serka-v1.mjs';
 import {mountLightVehicleSupport} from './legion-citadel-vehicle-fx.mjs';
-import {legionDurationLabel} from '../shared/legion-hunt-energy-v1.mjs?v=20261204-wall-clock';
+import {legionDurationLabel} from '../shared/legion-hunt-energy-v1.mjs?v=20261209-recovery';
 import {portraitSheets} from './legion-party-portrait-sheets-v1.mjs?v=20261126';
 import {SAINT_CODE,SAINT_EVENT,SAINT_FIELD_RATE,SAINT_IMPACT_EVENT} from '../shared/mercenary-lightning-saint-v1.mjs?v=hatsu-field-20261126';
 import {ECLIPSE_AREA,ECLIPSE_REGION,ECLIPSE_TICKET_ONE_IN_PER_KIND,ticketExpedition} from '../shared/legion-ticket-expeditions.mjs';
