@@ -205,7 +205,7 @@ export function applyMercenaryCombatLink(teams,{regularCardsPerOwner=5}={}){
   const link=actor.mercenaryLink;
   if(actor.battleMode!=='PVP'||link.primeZeroGeneralJokPriority)continue;
   const policy=isAwakenedPrime(actor)?AWAKENED_PRIME_COMBAT.pvp:isJoksin(actor)?JOKSIN_COMBAT.pvp:
-   isOdin(actor)||isLightningSaint(actor)?SAINT_COMBAT.pvp:isJinJokro(actor)?JIN_JOKRO_PVP:
+   isOdin(actor)||isLightningSaint(actor)?SAINT_COMBAT.pvp:isSerka(actor)?SERKA_COMBAT.pvp:isJinJokro(actor)?JIN_JOKRO_PVP:
    isRyujin(actor)?RYUJIN_PVP:isHeliosKing(actor)?HELIOS_KING_PVP:
    isPrimeFamily(actor)||isZero(actor)||isHeukmu(actor)?PRIME_ZERO_PVP:null;
   if(!policy)continue;

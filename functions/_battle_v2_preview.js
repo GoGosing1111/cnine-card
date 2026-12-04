@@ -2,7 +2,7 @@ import {AWAKENED_PRIME_COMBAT,isAwakenedPrime,primeFamilyActionCredit} from '../
 import {isJoksin,JOKSIN_COMBAT,joksinActionCredit} from '../shared/mercenary-joksin-v1.mjs';
 import {isOdin,odinActionCredit} from '../shared/mercenary-odin-v1.mjs';
 import {RANKS as accountRanks} from '../shared/account-ranks-v1.mjs';
-import {serkaActionCredit} from '../shared/mercenary-serka-v1.mjs';
+import {isSerka,SERKA_COMBAT,serkaActionCredit} from '../shared/mercenary-serka-v1.mjs';
 import {HIDEOUT_DEFENSES,HIDEOUT_TURRET_COMBAT} from '../shared/hideout-defense-v1.mjs';
 import {isLightningSaint,SAINT_COMBAT,saintActionCredit} from '../shared/mercenary-lightning-saint-v1.mjs';
 import { mercenaryVehicleSupport } from '../shared/mercenary-vehicle-support-v1.mjs';
@@ -668,6 +668,7 @@ function applyCanonicalDamage(target, incoming, options = {}) {
   if(isAwakenedPrime(target))incoming=Math.floor(Math.max(0,incoming)*AWAKENED_PRIME_COMBAT.damageTakenScale);
   if(isJoksin(target))incoming=Math.floor(Math.max(0,incoming)*JOKSIN_COMBAT.damageTakenScale);
   if(isOdin(target)||isLightningSaint(target))incoming=Math.floor(Math.max(0,incoming)*SAINT_COMBAT.damageTakenScale);
+  if(isSerka(target))incoming=Math.floor(Math.max(0,incoming)*SERKA_COMBAT.damageTakenScale);
   incoming = ryujinIncomingDamage(target,incoming);
   incoming = heliosKingIncomingDamage(target,incoming);
   incoming = heukmuIncomingDamage(target,incoming,options.apocalypseSource||options.actor);

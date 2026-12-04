@@ -1,4 +1,5 @@
 import {RYUJIN_COMBAT} from './mercenary-ryujin-v1.mjs';
+import {PRIME_ZERO_PVP} from './mercenary-zero-v1.mjs';
 
 export const SERKA_CODE='V-956';
 export const SERKA_EVENT='MERCENARY_SERKA_VOLLEY';
@@ -11,7 +12,8 @@ export const SERKA_COMBAT=Object.freeze({
   speedReferencePower:RYUJIN_COMBAT.speedReferencePower,speedScale:RYUJIN_COMBAT.speedScale*scale,actionCredit:RYUJIN_COMBAT.actionCredit*scale,
   link:Object.freeze({attackPercent:RYUJIN_COMBAT.link.attackPercent*scale,hpPercent:RYUJIN_COMBAT.link.hpPercent*scale,
     shieldPercent:(RYUJIN_COMBAT.link.shieldPercent+60)*scale-60}),
-  basicDamageScale:RYUJIN_COMBAT.basicDamageScale,basicCapScale:RYUJIN_COMBAT.basicCapScale*scale
+  basicDamageScale:RYUJIN_COMBAT.basicDamageScale,basicCapScale:RYUJIN_COMBAT.basicCapScale*scale,
+  damageTakenScale:.20,pvp:PRIME_ZERO_PVP,pveFullDamageTargets:2
 });
 export const isSerka=actor=>actor?.isMercenary===true&&(actor.code||actor.cardId)===SERKA_CODE;
 export const serkaActionCredit=actors=>actors.some(a=>isSerka(a)&&a.alive!==false&&a.hp>0)?SERKA_COMBAT.actionCredit:1;
@@ -36,6 +38,8 @@ export const SERKA_SKILLS=Object.freeze([
   id,key,name,target,mechanic:SERKA_MECHANIC,role:'MARKSMAN',ready:true,durationMs,contactsMs:Object.freeze(contactsMs),
   targetRule:target==='ALL_ENEMIES'?'all':'single',balance:Object.freeze({damageRatio,cooldownTurns:2,cost:10})
 })));
+const areaTargets=SERKA_COMBAT.pveFullDamageTargets;
+const areaDescription=`PvE 광역 사격은 적 ${areaTargets}명까지 각각 전체 피해를 주며, 더 많으면 ${areaTargets}명분을 나눕니다. PvP 광역 사격은 1명분을 나눕니다.`;
 const root='assets/ui/project-v/mercenaries/serka-20261129/';
 export const SERKA_ART=Object.freeze({
   code:SERKA_CODE,name:'세르카',title:'',titleStatus:'DEFERRED_BY_USER',rank:'SSS',edition:'LIMITED',role:'MARKSMAN',position:'REAR',
@@ -44,13 +48,13 @@ export const SERKA_ART=Object.freeze({
   artWindow:{left:5.957,top:5.794,width:88.086,height:88.086},accent:'#ffd394',basePower,artOnly:false,
   releaseStatus:'BATTLE_RELEASED_ACQUISITION_LOCKED',acquisition:'LOCKED',acquisitionEnabled:false,packAcquisitionEnabled:false,
   craftAcquisitionEnabled:false,deploymentEnabled:true,skills:SERKA_SKILLS,
-  combatLinkDescription:'쌍리볼버로 단일 사격 7종과 광역 사격 7종을 순환합니다. 광역 사격은 생존한 적에게 총 피해를 나눕니다.'
+  combatLinkDescription:`쌍리볼버로 단일 사격 7종과 광역 사격 7종을 순환합니다. 기본 피격 피해를 ${Math.round((1-SERKA_COMBAT.damageTakenScale)*100)}% 줄입니다. PvP에서는 공격력이 ${SERKA_COMBAT.pvp.attackScale}배, 최대 체력과 시작 방벽이 ${SERKA_COMBAT.pvp.durabilityScale}배입니다. ${areaDescription}`
 });
 export function serkaDeploymentSnapshot(){
   return {...SERKA_ART,actorKind:'MERCENARY',level:1,statMode:'RANK_FIXED',attackStyle:'RANGED',
-    skills:structuredClone(SERKA_SKILLS),pendingSkillIds:[],deploymentVersion:'serka-20261129-v1'};
+    skills:structuredClone(SERKA_SKILLS),pendingSkillIds:[],deploymentVersion:'serka-20261205-v2'};
 }
 export const serkaCodexSkills=()=>SERKA_SKILLS.map(s=>({...s,target:s.targetRule==='all'?'적 전체':'적 1명',
-  effect:`총 ${s.contactsMs.length}타. PvE 계수 ${s.balance.damageRatio*100}%, PvP 계수 ${Math.round(s.balance.damageRatio*SERKA_PVP_RATIO*100)}%.`,
+  effect:`총 ${s.contactsMs.length}타. PvE 계수 ${s.balance.damageRatio*100}%, PvP 계수 ${Math.round(s.balance.damageRatio*SERKA_PVP_RATIO*100)}%.${s.targetRule==='all'?' '+areaDescription:''}`,
   trigger:'에너지 10 · 스킬 공통 재사용 2행동',bossRule:'보스 포함',counterplay:'방어·회피·보호막 적용',procRule:'탄착 시점마다 피해를 한 번씩 적용합니다.'
 }));

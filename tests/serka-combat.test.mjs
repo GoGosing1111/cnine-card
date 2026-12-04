@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {SERKA_CODE,SERKA_ART,SERKA_EVENT,SERKA_SKILLS,SERKA_PVP_RATIO} from '../shared/mercenary-serka-v1.mjs';
+import {applyMercenaryCombatLink,mercenaryEffectiveAttack} from '../shared/mercenary-combat-link-v2103.mjs';
 import {resolveSerka} from '../functions/_mercenary_lightning_saint.js';
 import {mercenaryCodexDocument} from '../functions/_mercenary_codex.js';
 import {MERCENARY_CMS_SEED} from '../functions/_mercenary_cms_seed.js';
@@ -11,13 +12,15 @@ import {mercenaryAccountState,saveMercenaryLoadout,loadMercenaryBattleSnapshot} 
 import {buildFighter,createPveBattleV2,createPvpBattleV2} from '../functions/_battle_v2_preview.js';
 import {buildMercenaryFighter,mercenaryCombat} from '../functions/_mercenary_combat.js';
 import {mercenaryAcquisitionEnabled} from '../shared/mercenary-acquisition-release-v1.mjs';
-import {cards,fighter,snapshot} from './helpers/helios-king-balance-20261106.mjs';
+import {cards,fighter,snapshot,team} from './helpers/helios-king-balance-20261106.mjs';
 
 test('the public card, owned card, loadout and existing battle snapshots show only the approved name and power',async t=>{
   const doc=validateCatalog(mercenaryCodexDocument({payload_json:JSON.stringify(MERCENARY_CMS_SEED.document),revision:1}));
   const card=doc.cards.find(c=>c.code===SERKA_CODE);
   assert.deepEqual([card.name,card.title,card.rank,card.edition,card.basePower,card.skills.length],['세르카','','SSS','LIMITED',3250000,14]);
   assert.equal(card.skills.filter(s=>s.target==='적 전체').length,7);
+  assert.match(card.combatLinkDescription,/피격 피해를 80%/);
+  assert(card.skills.filter(s=>s.target==='적 전체').every(s=>s.effect.includes('2명분')&&s.effect.includes('PvP 광역 사격은 1명분')));
   assert.equal(mercenaryAcquisitionEnabled(card.code,{}),false);
   for(const path of [card.sourceArt,card.thumbnailArt,card.battleSprite])assert.equal(readFileSync(path).toString('ascii',8,12),'WEBP');
   const db=await mercenaryFixture(t,{postgres:true});
@@ -63,8 +66,49 @@ test('PvE and PvP use ranged resolution per bullet, split area budgets, apply sh
       assert.deepEqual(beats.map(b=>b.atMs),def.contactsMs);assert(e.hits.find(h=>h.targetId==='dodge').dodge);
       assert.equal(e.hits.find(h=>h.targetId==='dodge').targetShieldAfter,25);
     }
-    assert(Math.abs(rolls[0]*def.contactsMs.length*(def.targetRule==='all'?3:1)-def.balance.damageRatio*(mode==='PVP'?SERKA_PVP_RATIO:1))<.00001);
+    const targetCount=def.targetRule==='all'?3:1;
+    const castRatio=mode==='PVP'?SERKA_PVP_RATIO:Math.min(2,targetCount);
+    assert(Math.abs(rolls[0]*def.contactsMs.length*targetCount-def.balance.damageRatio*castRatio)<.00001);
     assert.deepEqual(resolveSerka({...args,actor:{...actor,silenced:true}}),[]);
+  }
+});
+test('single targets keep the full volley and large PvE waves share two targets worth of damage',()=>{
+  const skill=SERKA_SKILLS.find(s=>s.targetRule==='all');
+  for(const count of [1,2,12]){
+    const targets=Array.from({length:count},(_,i)=>({id:'B:'+i,side:'B',hp:1e8,alive:true}));
+    const perTarget=new Map();
+    resolveSerka({actor:fighter(SERKA_CODE),skill,targets,hit:(_actor,target,ratio)=>{
+      perTarget.set(target.id,(perTarget.get(target.id)||0)+ratio);
+      return {damage:1};
+    },damage:()=>({hpDamage:1,absorbed:0}),knockout(){},emit(){}});
+    assert.equal(perTarget.size,count);
+    const expected=skill.balance.damageRatio*Math.min(count,2)/count;
+    for(const received of perTarget.values())assert(Math.abs(received-expected)<1e-8);
+  }
+});
+test('matched PvP builds place Serka between the 3M and 3.5M mercenaries',()=>{
+  const prime='V-975',heliosKing='V-966';
+  for(const [level,gear,power] of [[1,0,2e7],[21,1e8,2e9]]){
+    const stats=[prime,SERKA_CODE,heliosKing].map(code=>{
+      const own=team(code,'A','PVP',level,gear,power),enemy=team(prime,'B','PVP',level,gear,power);
+      applyMercenaryCombatLink([own,enemy]);
+      const actor=own.at(-1),values=()=>[mercenaryEffectiveAttack(actor),actor.maxHp,actor.shield];
+      const entry=values();
+      applyMercenaryCombatLink([own,enemy]);
+      assert.deepEqual(values(),entry);
+      return entry;
+    });
+    for(const [i,value] of stats[1].entries())assert(value>stats[0][i]&&value<stats[2][i]);
+    for(const opponent of [prime,heliosKing]){
+      let wins=0;
+      for(const seed of [77,7996,15915,23834,31753,39672])for(const side of ['A','B']){
+        const serka=snapshot(SERKA_CODE,level,'PVP',gear),rival=snapshot(opponent,level,'PVP',gear);
+        const {result}=createPvpBattleV2({attackerCards:cards(power),defenderCards:cards(power),seed,
+          attackerMercenary:side==='A'?serka:rival,defenderMercenary:side==='B'?serka:rival});
+        if(result.winner===side)wins++;
+      }
+      assert(opponent===prime?wins>6:wins<6,level+'/'+opponent+'/'+wins);
+    }
   }
 });
 test('regular rotations and both production battle simulators emit replayable Serka skills',()=>{
