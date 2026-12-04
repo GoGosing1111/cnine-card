@@ -81,6 +81,11 @@ test('CNINE VIP is shared by the public card and honor service, accepts dealer i
   await f.pg.query("INSERT INTO avatar_catalog_v1 VALUES($1,'딜러 남수댕','/dealer.webp',0,0)",[codes[3]]);
   f.sql.length=0;const result=await f.call(),vip=trophy(result,'CNINE_VIP'),honors=await readTrophyHonors({DB:f.db},2);assert.equal(result.status,200);assert.deepEqual([vip.count,vip.progress,vip.goal,vip.owned],[1,4,4,true]);assert.equal(vip.name,'씨나인 VIP');assert.equal(vip.art,'/assets/ui/player-card/cnine-vip-20261118/cnine-vip-v2.webp');assert.equal(honors.CNINE_VIP.count,1);assert(f.sql.every(sql=>/^\s*(SELECT|WITH|BEGIN|COMMIT)\b/i.test(sql)));assert.equal(trophy(await f.call('userId=3'),'CNINE_VIP').owned,false);
   await f.pg.query("UPDATE avatar_user_ownership_v1 SET expires_at='2000-01-01' WHERE user_id=2 AND avatar_code=$1",[codes[3]]);assert.equal(trophy(await f.call(),'CNINE_VIP').owned,false);
+  await f.pg.query("INSERT INTO avatar_user_ownership_v1 VALUES(2,'SANTA_DIIM',NULL)");
+  const withDiim=trophy(await f.call(),'CNINE_VIP');
+  assert.deepEqual([withDiim.owned,withDiim.progress,withDiim.goal],[true,4,4]);
+  assert.match(withDiim.rule,/산타걸 디임/);
+  assert.equal((await readTrophyHonors({DB:f.db},2)).CNINE_VIP.count,1);
  }finally{await f.close();}
 });
 

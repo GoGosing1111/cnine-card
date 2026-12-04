@@ -1,4 +1,4 @@
-import {validateTrophyBonuses} from '../shared/trophy-bonuses-v1.mjs?v=20261204-nox-hell';
+import {validateTrophyBonuses} from '../shared/trophy-bonuses-v1.mjs?v=20261204-vip-diim';
 import {REWARD_BONUS_LABELS,REWARD_BONUS_HELP} from '../shared/collection-bonuses-v1.mjs?v=20261014-reward1';
 import {jointAdminRequest} from '../js/joint-account-transport.mjs';
 

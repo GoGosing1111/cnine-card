@@ -1,4 +1,4 @@
-import { TROPHY_CATALOG, WORLD_RAID_CLEAR_GOAL } from '../../js/player-card-model-v2052.js?v=20261204-nox-hell';
+import { TROPHY_CATALOG, WORLD_RAID_CLEAR_GOAL } from '../../js/player-card-model-v2052.js?v=20261204-vip-diim';
 const trophyData = {
   NOX_HELL_CLEAR_3: { progress: 3, goal: 3 },
   NOX_CLEAR_30: { progress: 30, goal: 30 },
