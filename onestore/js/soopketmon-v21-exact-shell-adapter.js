@@ -87,7 +87,7 @@
     collection: Object.freeze({ title: '카드·용병·펫', routes: Object.freeze(['dex', 'mercenaryDex', 'petDex', 'upgrade', 'evolution', 'iconfusion', 'magic']) }),
     pve: Object.freeze({ title: '모험 · PVE', routes: Object.freeze(['battle', 'deck', 'hunt', 'defense', 'coop', 'legion', 'citadel', 'raid', 'escort', 'seal', 'tower', 'scrapyard', 'masterStarMine']) }),
     pvp: Object.freeze({ title: '대전 · PVP', routes: Object.freeze(['pvp', 'classicColosseum', 'duo', 'rank', 'clanWar', 'clanFaction', 'clan', 'territory', 'hideoutPlunder']) }),
-    equipment: Object.freeze({ title: '장비·칭호·차고', routes: Object.freeze(['character', 'avatar']) }),
+    equipment: Object.freeze({ title: '장비·칭호·차고', routes: Object.freeze(['character', 'avatar', 'levelRanking']) }),
     crafting: Object.freeze({ title: '제작소', routes: Object.freeze(['vehicle', 'fusion', 'alchemy']) }),
     rewards: Object.freeze({ title: '보상', routes: Object.freeze(['hideout', 'season', 'attendance', 'dailyquest', 'comeback', 'messages', 'mineral']) }),
     market: Object.freeze({ title: '경매장', routes: Object.freeze(['auction']) }),
@@ -129,6 +129,7 @@
     duo: Object.freeze({ title: '랭크 듀오', group: 'pvp', icon: 'clan' }),
     classicColosseum: Object.freeze({ title: '클래식 멸망전', group: 'pvp', icon: 'swords' }),
     rank: Object.freeze({ title: '시즌 랭킹', group: 'pvp', icon: 'rank', home: Object.freeze({ title: 'PVP·경쟁', meta: '랭크전 · 시즌 랭킹', group: 'pvp' }) }),
+    levelRanking: Object.freeze({ title: '레벨 랭킹', group: 'equipment', icon: 'rank' }),
     clan: Object.freeze({ title: '클랜', group: 'pvp', icon: 'clan' }),
     clanWar: Object.freeze({ title: '클랜전', group: 'pvp', icon: 'swords' }),
     clanFaction: Object.freeze({ title: '세력전', group: 'pvp', icon: 'clan' }),
@@ -429,6 +430,7 @@
 
   function inferNativeRoute(requested, screen) {
     const signatures = [
+      ['levelRanking', 'rc-level-ranking'],
       ['clan', '#clanRoot, .clan-shell'], ['pvp', '#pvpContent, .pvp-cover'], ['battle', '#pveHuntView, #pveRaidView'],
       ['dex', '#dexSections, .dex-cover'], ['upgrade', '#bulkEnhancementRoot, .bulk-enhancement-root'], ['evolution', '#evolutionRoot, .evolution-system'],
       ['magic', '#magicSystemRoot, .magic-lab-hero'], ['character', '#characterSystemRoot, .character-system-root-v1249'], ['avatar', '#avatarShopV1, .avatar-shop-v1-root'], ['alchemy', '#alchemyLiveV1, .alchemy-v1-root'],

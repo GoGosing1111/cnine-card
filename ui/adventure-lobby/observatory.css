@@ -116,6 +116,5 @@
 @media(min-width:380px) and (max-width:760px){.menu-category-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-height:520px){.menu-dialog[open]{display:block;overflow-y:auto}.menu-dialog-head{position:sticky;top:0}.menu-dialog-toolbar{position:sticky;top:0;z-index:2}.menu-category-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}.menu-content{overflow:visible}}
 
-.quick-actions.command-shortcuts{grid-template-columns:repeat(6,minmax(0,1fr))}
-.command-shortcuts>.metal-button{grid-column:span 2;min-width:0}
-.command-shortcuts>.quick-action-wide{grid-column:span 3}
+.quick-actions.command-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.command-shortcuts>.metal-button{min-width:0}

@@ -105,3 +105,106 @@ let mutationRefresh;
 addEventListener('cnine:account-mutation',()=>{clearTimeout(mutationRefresh);mutationRefresh=setTimeout(async()=>{if(flight)await flight;await refresh();},300);});
 addEventListener('pagehide',()=>observer.disconnect());
 addEventListener('pageshow',()=>{observer.observe(document.body,{subtree:true,childList:true});mount();});
+
+const rankingNumber = new Intl.NumberFormat('ko-KR', {maximumFractionDigits:3});
+
+function rankingRow(entry) {
+  const rank = rankForLevel(entry.level);
+  const insignia = rankIconUrl(rank.code, 96, rank.index >= 15);
+  const place = rankingNumber.format(entry.place);
+  const xp = entry.maxed ? '최고 레벨' : rankingNumber.format(entry.experience);
+  return `<tr class="${entry.isMe ? 'lr-mine' : ''}" data-place="${Number(entry.place)}"${entry.isMe ? ' tabindex="-1"' : ''}>
+    <td class="lr-place">${place}</td>
+    <th scope="row"><div class="lr-player"><img src="${insignia}" width="42" height="42" alt="" loading="lazy">
+      <div><strong>${esc(entry.nickname)}${entry.isMe ? '<small class="lr-me-mark">나</small>' : ''}</strong><span>${esc(rank.name)}</span></div></div></th>
+    <td class="lr-level">${rankingNumber.format(entry.level)}</td><td class="lr-exp">${xp}</td></tr>`;
+}
+
+class AccountLevelRanking extends HTMLElement {
+  connectedCallback() {
+    if (this.ready) return;
+    this.ready = true;
+    this.innerHTML = `<section class="lr-board" aria-labelledby="lr-title">
+      <header class="lr-mast"><div class="lr-intro">
+        <div class="lr-symbol" aria-hidden="true">${window.SoopTacticalIcons?.html('rank') || ''}</div>
+        <div><h1 id="lr-title">레벨 랭킹</h1><p>같은 레벨은 경험치순, 경험치까지 같으면 공동 순위입니다.</p></div></div>
+        <button type="button" class="lr-personal" data-where hidden><span>내 순위</span><strong></strong><span class="lr-locate">목록에서 보기</span></button>
+      </header>
+      <div class="lr-section"><div class="lr-tools"><h2>전체 순위 <span data-count></span></h2>
+        <nav class="lr-pager" aria-label="순위 페이지"><button type="button" data-prev disabled>이전</button>
+          <span data-page>–</span><button type="button" data-next disabled>다음</button></nav></div>
+        <p class="lr-status" role="status" aria-live="polite"></p>
+        <button type="button" class="lr-retry" hidden>다시 불러오기</button>
+        <table class="lr-table" aria-label="레벨별 플레이어 순위"><thead><tr><th scope="col">순위</th><th scope="col">플레이어</th><th scope="col">레벨</th><th scope="col">현재 경험치</th></tr></thead>
+          <tbody></tbody></table></div></section>`;
+    this.onclick = event => {
+      const button = event.target.closest('button');
+      if (!button || button.disabled) return;
+      if (button.hasAttribute('data-prev')) void this.load(this.data.page - 1);
+      if (button.hasAttribute('data-next')) void this.load(this.data.page + 1);
+      if (button.classList.contains('lr-retry')) void this.load(this.requested);
+      if (button.hasAttribute('data-where')) {
+        if (this.data.me.page === this.data.page) this.focusMine();
+        else void this.load('me', true);
+      }
+    };
+    void this.load(1);
+  }
+  disconnectedCallback() {
+    // The shell reparents an already-mounted route into its navigation chrome.
+    queueMicrotask(() => {
+      if (this.isConnected) return;
+      this.inflight?.abort();
+      this.ready = false;
+    });
+  }
+  focusMine() {
+    const row = this.querySelector('.lr-mine');
+    if (row) {
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'center',behavior:'instant'});
+    }
+  }
+  async load(page, locate = false) {
+    this.inflight?.abort();
+    const controller = new AbortController();
+    this.inflight = controller;
+    this.requested = page;
+    const table = this.querySelector('table'), status = this.querySelector('[role=status]');
+    const prev = this.querySelector('[data-prev]'), next = this.querySelector('[data-next]');
+    const mine = this.querySelector('[data-where]'), retry = this.querySelector('.lr-retry');
+    prev.disabled = next.disabled = mine.disabled = true;
+    retry.hidden = true;
+    table.setAttribute('aria-busy','true');
+    status.classList.remove('lr-sr-only');
+    status.textContent = '순위를 불러오는 중입니다.';
+    try {
+      const data = await request('account-rank/ranking?page=' + page, {signal:controller.signal,timeoutMs:15000});
+      if (controller.signal.aborted || !this.isConnected) return;
+      this.data = data;
+      this.querySelector('[data-count]').textContent = rankingNumber.format(data.total) + '명';
+      this.querySelector('[data-page]').textContent = data.page + ' / ' + data.pages;
+      table.tBodies[0].innerHTML = data.entries.map(rankingRow).join('');
+      mine.hidden = !data.me;
+      if (data.me) mine.querySelector('strong').textContent = rankingNumber.format(data.me.place) + '위';
+      mine.disabled = !data.me;
+      prev.disabled = data.page <= 1;
+      next.disabled = data.page >= data.pages;
+      status.textContent = data.entries.length ? data.page + '페이지 순위를 표시했습니다.' : '표시할 플레이어가 없습니다.';
+      status.classList.toggle('lr-sr-only', data.entries.length > 0);
+      if (locate) this.focusMine();
+    } catch (error) {
+      if (controller.signal.aborted || !this.isConnected) return;
+      status.textContent = '순위를 불러오지 못했습니다. 다시 시도해 주세요.';
+      retry.hidden = false;
+      if (this.data) {
+        prev.disabled = this.data.page <= 1;
+        next.disabled = this.data.page >= this.data.pages;
+        mine.disabled = !this.data.me;
+      }
+    } finally {
+      if (this.inflight === controller) table.setAttribute('aria-busy','false');
+    }
+  }
+}
+if (!customElements.get('rc-level-ranking')) customElements.define('rc-level-ranking', AccountLevelRanking);

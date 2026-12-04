@@ -56,6 +56,41 @@ export async function readAccountRank(env,userId){
   const row=await env.DB.prepare(`SELECT total_ticks FROM ${PROGRESS} WHERE user_id=?`).bind(userId).first();
   return publicAccountRank(row?.total_ticks);
 }
+
+const LEVEL_RANKING_PAGE_SIZE = 30;
+async function levelRanking(env, viewerId, page) {
+  await ensureAccountRank(env);
+  // The level curve is monotonic. Raw ticks order both level and progress
+  // without rounding fractional EXP. The id only stabilizes pagination of ties.
+  const {results} = await env.DB.prepare(`WITH eligible AS (
+      SELECT u.id,u.nickname,COALESCE(p.total_ticks,0) AS ticks
+      FROM users u LEFT JOIN account_rank_progress_v1 p ON p.user_id=u.id
+      WHERE u.status='ACTIVE' AND (u.banned_until IS NULL OR u.banned_until<=CURRENT_TIMESTAMP)
+    ), ranked AS (
+      SELECT id,nickname,ticks,RANK() OVER (ORDER BY ticks DESC) AS place,
+        ROW_NUMBER() OVER (ORDER BY ticks DESC,id) AS position,COUNT(*) OVER () AS population FROM eligible
+    ), pages AS (
+      SELECT ranked.*,1+(position-1)/${LEVEL_RANKING_PAGE_SIZE} AS page_no,
+        1+(population-1)/${LEVEL_RANKING_PAGE_SIZE} AS last_page FROM ranked
+    ), target AS (
+      SELECT CASE WHEN ?=0 THEN COALESCE((SELECT page_no FROM pages WHERE id=?),1) ELSE CAST(? AS INTEGER) END AS wanted
+    ) SELECT id,nickname,ticks,place,population,page_no FROM pages CROSS JOIN target
+      WHERE page_no=wanted OR (last_page<wanted AND page_no=last_page) OR id=?
+      ORDER BY position`).bind(page,viewerId,page,viewerId).all();
+  const total = Number(results[0]?.population || 0);
+  const pages = Math.max(1, Math.ceil(total / LEVEL_RANKING_PAGE_SIZE));
+  const currentPage = page === 0 ? Number(results.find(row => String(row.id)===String(viewerId))?.page_no || 1) : Math.min(page, pages);
+  const entries = [];
+  let me = null;
+  for (const row of results) {
+    const {level,code,name,progress} = publicAccountRank(row.ticks);
+    const entry = {place:Number(row.place), nickname:row.nickname, level, code, name,
+      experience:progress.current, maxed:progress.maxed, isMe:String(row.id)===String(viewerId)};
+    if (entry.isMe) me = {...entry, page:Number(row.page_no)};
+    if (Number(row.page_no)===currentPage) entries.push(entry);
+  }
+  return {page:currentPage,pages,total,entries,me};
+}
 export async function accountRankAward(env,userId,source,eventId,{quantity=1,ticks,guard='1=1',values=[]}={}){
   if(!Number.isSafeInteger(Number(userId))||Number(userId)<=0||typeof eventId!=='string'||!eventId||eventId.length>200)throw new Error('Invalid account rank event');
   const base=source==='IDLE'?ticks:(WEEKLY_PAYOUT_TICKS[source]??(PAYOUT[source]||0)*600)*quantity;
@@ -94,6 +129,12 @@ export function rankCards(cards,benefits){return cards.map(c=>({...c,accountRank
 export async function handleAccountRank({path,request,env,deps}){
   if(!path.startsWith('account-rank/'))return null;
   const user=await deps.authenticate(request,env);if(!user)return deps.json({error:'로그인이 필요합니다.'},401);
+  if(path==='account-rank/ranking'){
+    if(request.method!=='GET')return deps.json({error:'조회만 가능합니다.'},405);
+    const value=new URL(request.url).searchParams.get('page')??'1';
+    if(value!=='me'&&!/^[1-9]\d{0,8}$/.test(value))return deps.json({error:'페이지 번호를 확인해 주세요.'},400);
+    return deps.json(await levelRanking(env,user.id,value==='me'?0:Number(value)));
+  }
   const rank=await readAccountRank(env,user.id);
   if(path==='account-rank/status'&&request.method==='GET')return deps.json({accountRank:rank,ranks:RANKS});
   if(path==='account-rank/presets'&&request.method==='GET'){

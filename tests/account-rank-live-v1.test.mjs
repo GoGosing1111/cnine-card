@@ -56,6 +56,36 @@ test('combat applies attack/HP separately, preserves defense/speed and completel
 
 for(const postgres of [false,true]){
   const label=postgres?'PostgreSQL':'SQLite';
+  test(`${label}: the level ranking uses exact EXP for ties and shares places across page boundaries`,async t=>{
+    const f=await jointFixture(t,{postgres});
+    const columns=["ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'ACTIVE'","ALTER TABLE users ADD COLUMN banned_until TEXT"];
+    if(postgres)await f.env.DB.execSchema(columns);
+    else for(const sql of columns)await f.p(sql).run();
+    await ensureAccountRank(f.env);
+    const baseline=rankLevelTicks(120);
+    await f.p('UPDATE users SET nickname=? WHERE id=7','내 계정').run();
+    await f.p('INSERT INTO account_rank_progress_v1(user_id,total_ticks) VALUES(7,?),(8,?)',baseline+300,baseline+301).run();
+    for(let id=20;id<=51;id++){
+      await f.p('INSERT INTO users(id,nickname) VALUES(?,?)',id,'공동 '+id).run();
+      await f.p('INSERT INTO account_rank_progress_v1(user_id,total_ticks) VALUES(?,?)',id,rankLevelTicks(121)).run();
+    }
+    await f.p("INSERT INTO users(id,nickname,status,banned_until) VALUES(60,'새 계정','ACTIVE',NULL),(61,'정지','BANNED',NULL),(62,'기간 정지','ACTIVE','2099-01-01 00:00:00')").run();
+    const deps={authenticate:async()=>f.user,json:(body,status=200)=>Response.json(body,{status})};
+    const request=(page,method='GET',auth=deps)=>handleAccountRank({path:'account-rank/ranking',
+      request:new Request('https://local/api/account-rank/ranking?page='+page,{method}),env:f.env,deps:auth});
+    assert.equal((await request('1','GET',{...deps,authenticate:async()=>null})).status,401);
+    assert.equal((await request('1','POST')).status,405);
+    assert.equal((await request('-1')).status,400);
+    const first=await (await request('1')).json(),second=await (await request('me')).json();
+    assert.deepEqual([first.total,first.pages,first.entries.length,first.me.place,first.me.page],[35,2,30,34,2]);
+    assert(first.entries.every(row=>row.place===1&&row.level===121));
+    assert.deepEqual(second.entries.map(row=>row.place),[1,1,33,34,35]);
+    assert.deepEqual(second.entries.map(row=>row.experience),[0,0,0.501,0.5,0]);
+    assert.equal(second.entries.at(-1).level,1);
+    assert.deepEqual(second.entries.filter(row=>row.isMe).map(row=>row.nickname),['내 계정']);
+    assert.equal(new Set([...first.entries,...second.entries].map(row=>row.nickname)).size,35);
+    assert.deepEqual(await (await request('999')).json(),second);
+  });
   test(`${label}: existing Marshal cap widens and each promotion settles once with its combat bonus`,async t=>{
     const f=await jointFixture(t,{postgres});
     const oldTable=`CREATE TABLE account_rank_progress_v1(user_id INTEGER PRIMARY KEY,total_ticks INTEGER NOT NULL DEFAULT 0 CHECK(total_ticks>=0 AND total_ticks<=${MARSHAL_RANK_TICKS}),updated_at TEXT NOT NULL DEFAULT 'original')`;

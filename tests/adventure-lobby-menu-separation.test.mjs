@@ -46,7 +46,7 @@ test('the lobby opens the collection beside PvE and PvP and offers it once in th
   assert.doesNotMatch(panel,/data-route="deck"/);
 });
 
-test('the right shortcuts have three entries above the two wide entries',async()=>{
+test('the preparation grid opens level ranking directly between workshop and administration',async()=>{
   const html=await read('ui/adventure-lobby/observatory.html');
   const shortcuts=html.match(/<div class="quick-actions command-shortcuts">([\s\S]*?)<\/div>/)?.[1]||'';
   const buttons=[...shortcuts.matchAll(/<button\b([^>]*)>/g)].map(([,attrs])=>({
@@ -57,9 +57,11 @@ test('the right shortcuts have three entries above the two wide entries',async()
     {target:'hideout',wide:false},
     {target:'character',wide:false},
     {target:'equipment',wide:false},
-    {target:'fusion',wide:true},
-    {target:'administration',wide:true}
+    {target:'fusion',wide:false},
+    {target:'levelRanking',wide:false},
+    {target:'administration',wide:false}
   ]);
+  assert.match(shortcuts,/data-route="levelRanking"><span data-icon="rank"><\/span><span><b>레벨 랭킹<\/b>/);
 });
 
 test('legacy tutorial opens the growth guide and every destination exists in the live route contract',async()=>{
