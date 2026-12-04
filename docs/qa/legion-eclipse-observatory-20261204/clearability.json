@@ -1,0 +1,77 @@
+{
+  "capturedAtKst": "2026-12-04T11:52:49+09:00",
+  "season": "시즌 31",
+  "players": 20,
+  "battleEngineCommit": "6c0b6f5233ec18a74f0a530d9b9fbbd4bfd295de",
+  "input": "Read-only Challenger rank 1–20 equipped formations. Existing solo PvE deck and owned party ICON cards plus the two equipped mercenaries. No combat stats overwritten. Rank indexes are zero-based in the seed rules.",
+  "results": {
+    "solo": {
+      "battles": 200,
+      "uniqueFormations": 20,
+      "observatory": {
+        "clears": 140,
+        "percent": 70.0,
+        "uniqueWinningFormations": 14,
+        "bossKills": 140,
+        "bossKillSeconds": {
+          "fastest": 390.0,
+          "median": 393.42,
+          "slowest": 409.692
+        },
+        "lossesByReason": {
+          "TIME_LIMIT": 60
+        }
+      },
+      "basis": {
+        "clears": 140,
+        "percent": 70.0,
+        "uniqueWinningFormations": 14,
+        "bossKills": 140,
+        "bossKillSeconds": {
+          "fastest": 390.0,
+          "median": 393.42,
+          "slowest": 405.536
+        },
+        "lossesByReason": {
+          "TIME_LIMIT": 60
+        }
+      },
+      "seedRule": "7919 * (1 + i + 20 * (330 + r)), r=0..9; reference Ruin map = (i+r) mod 5"
+    },
+    "party": {
+      "battles": 380,
+      "uniqueFormations": 190,
+      "observatory": {
+        "clears": 293,
+        "percent": 77.11,
+        "uniqueWinningFormations": 154,
+        "bossKills": 293,
+        "bossKillSeconds": {
+          "fastest": 301.7,
+          "median": 313.6,
+          "slowest": 419.2
+        },
+        "lossesByReason": {
+          "BOSS_SURVIVED": 16,
+          "ELIMINATION": 71
+        }
+      },
+      "basis": {
+        "clears": 291,
+        "percent": 76.58,
+        "uniqueWinningFormations": 149,
+        "bossKills": 291,
+        "bossKillSeconds": {
+          "fastest": 301.02,
+          "median": 312.24,
+          "slowest": 419.34
+        },
+        "lossesByReason": {
+          "BOSS_SURVIVED": 24,
+          "ELIMINATION": 65
+        }
+      },
+      "seedRule": "7919 * (1 + 20*i + j + (330+r)*400), 0 <= i < j < 20, r=0..1; reversed positions for second seed"
+    }
+  }
+}

@@ -93,6 +93,13 @@ const operationAuditOnly=new Set(['docs/equipment-power-20261020.md','docs/equip
 // Preserve them in Git; ship the shared policy modules within the Pages limit.
 for(const file of ['docs/content-energy-20261020.md','docs/content-energy-20261020-release.json','docs/content-energy-clock-fix-20261020.md','docs/content-energy-clock-fix-20261020-release.json','docs/legion-hunt-daily-energy-20261021.md'])operationAuditOnly.add(file);
 for(const file of ['database/migrations/account-deletion-requests-v1.sql','scripts/ops/fulfill-account-deletion.mjs','tests/account-deletion-20261126.test.mjs'])operationAuditOnly.add(file);
+// The five legacy regions load their optimized WebPs. Their original image sheets and generator manifest are authoring material.
+operationAuditOnly.add('preview/legion-regions-v1/asset-manifest.json');
+for(const region of ['coast','desert','theatre','viscera','sky']){
+  for(const kind of ['background','equipment','monsters']){
+    operationAuditOnly.add(`preview/legion-regions-v1/sources/${region}-${kind}-source-v1.png`);
+  }
+}
 // Repository-only operation notes leave five public slots for the Citadel fighters.
 for(const file of ['jokro-cooperative-dialogue-20261018','retired-tax-idle-legion-menu-20261001',
  'v3-mercenary-equipment-joint-release-20260912','emperor-equipment-cms-20260909','emperor-equipment-forge-reveal-20261004']){
