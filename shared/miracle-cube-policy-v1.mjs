@@ -1,6 +1,6 @@
 export const MIRACLE_RANKS=Object.freeze(['C','B','A','S','SS','SSS']);
 export const MIRACLE_TOTAL=100_000_000;
-export const MIRACLE_CUBE=Object.freeze({code:'MIRACLE_CUBE',name:'미라클 큐브',image:'/assets/ui/miracle-cube-v1/cube-closed.webp',counts:[1,10],version:'20261003-v1'});
+export const MIRACLE_CUBE=Object.freeze({code:'MIRACLE_CUBE',name:'미라클 큐브',image:'/assets/ui/miracle-cube-v1/cube-closed.webp',counts:[1,10,100,1000],version:'20261003-v1'});
 export const emptyMiraclePolicy=()=>({mode:'OFF',ranks:Object.fromEntries(MIRACLE_RANKS.map(rank=>[rank,0])),cards:{},notes:''});
 export const miraclePercent=units=>Number((Number(units||0)/1_000_000).toFixed(6));
 export function parseMiraclePercent(value){

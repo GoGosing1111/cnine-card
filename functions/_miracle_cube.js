@@ -2,6 +2,7 @@ import {MIRACLE_CUBE,MIRACLE_RANKS,emptyMiraclePolicy,validateMiraclePolicy,mira
 import {MERCENARY_CMS_SEED} from './_mercenary_cms_seed.js';
 import {mercenaryAcquisitionEnabled} from '../shared/mercenary-acquisition-release-v1.mjs';
 import {mercenaryRandomInt,mercenaryCardAcquisitionStatements} from './_mercenary_draw_accounting.js';
+import {storeDraws,readDraws,receiptIdList,cardGrantStatements} from './_miracle_cube_batch.js';
 import {runJointOperation,readJointOperation,jointInventoryChange} from './_joint_transactions.js';
 import {jointGuard,jointGuardEnd} from './_joint_atomic.js';
 import {jointError,readJointBody} from './_joint_request.js';
@@ -29,7 +30,7 @@ async function catalogState(env){
   const art=MERCENARY_CMS_SEED.catalog.cards.find(row=>row.code===card.code);
   return {code:card.code,name:card.name,rank:card.rank,sourceArt:art?.sourceArt?'/'+art.sourceArt.replace(/^\//,''):'',available:MIRACLE_RANKS.includes(card.rank)&&Boolean(art?.sourceArt)&&mercenaryAcquisitionEnabled(card.code,rules)};
  }).filter(card=>MIRACLE_RANKS.includes(card.rank));
- return {catalog,cmsRevision:config.revision};
+ return {catalog,cmsRevision:config.revision,drawConfig:draw.payload_json};
 }
 export async function miracleCubeState(env,user){
  const [setting,{catalog,cmsRevision}]=await Promise.all([readMiraclePolicy(env),catalogState(env)]);
@@ -58,7 +59,7 @@ export async function saveMiraclePolicy(env,user,body){
  return {...await miracleCubeState(env,user),savedRevision:result.plan.next.revision,replayed:result.replayed};
 }
 export async function openMiracleCube(env,user,body,{randomInt=mercenaryRandomInt}={}){
- const count=body.count??1;if(!MIRACLE_CUBE.counts.includes(count))throw fail('COUNT','1개 또는 10개를 선택하세요.',400);
+ const count=body.count??1;if(!MIRACLE_CUBE.counts.includes(count))throw fail('COUNT','1개, 10개, 100개 또는 1,000개를 선택하세요.',400);
  const result=await runJointOperation(env,user,{requestId:body.requestId,kind:'MIRACLE_CUBE_OPEN',input:{count},prepare:async()=>{
   const raw=await stored(env);if(!raw)throw fail('CLOSED','미라클 큐브 개봉을 준비 중입니다.');
   const setting=JSON.parse(raw),{catalog,cmsRevision}=await catalogState(env),policy=validateMiraclePolicy(setting.policy,catalog);
@@ -66,16 +67,35 @@ export async function openMiracleCube(env,user,body,{randomInt=mercenaryRandomIn
   const ready=miracleReadiness(policy,catalog);if(!ready.ready)throw fail('NOT_READY',ready.blockers.join(' '));
   const balance=await cubeBalance(env,user.id);
   if(balance<count)throw fail('BALANCE','보유한 미라클 큐브가 부족합니다.');
-  return {count,policyRaw:raw,policyRevision:setting.revision,cmsRevision,draws:Array.from({length:count},()=>rollMiracleCube(policy,catalog,randomInt))};
+  const draws=Array.from({length:count},()=>rollMiracleCube(policy,catalog,randomInt));
+  return {count,policyRaw:raw,policyRevision:setting.revision,cmsRevision,...storeDraws(draws)};
  },statements:async plan=>{
-  const raw=await stored(env);if(raw!==plan.policyRaw)throw Object.assign(fail('POLICY_CHANGED','개봉 설정이 변경되었습니다. 보유 수량을 확인한 뒤 다시 시도하세요.'),{terminal:true});
-  const {catalog,cmsRevision}=await catalogState(env);
-  if(cmsRevision!==plan.cmsRevision||plan.draws.some(draw=>!catalog.some(card=>card.code===draw.mercenaryCode&&card.rank===draw.rank&&card.available)))throw Object.assign(fail('CATALOG_CHANGED','용병 설정이 변경되어 개봉을 취소했습니다.'),{terminal:true});
+  const [raw,balance]=await Promise.all([stored(env),cubeBalance(env,user.id)]);
+  if(raw!==plan.policyRaw)throw Object.assign(fail('POLICY_CHANGED','개봉 설정이 변경되었습니다. 보유 수량을 확인한 뒤 다시 시도하세요.'),{terminal:true});
+  if(balance<plan.count)throw Object.assign(fail('BALANCE','보유한 미라클 큐브가 부족합니다.'),{terminal:true});
+  const {catalog,cmsRevision,drawConfig}=await catalogState(env);
+  const draws=readDraws(plan),available=new Map(catalog.filter(card=>card.available).map(card=>[card.code,card.rank]));
+  if(cmsRevision!==plan.cmsRevision||draws.some(draw=>available.get(draw.mercenaryCode)!==draw.rank))throw Object.assign(fail('CATALOG_CHANGED','용병 설정이 변경되어 개봉을 취소했습니다.'),{terminal:true});
   const DB=env.DB,token=crypto.randomUUID(),list=[];
-  if(DB.dialect==='postgres')list.push(DB.prepare('SELECT value FROM app_meta WHERE key=? FOR SHARE').bind(MIRACLE_KEY),DB.prepare("SELECT revision FROM mercenary_cms_documents_v1 WHERE doc_key='config' FOR SHARE"));
-  list.push(jointGuard(DB,token,"EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM mercenary_cms_documents_v1 WHERE doc_key='config' AND revision=?)",[MIRACLE_KEY,raw,plan.cmsRevision]));
+  if(DB.dialect==='postgres')list.push(DB.prepare('SELECT value FROM app_meta WHERE key=? FOR SHARE').bind(MIRACLE_KEY),DB.prepare("SELECT revision FROM mercenary_cms_documents_v1 WHERE doc_key='config' FOR SHARE"),DB.prepare('SELECT id FROM mercenary_draw_config_v1 WHERE id=1 FOR SHARE'));
+  list.push(jointGuard(DB,token,"EXISTS(SELECT 1 FROM users WHERE id=?) AND EXISTS(SELECT 1 FROM app_meta WHERE key=? AND value=?) AND EXISTS(SELECT 1 FROM mercenary_cms_documents_v1 WHERE doc_key='config' AND revision=?) AND EXISTS(SELECT 1 FROM mercenary_draw_config_v1 WHERE id=1 AND payload_json=?)",[user.id,MIRACLE_KEY,raw,plan.cmsRevision,drawConfig]));
   list.push(...jointInventoryChange(DB,user.id,MIRACLE_CUBE.code,-plan.count,'미라클 큐브 개봉',body.requestId));
-  plan.draws.forEach((draw,index)=>list.push(...mercenaryCardAcquisitionStatements(DB,{userId:Number(user.id),mercenaryCode:draw.mercenaryCode,acquisitionId:`${body.requestId}:${index}`})));
+  if(plan.count<=10){
+   draws.forEach((draw,index)=>list.push(...mercenaryCardAcquisitionStatements(DB,{userId:Number(user.id),mercenaryCode:draw.mercenaryCode,acquisitionId:`${body.requestId}:${index}`})));
+  }else{
+   const byCard=new Map(),time=new Date().toISOString();
+   draws.forEach((card,index)=>{
+    if(!byCard.has(card.mercenaryCode))byCard.set(card.mercenaryCode,{card,indices:[]});
+    byCard.get(card.mercenaryCode).indices.push(index);
+   });
+   for(const group of byCard.values()){
+    list.push(...cardGrantStatements(DB,{userId:Number(user.id),requestId:body.requestId,time,...group}));
+   }
+   const ids=draws.map((_,index)=>`${body.requestId}:${index}`);
+   list.push(DB.prepare(`UPDATE joint_atomic_guards_v1 SET verified=CASE WHEN
+    (SELECT COUNT(*) FROM mercenary_card_acquisitions_v1 WHERE user_id=? AND acquisition_id IN (${receiptIdList(DB)}))=?
+    THEN 1 ELSE 0 END WHERE token=?`).bind(user.id,JSON.stringify(ids),plan.count,token));
+  }
   list.push(jointGuardEnd(DB,token));return list;
  }});
  return miracleCubeReceipt(env,user,result.requestId,result.replayed);
@@ -83,10 +103,12 @@ export async function openMiracleCube(env,user,body,{randomInt=mercenaryRandomIn
 export async function miracleCubeReceipt(env,user,requestId,replayed=true){
  const row=await readJointOperation(env,user.id,requestId,'MIRACLE_CUBE_OPEN');
  if(row.status!=='COMPLETED')return {requestId,status:'PENDING',retryable:true};
- const ids=row.plan.draws.map((_,index)=>`${requestId}:${index}`),found=(await env.DB.prepare(`SELECT acquisition_id,is_duplicate,total_copies_after,duplicate_count_after FROM mercenary_card_acquisitions_v1 WHERE user_id=? AND acquisition_id IN (${ids.map(()=>'?').join(',')})`).bind(user.id,...ids).all()).results;
+ const draws=readDraws(row.plan),ids=draws.map((_,index)=>`${requestId}:${index}`);
+ const {results}=await env.DB.prepare(`SELECT acquisition_id,mercenary_code,is_duplicate,total_copies_after,duplicate_count_after FROM mercenary_card_acquisitions_v1 WHERE user_id=? AND acquisition_id IN (${receiptIdList(env.DB)})`).bind(user.id,JSON.stringify(ids)).all();
+ const byId=new Map(results.map(item=>[item.acquisition_id,item]));
  const balance=await cubeBalance(env,user.id);
- return {requestId,status:'COMPLETED',accountId:Number(user.id),count:row.plan.count,policyRevision:row.plan.policyRevision,balance,replayed,draws:row.plan.draws.map((draw,index)=>{
-  const acquired=found.find(item=>item.acquisition_id===ids[index]);if(!acquired)throw fail('RECEIPT','개봉 지급 기록을 확인하지 못했습니다.',503);
+ return {requestId,status:'COMPLETED',accountId:Number(user.id),count:row.plan.count,policyRevision:row.plan.policyRevision,balance,replayed,draws:draws.map((draw,index)=>{
+  const acquired=byId.get(ids[index]);if(acquired?.mercenary_code!==draw.mercenaryCode)throw fail('RECEIPT','개봉 지급 기록을 확인하지 못했습니다.',503);
   return {...draw,duplicate:Boolean(Number(acquired.is_duplicate)),totalCopies:Number(acquired.total_copies_after),duplicateCount:Number(acquired.duplicate_count_after)};
  })};
 }

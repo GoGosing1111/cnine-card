@@ -4,6 +4,7 @@ const $=selector=>document.querySelector(selector),esc=value=>String(value??'').
 const params=new URLSearchParams(location.search),adminPreview=params.get('admin')==='1',request=adminPreview?jointAdminRequest:jointAccountRequest;
 let state=null,busy=false,animation=null,draws=[],previewing=false,filter='SSS',sound=false;
 const activeAudio=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const openButtons=document.querySelectorAll('[data-open-count]'),resultGroups=new Map();
 const pendingKey=()=>`cnine.miracle.pending:${state?.accountId||'unknown'}`;
 function readPending(){try{return JSON.parse(localStorage.getItem(pendingKey())||'null');}catch{return null;}}
 function clearPending(){localStorage.removeItem(pendingKey());$('#recover').hidden=true;}
@@ -12,8 +13,11 @@ function status(message,error=false){$('#status').textContent=message;$('#status
 function stopSound(){for(const audio of activeAudio){audio.pause();audio.currentTime=0;}activeAudio.clear();}
 function playSound(file,volume){if(!sound||reduced.matches||document.hidden)return;const audio=new Audio('/assets/sfx/v3-advancement-awakening-v1/'+file);audio.volume=volume;activeAudio.add(audio);audio.onended=()=>activeAudio.delete(audio);void audio.play().catch(()=>activeAudio.delete(audio));}
 function controls(){
- $('#open-one').disabled=busy||adminPreview||!state?.openingEnabled||state.balance<1||Boolean(readPending());
- $('#open-ten').disabled=busy||adminPreview||!state?.openingEnabled||state.balance<10||Boolean(readPending());
+ const blocked=busy||adminPreview||!state?.openingEnabled||Boolean(readPending());
+ for(const button of openButtons){
+  const count=Number(button.dataset.openCount);
+  button.disabled=blocked||state.balance<count||!state.item.counts.includes(count);
+ }
  $('#preview').disabled=busy;$('#recover').disabled=busy;$('#balance').innerHTML=state?`${state.balance.toLocaleString()}<small>개</small>`:'—<small>개</small>';
 }
 async function load(){
@@ -33,17 +37,40 @@ function showRates(rank=filter){
  if(!$('#rates-dialog').open)$('#rates-dialog').showModal();
 }
 function selectResult(index){
- const draw=draws[index];$('#result-art').src=draw.sourceArt;$('#result-art').alt=`${draw.rank} ${draw.name} 용병 원화`;$('#result-rank').textContent=draw.rank;$('#result-name').textContent=draw.name;
- $('#result-duplicate').textContent=previewing?'연출 확인용':draw.duplicate?'중복 용병 +1장':'새로운 용병 획득';
- $('#result-count').textContent=previewing?'미리보기에서는 큐브를 사용하거나 용병을 지급하지 않습니다.':`총 보유 ${draw.totalCopies}장 · 중복 ${draw.duplicateCount}장`;
- $('#result-list').querySelectorAll('button').forEach((button,i)=>button.classList.toggle('active',i===index));
+ const draw=draws[index],group=resultGroups.get(draw.mercenaryCode),owned=group?.last??draw;
+ $('#result-art').src=draw.sourceArt;$('#result-art').alt=`${draw.rank} ${draw.name} 용병 원화`;$('#result-rank').textContent=draw.rank;$('#result-name').textContent=draw.name;
+ const duplicateLabel=group?'중복 용병':'중복 용병 +1장';
+ $('#result-duplicate').textContent=previewing?'연출 확인용':draw.duplicate?duplicateLabel:'새로운 용병 획득';
+ $('#result-count').textContent=previewing?'미리보기에서는 큐브를 사용하거나 용병을 지급하지 않습니다.':
+  (group?`이번 개봉 ${group.count.toLocaleString('ko-KR')}장 · `:'')+`총 보유 ${owned.totalCopies.toLocaleString('ko-KR')}장 · 중복 ${owned.duplicateCount.toLocaleString('ko-KR')}장`;
+ for(const button of $('#result-list').querySelectorAll('button')){
+  const selected=Number(button.dataset.result)===index;
+  button.classList.toggle('active',selected);
+  button.setAttribute('aria-pressed',String(selected));
+ }
+}
+function renderResultList(){
+ const list=$('#result-list'),bulk=draws.length>10;
+ resultGroups.clear();
+ list.classList.toggle('mc-bulk-results',bulk);
+ if(!bulk){
+  list.innerHTML=draws.length>1?draws.map((draw,index)=>`<button data-result="${index}" aria-label="${esc(draw.name)} 결과 보기"><img src="${esc(draw.sourceArt)}" alt=""><b>${draw.rank}</b></button>`).join(''):'';
+  return;
+ }
+ draws.forEach((draw,index)=>{
+  const group=resultGroups.get(draw.mercenaryCode);
+  if(group){group.count++;group.last=draw;}
+  else resultGroups.set(draw.mercenaryCode,{index,count:1,last:draw});
+ });
+ const byRank=[...resultGroups.values()].sort((a,b)=>MIRACLE_RANKS.indexOf(b.last.rank)-MIRACLE_RANKS.indexOf(a.last.rank));
+ list.innerHTML=byRank.map(({index,count,last})=>`<button data-result="${index}"><span>${last.rank} · ${esc(last.name)}</span><strong>${count.toLocaleString('ko-KR')}장</strong></button>`).join('');
 }
 function showResult(){
  animation?.kill();animation=null;stopSound();$('#skip').hidden=true;$('#closed-cube').hidden=false;$('#opening-canvas').hidden=true;$('.mc-flare').style.opacity='0';
- $('#result-context').textContent=previewing?'연출 미리보기 · 실제 지급 없음':`용병 소환 완료 · ${draws.length}장`;
- $('#result-list').innerHTML=draws.length>1?draws.map((draw,index)=>`<button data-result="${index}" aria-label="${esc(draw.name)} 결과 보기"><img src="${esc(draw.sourceArt)}" alt=""><b>${draw.rank}</b></button>`).join(''):'';
+ $('#result-context').textContent=previewing?'연출 미리보기 · 실제 지급 없음':`용병 소환 완료 · ${draws.length.toLocaleString('ko-KR')}장`;
+ renderResultList();
  selectResult(draws.reduce((best,draw,index)=>MIRACLE_RANKS.indexOf(draw.rank)>MIRACLE_RANKS.indexOf(draws[best].rank)?index:best,0));if(!$('#result-dialog').open)$('#result-dialog').showModal();
- if(!previewing)clearPending();busy=false;controls();status(previewing?'연출 미리보기를 마쳤습니다.':`용병 ${draws.length}장을 획득했습니다.`);
+ if(!previewing)clearPending();busy=false;controls();status(previewing?'연출 미리보기를 마쳤습니다.':`용병 ${draws.length.toLocaleString('ko-KR')}장을 획득했습니다.`);
  $('#stage-caption').textContent='최상위 용병 큐브';
 }
 async function animateResult(){
@@ -83,15 +110,17 @@ async function open(count,recover=false){
   if(!pending){pending={requestId:crypto.randomUUID(),count};setPending(pending);}
   let result;
   if(recover){try{result=await request('miracle-cube/receipt?requestId='+encodeURIComponent(pending.requestId));}catch(error){if(error.code!=='JOINT_NOT_FOUND')throw error;}}
-  if(!result||result.status==='PENDING')result=await request('miracle-cube/open',{method:'POST',body:pending,timeoutMs:18000});
+  if(!result||result.status==='PENDING')result=await request('miracle-cube/open',{method:'POST',body:pending,timeoutMs:pending.count>=100?45000:18000});
   if(result.status!=='COMPLETED'||!result.draws?.length)throw Error('개봉 결과를 확인 중입니다. 같은 요청으로 다시 확인하세요.');
   state.balance=result.balance;draws=result.draws;await animateResult();
  }catch(error){
   if(['MIRACLE_COUNT','MIRACLE_BALANCE','MIRACLE_CLOSED','MIRACLE_NOT_READY','MIRACLE_POLICY_CHANGED','MIRACLE_CATALOG_CHANGED','JOINT_OPERATION_SUPERSEDED'].includes(error.code))clearPending();
+  if(error.code==='MIRACLE_BALANCE')await load();
   status(error.message||'개봉 결과를 확인하지 못했습니다. 이전 개봉 결과 확인을 눌러 주세요.',true);busy=false;controls();
  }
 }
-$('#open-one').onclick=()=>void open(1);$('#open-ten').onclick=()=>void open(10);$('#recover').onclick=()=>void open(readPending()?.count||1,true);$('#retry-state').onclick=()=>void load();
+for(const button of openButtons)button.onclick=()=>void open(Number(button.dataset.openCount));
+$('#recover').onclick=()=>void open(readPending()?.count||1,true);$('#retry-state').onclick=()=>void load();
 $('#probabilities').onclick=()=>showRates();$('#catalog-button').onclick=()=>showRates();$('#rank-filters').onclick=event=>{const button=event.target.closest('[data-rank]');if(button)showRates(button.dataset.rank);};
 $('#result-list').onclick=event=>{const button=event.target.closest('[data-result]');if(button)selectResult(Number(button.dataset.result));};
 $('#preview').onclick=async()=>{if(busy||!state?.isOwner)return;const rank=$('#preview-rank').value,card=state.catalog.find(card=>card.rank===rank&&card.available);if(!card){status('해당 등급에 미리 볼 용병이 없습니다.',true);return;}previewing=true;draws=[{...card,mercenaryCode:card.code}];busy=true;controls();await animateResult();};

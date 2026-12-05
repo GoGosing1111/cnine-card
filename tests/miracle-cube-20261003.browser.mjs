@@ -12,7 +12,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=p
 fs.mkdirSync(out,{recursive:true});
 const fixture=await mercenaryFixture(null),errors=[],checks=[];let openRequests=0,dropResponse=false;
 const check=(condition,label)=>{assert.ok(condition,label);checks.push(label);};
-await ensureMiracleCubeCatalog(fixture.env);await fixture.p("INSERT INTO cnine_user_inventory(user_id,item_code,quantity,unseen_quantity) VALUES(7,'MIRACLE_CUBE',100,100)").run();
+await ensureMiracleCubeCatalog(fixture.env);await fixture.p("INSERT INTO cnine_user_inventory(user_id,item_code,quantity,unseen_quantity) VALUES(7,'MIRACLE_CUBE',1121,1121)").run();
 const picked=[];
 fixture.document.mercenaries.forEach((card,index)=>{if(index<6){card.rank=MIRACLE_RANKS[index];picked.push(card);}else card.rank='C';});
 await fixture.p("UPDATE mercenary_cms_documents_v1 SET payload_json=? WHERE doc_key='config'",JSON.stringify(fixture.document)).run();
@@ -41,7 +41,7 @@ try{
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'});page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{localStorage.setItem('cnine_card_api_token','local-account-7');localStorage.setItem('cnine_admin_token','local-account-7');const NativeAudio=window.Audio;window.qaAudio=[];window.Audio=class extends NativeAudio{constructor(src){super(src);window.qaAudio.push(this);this.qaPlayed=false;this.addEventListener('playing',()=>this.qaPlayed=true);}};});
   await page.goto(base+'/miracle-cube/',{waitUntil:'networkidle'});await page.locator('#owner-tools:not([hidden])').waitFor();await page.evaluate(()=>document.fonts.ready);
-  if(name==='desktop')check(await page.locator('#open-one').isDisabled(),'OFF disables opening');
+  if(name==='desktop')check(await page.locator('[data-open-count]:disabled').count()===4,'OFF disables all four opening quantities');
   check(await page.locator('soop-adventure-lobby').count()===1,name+' shared navigation');
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' no horizontal overflow');
   check(await page.locator('#closed-cube').evaluate(img=>img.complete&&img.naturalWidth>0),name+' cube art loaded');
@@ -68,6 +68,26 @@ try{
   await page.reload({waitUntil:'networkidle'});await page.locator('#open-ten:not([disabled])').waitFor();await page.locator('#open-ten').click();await page.locator('#skip:not([hidden])').waitFor();await page.locator('#skip').click();await page.locator('#result-dialog[open]').waitFor();
   check(await page.locator('#result-list button').count()===10,name+' ten results');await page.locator('#result-list button').last().click();check((await page.locator('#result-duplicate').innerText()).includes('중복'),name+' duplicate count shown');await page.screenshot({path:path.join(out,name+'-ten-results.png')});
   await page.locator('[data-close="result-dialog"].mc-primary').click();check(await page.locator('#opening-canvas').isHidden(),name+' animation cleaned after results');
+  const bulk=name==='desktop'?100:1000,formatted=bulk.toLocaleString('ko-KR'),requestsBefore=openRequests;
+  dropResponse=name==='mobile';
+  await page.locator(`[data-open-count="${bulk}"]`).click();
+  if(name==='mobile'){
+   await page.locator('#recover:not([hidden]):not([disabled])').waitFor();
+   check(await page.locator('[data-open-count]:disabled').count()===4,'pending bulk receipt blocks all new openings');
+   await page.reload({waitUntil:'networkidle'});
+   await page.locator('#recover').click();
+  }
+  await page.locator('#result-dialog[open]').waitFor();
+  check(openRequests===requestsBefore+1,name+' bulk opening makes a single purchase request');
+  check((await page.locator('#result-context').innerText()).includes(formatted+'장'),name+' bulk awarded total');
+  check(await page.locator('#result-list button').count()===1,name+' duplicate cards use a single result row');
+  await page.locator('#result-list button').click();
+  check((await page.locator('#result-dialog #result-count').innerText()).includes('이번 개봉 '+formatted+'장'),name+' selected result shows its batch quantity');
+  check(await page.locator('#result-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1),name+' bulk result fits horizontally');
+  await page.screenshot({path:path.join(out,name+'-bulk.png')});
+  await page.locator('[data-close="result-dialog"].mc-primary').click();
+  check(await page.locator('.mc-console #balance').textContent()===(name==='desktop'?'1,010':'0')+'개',name+' inventory reflects bulk debit');
+  if(name==='mobile')check(await page.locator('[data-open-count]:disabled').count()===4,'empty balance disables all opening quantities');
   await admin.close();await page.close();
  }
  const reducedPage=await browser.newPage({viewport:{width:320,height:568},reducedMotion:'reduce',serviceWorkers:'block'});await reducedPage.addInitScript(()=>localStorage.setItem('cnine_card_api_token','local-account-7'));await reducedPage.goto(base+'/miracle-cube/',{waitUntil:'networkidle'});await reducedPage.locator('#preview').click();await reducedPage.locator('#result-dialog[open]').waitFor();check(await reducedPage.locator('#opening-canvas').isHidden(),'reduced motion skips animation');await reducedPage.screenshot({path:path.join(out,'small-reduced-result.png')});await reducedPage.locator('[data-close="result-dialog"].mc-primary').click();check(await reducedPage.locator('#result-dialog').isHidden(),'320px result confirmation scrolls into view and closes');await reducedPage.close();
