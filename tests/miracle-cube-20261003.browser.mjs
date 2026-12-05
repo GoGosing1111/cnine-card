@@ -49,7 +49,7 @@ try{
   await page.screenshot({path:path.join(out,name+'-idle.png'),fullPage:true});
   if(name==='desktop')await page.locator('#sound').click();
   await page.locator('#preview').click();await page.locator('#opening-canvas:not([hidden])').waitFor();await page.waitForTimeout(1600);await page.screenshot({path:path.join(out,name+'-opening.png')});
-  await page.locator('#result-dialog[open]').waitFor();check(await page.locator('#result-art').evaluate(img=>img.complete&&img.naturalWidth>0),name+' mercenary original art loads');
+  await page.locator('#result-dialog[open]').waitFor();check(await page.locator('#result-art').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),name+' mercenary original art loads');
   check((await page.locator('#result-context').innerText()).includes('실제 지급 없음'),name+' preview is explicitly no grant');await page.screenshot({path:path.join(out,name+'-result.png')});await page.locator('[data-close="result-dialog"].mc-primary').click();
   if(name==='desktop'){check(openRequests===0,'preview does not call opening API');check(await page.evaluate(()=>qaAudio.length===3&&qaAudio.every(audio=>audio.qaPlayed&&!audio.error&&audio.paused&&audio.volume<=.22)),'three licensed sound stages decode, play and stop');await page.locator('#sound').click();}
   await page.locator('#probabilities').click();await page.locator('#rates-dialog[open]').waitFor();await page.screenshot({path:path.join(out,name+'-rates.png')});await page.locator('[data-close="rates-dialog"]').click();
