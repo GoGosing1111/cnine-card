@@ -1,3 +1,4 @@
+import {SEORYEONG_ART,seoryeongCodexSkills} from '../shared/mercenary-seoryeong-v1.mjs';
 import {AWAKENED_PRIME_ART,awakenedPrimeCodexSkills} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {JOKSIN_ART,joksinCodexSkills} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_ART,odinCodexSkills} from '../shared/mercenary-odin-v1.mjs';
@@ -49,7 +50,7 @@ import {MERCENARY_RANK_GROWTH_DESCRIPTION} from '../shared/mercenary-rank-growth
 
 // Public, read-only projection. Never publish operator notes, audit records,
 // account ownership, acquisition drafts, or unassigned skill associations.
-export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true,blueGearLegends=true,ryujinCraft=true}={}){
+export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=true,blueGearLegends=true,ryujinCraft=true,seoryeong=true}={}){
   const document=expandMercenarySkillCatalog(JSON.parse(row.payload_json),seed.document,seed.catalog);
   const blueGearLimits=row.blue_gear_pack?JSON.parse(row.blue_gear_pack)?.settings?.stockLimits:null;
   const skills=new Map(document.skills.map(skill=>[skill.id,skill]));
@@ -76,6 +77,7 @@ export function mercenaryCodexDocument(row,now=Date.now(),{evolutionAcquisition=
   projection.cards.push(blackcrownSssCodexCard({...CARDGU_ART,skills:cardguCodexSkills()}));
   projection.cards.push({...JIN_JOKRO_ART,skills:jinJokroCodexSkills()});
   projection.cards.push({...SERKA_ART,skills:serkaCodexSkills()});
+  if(seoryeong)projection.cards.push({...SEORYEONG_ART,skills:seoryeongCodexSkills()});
   projection.cards.push({...AWAKENED_PRIME_ART,skills:awakenedPrimeCodexSkills()});
   projection.cards.push({...JOKSIN_ART,skills:joksinCodexSkills()});
   projection.cards.push({...ODIN_ART,skills:odinCodexSkills()});
@@ -140,5 +142,5 @@ export async function handleMercenaryCodex({path,request,env,deps}){
   if(!row)return deps.json({error:'용병 정보를 준비하고 있습니다.'},503);
   const params=request.url?new URL(request.url).searchParams:null;
   return deps.json(mercenaryCodexDocument(row,Date.now(),{evolutionAcquisition:params?.get('evolutionCraft')==='1',
-    blueGearLegends:params?.get('blueGearLegends')==='1',ryujinCraft:params?.get('ryujinCraft')==='1'}),200,{'cache-control':'no-store'});
+    blueGearLegends:params?.get('blueGearLegends')==='1',ryujinCraft:params?.get('ryujinCraft')==='1',seoryeong:params?.get('seoryeong')==='1'}),200,{'cache-control':'no-store'});
 }

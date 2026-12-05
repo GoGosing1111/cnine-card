@@ -1,8 +1,8 @@
 // The public catalog does not depend on a player token or account-sync epoch.
-export async function requestPublicCodex({fetchImpl=globalThis.fetch,timeoutMs=15000}={}){
+export async function requestPublicCodex({fetchImpl=globalThis.fetch,timeoutMs=15000,seoryeong=false}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
-    const response=await fetchImpl('/api/mercenary-codex?evolutionCraft=1&blueGearLegends=1&ryujinCraft=1',{cache:'no-store',credentials:'omit',signal:controller.signal});
+    const response=await fetchImpl('/api/mercenary-codex?evolutionCraft=1&blueGearLegends=1&ryujinCraft=1'+(seoryeong?'&seoryeong=1':''),{cache:'no-store',credentials:'omit',signal:controller.signal});
     const value=await response.json();
     if(!response.ok)throw Object.assign(Error(value?.error||'용병 도감을 불러오지 못했습니다.'),{status:response.status});
     return value;

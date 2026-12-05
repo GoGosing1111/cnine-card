@@ -1,3 +1,4 @@
+import {SEORYEONG_SKILLS,SEORYEONG_MECHANIC,SEORYEONG_EVENT,SEORYEONG_COMBAT,isSeoryeong} from '../shared/mercenary-seoryeong-v1.mjs';
 import {AWAKENED_PRIME_COMBAT,AWAKENED_PRIME_SKILLS,AWAKENED_PRIME_MECHANIC,AWAKENED_PRIME_EVENT,isAwakenedPrime} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {isJoksin,JOKSIN_MECHANIC,JOKSIN_EVENT,JOKSIN_COMBAT,JOKSIN_PVP_RATIO,JOKSIN_SKILLS} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_COMBAT,ODIN_EVENT,ODIN_MECHANIC,ODIN_SKILLS,ODIN_PVP_RATIO,isOdin} from '../shared/mercenary-odin-v1.mjs';
@@ -9,6 +10,9 @@ const eligible=t=>t&&t.alive!==false&&t.hp>0&&!t.untargetable&&!t.isBattleSuit&&
 // Odin uses Hatsu's normal per-impact damage formula on high-HP enemies.
 const odinVolley={skills:ODIN_SKILLS,mechanic:ODIN_MECHANIC,event:ODIN_EVENT,pvpRatio:ODIN_PVP_RATIO,pvpCap:ODIN_COMBAT.pvpSkillCap,pveFullDamageTargets:ODIN_COMBAT.pveFullDamageTargets,accepts:isOdin,ranged:false};
 export const resolveOdin=args=>resolveTimedVolley(args,odinVolley);
+const seoryeongVolley={skills:SEORYEONG_SKILLS,mechanic:SEORYEONG_MECHANIC,event:SEORYEONG_EVENT,pvpRatio:SEORYEONG_COMBAT.pvpSkillRatio,
+  pvpCap:SEORYEONG_COMBAT.pvpSkillCap,pveFullDamageTargets:SEORYEONG_COMBAT.pveFullDamageTargets,accepts:isSeoryeong,ranged:false};
+export const resolveSeoryeong=args=>resolveTimedVolley(args,seoryeongVolley);
 const awakenedPrimeVolley={skills:AWAKENED_PRIME_SKILLS,mechanic:AWAKENED_PRIME_MECHANIC,event:AWAKENED_PRIME_EVENT,pvpRatio:AWAKENED_PRIME_COMBAT.pvpSkillRatio,pvpCap:AWAKENED_PRIME_COMBAT.pvpSkillCap,pveFullDamageTargets:Infinity,accepts:isAwakenedPrime,ranged:false};
 export const resolveAwakenedPrime=args=>resolveTimedVolley(args,awakenedPrimeVolley);
 const joksinVolley={skills:JOKSIN_SKILLS,mechanic:JOKSIN_MECHANIC,event:JOKSIN_EVENT,pvpRatio:JOKSIN_PVP_RATIO,pvpCap:JOKSIN_COMBAT.pvpSkillCap,pveFullDamageTargets:Infinity,pveDamageScale:JOKSIN_COMBAT.pveDamageScale,accepts:isJoksin,ranged:false};

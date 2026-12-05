@@ -1,3 +1,4 @@
+import {SEORYEONG_ART} from '../shared/mercenary-seoryeong-v1.mjs';
 import {AWAKENED_PRIME_ART} from '../shared/mercenary-awakened-prime-v1.mjs';
 import {JOKSIN_ART} from '../shared/mercenary-joksin-v1.mjs';
 import {ODIN_ART} from '../shared/mercenary-odin-v1.mjs';
@@ -138,7 +139,7 @@ export async function rankedSelectedMercenaries(env,selections,rules=RANKED_SERI
   return new Map(ids.map(id=>[id,leveled.get(id).map(snapshot=>equipmentForMercenary(equipment,id,snapshot.code)?.items.length?{...snapshot,equipment:equipmentForMercenary(equipment,id,snapshot.code)}:snapshot)]));
 }
 
-export const mercenaryBasePower=(rank,code)=>code===KANGYUN_CODE?IMPERIAL_ARCHER_COMBAT.basePower:MERCENARY_POWER_STANDARD.basePowerByRank[rank];
+export const mercenaryBasePower=(rank,code)=>code===SEORYEONG_ART.code?SEORYEONG_ART.basePower:code===KANGYUN_CODE?IMPERIAL_ARCHER_COMBAT.basePower:MERCENARY_POWER_STANDARD.basePowerByRank[rank];
 export const MERCENARY_RUNTIME_DRAFT=Object.freeze({revision:0,version:'mercenary-runtime-draft-20260913',mode:'OFF',approved:false,
   opening:{paymentKind:'UNSET',coinPerOpen:null,itemCode:null,itemsPerOpen:null,maxBatch:10},training:{itemCode:null,experiencePerItem:null},statMode:'RANK_FIXED',upgrade:MERCENARY_UPGRADE_PLAN,combat:MERCENARY_COMBAT_DRAFT});
 export const MERCENARY_RUNTIME_SCHEMA=[
@@ -207,7 +208,7 @@ export async function selectedMercenaryBattleSnapshots(env,user,codes,mode='PVE'
  return leveled.map(m=>gear?.byMercenary[m.code]?.items.length?{...m,equipment:gear.byMercenary[m.code]}:m);
 }
 const rosterArt=new Map([...LIMITED_MERCENARIES,
-  ASTRA_ART,JIN_JOKRO_ART,AWAKENED_PRIME_ART,JOKSIN_ART,ODIN_ART,SERKA_ART,SAINT_ART,RYUJIN_ART,HELIOS_KING_ART,
+  ASTRA_ART,JIN_JOKRO_ART,SEORYEONG_ART,AWAKENED_PRIME_ART,JOKSIN_ART,ODIN_ART,SERKA_ART,SAINT_ART,RYUJIN_ART,HELIOS_KING_ART,
   HAKUYA_ART,HEUKMU_ART,KAMISHIRO_ART,CARDGU_ART,AWAKENED_OMEGA_ART,
   RAZAK_ART,REVAN_ART,EUNSEOL_ART,GENERAL_JOK_ART,PRIME_ART,
   ZERO_ART,LEONEL_ART,JOKRO_ART,SHIRANUI_ART,KAIRON_ART,
