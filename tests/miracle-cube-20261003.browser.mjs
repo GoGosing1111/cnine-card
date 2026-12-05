@@ -38,7 +38,8 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='htt
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
  for(const [name,width,height]of [['desktop',1440,1000],['mobile',390,844]]){
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'});page.on('pageerror',error=>errors.push(error.message));
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'});
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{localStorage.setItem('cnine_card_api_token','local-account-7');localStorage.setItem('cnine_admin_token','local-account-7');const NativeAudio=window.Audio;window.qaAudio=[];window.Audio=class extends NativeAudio{constructor(src){super(src);window.qaAudio.push(this);this.qaPlayed=false;this.addEventListener('playing',()=>this.qaPlayed=true);}};});
   await page.goto(base+'/miracle-cube/',{waitUntil:'networkidle'});await page.locator('#owner-tools:not([hidden])').waitFor();await page.evaluate(()=>document.fonts.ready);
   if(name==='desktop')check(await page.locator('[data-open-count]:disabled').count()===4,'OFF disables all four opening quantities');
@@ -69,11 +70,16 @@ try{
   check(await page.locator('#result-list button').count()===10,name+' ten results');await page.locator('#result-list button').last().click();check((await page.locator('#result-duplicate').innerText()).includes('중복'),name+' duplicate count shown');await page.screenshot({path:path.join(out,name+'-ten-results.png')});
   await page.locator('[data-close="result-dialog"].mc-primary').click();check(await page.locator('#opening-canvas').isHidden(),name+' animation cleaned after results');
   const bulk=name==='desktop'?100:1000,formatted=bulk.toLocaleString('ko-KR'),requestsBefore=openRequests;
+  let otherTab;
   dropResponse=name==='mobile';
   await page.locator(`[data-open-count="${bulk}"]`).click();
   if(name==='mobile'){
    await page.locator('#recover:not([hidden]):not([disabled])').waitFor();
    check(await page.locator('[data-open-count]:disabled').count()===4,'pending bulk receipt blocks all new openings');
+   otherTab=await context.newPage();
+   await otherTab.goto(base+'/miracle-cube/',{waitUntil:'networkidle'});
+   await otherTab.locator('#recover:not([hidden])').waitFor();
+   await page.bringToFront();
    await page.reload({waitUntil:'networkidle'});
    await page.locator('#recover').click();
   }
@@ -88,7 +94,13 @@ try{
   await page.locator('[data-close="result-dialog"].mc-primary').click();
   check(await page.locator('.mc-console #balance').textContent()===(name==='desktop'?'1,010':'0')+'개',name+' inventory reflects bulk debit');
   if(name==='mobile')check(await page.locator('[data-open-count]:disabled').count()===4,'empty balance disables all opening quantities');
-  await admin.close();await page.close();
+  if(otherTab){
+   await otherTab.bringToFront();
+   await otherTab.locator('#recover').click();
+   await otherTab.locator('#result-dialog[open]').waitFor();
+   check((await otherTab.locator('#result-context').innerText()).includes('1,000장')&&openRequests===requestsBefore+1,'recovery in a second tab reads the original 1,000 draws after the first tab clears its pending key');
+  }
+  await admin.close();await context.close();
  }
  const reducedPage=await browser.newPage({viewport:{width:320,height:568},reducedMotion:'reduce',serviceWorkers:'block'});await reducedPage.addInitScript(()=>localStorage.setItem('cnine_card_api_token','local-account-7'));await reducedPage.goto(base+'/miracle-cube/',{waitUntil:'networkidle'});await reducedPage.locator('#preview').click();await reducedPage.locator('#result-dialog[open]').waitFor();check(await reducedPage.locator('#opening-canvas').isHidden(),'reduced motion skips animation');await reducedPage.screenshot({path:path.join(out,'small-reduced-result.png')});await reducedPage.locator('[data-close="result-dialog"].mc-primary').click();check(await reducedPage.locator('#result-dialog').isHidden(),'320px result confirmation scrolls into view and closes');await reducedPage.close();
  const entry=await browser.newPage();await entry.goto(base+'/admin/miracle-cube.html',{waitUntil:'networkidle'});await entry.setContent('<nav id="nav"></nav><section id="view-dashboard"></section><div id="userDialog"><select id="inventoryItemCode"></select></div>');await entry.addScriptTag({type:'module',url:base+'/admin/miracle-cube-entry.mjs'});await entry.waitForFunction(()=>document.querySelector('#miracle-cube-cms-entry'));await entry.evaluate(()=>window.dispatchEvent(new CustomEvent('soop:cms-identity',{detail:{role:'OWNER'}})));check(await entry.locator('#miracle-cube-cms-entry').isVisible(),'CMS entry is independent of retired cube menu');check(await entry.locator('option[value="MIRACLE_CUBE"]').count()===1,'CMS adds new cube grant option');await entry.locator('#miracle-cube-cms-entry').click();check(new URL(entry.url()).pathname==='/admin/miracle-cube.html','CMS menu opens dedicated settings');await entry.close();

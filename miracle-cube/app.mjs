@@ -2,13 +2,21 @@ import {jointAccountRequest,jointAdminRequest} from '../js/joint-account-transpo
 import {MIRACLE_RANKS,miraclePercent} from '../shared/miracle-cube-policy-v1.mjs';
 const $=selector=>document.querySelector(selector),esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const params=new URLSearchParams(location.search),adminPreview=params.get('admin')==='1',request=adminPreview?jointAdminRequest:jointAccountRequest;
-let state=null,busy=false,animation=null,draws=[],previewing=false,filter='SSS',sound=false;
+let state=null,busy=false,animation=null,draws=[],resultRequestId=null,previewing=false,filter='SSS',sound=false;
 const activeAudio=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const openButtons=document.querySelectorAll('[data-open-count]'),resultGroups=new Map();
 const pendingKey=()=>`cnine.miracle.pending:${state?.accountId||'unknown'}`;
 function readPending(){try{return JSON.parse(localStorage.getItem(pendingKey())||'null');}catch{return null;}}
-function clearPending(){localStorage.removeItem(pendingKey());$('#recover').hidden=true;}
-function setPending(value){localStorage.setItem(pendingKey(),JSON.stringify(value));$('#recover').hidden=false;}
+function showRecovery(pending){
+ const button=$('#recover');
+ button.hidden=!pending;
+ button.onclick=pending?()=>void open(pending.count,pending):null;
+}
+function clearPending(requestId){
+ if(readPending()?.requestId===requestId)localStorage.removeItem(pendingKey());
+ showRecovery(readPending());
+}
+function setPending(value){localStorage.setItem(pendingKey(),JSON.stringify(value));showRecovery(value);}
 function status(message,error=false){$('#status').textContent=message;$('#status').classList.toggle('is-error',error);}
 function stopSound(){for(const audio of activeAudio){audio.pause();audio.currentTime=0;}activeAudio.clear();}
 function playSound(file,volume){if(!sound||reduced.matches||document.hidden)return;const audio=new Audio('/assets/sfx/v3-advancement-awakening-v1/'+file);audio.volume=volume;activeAudio.add(audio);audio.onended=()=>activeAudio.delete(audio);void audio.play().catch(()=>activeAudio.delete(audio));}
@@ -24,7 +32,7 @@ async function load(){
  $('#retry-state').hidden=true;
  try{
   state=await request(adminPreview?'admin/miracle-cube':'miracle-cube/state');
-  $('#owner-tools').hidden=!state.isOwner;$('#recover').hidden=!readPending();
+  $('#owner-tools').hidden=!state.isOwner;showRecovery(readPending());
   status(adminPreview?'운영자 연출 미리보기 · 실제 지급 없음':state.openingEnabled?'원하는 수량을 선택해 큐브를 개봉하세요.':'개봉 준비 중입니다. 운영 시작 후 이용할 수 있습니다.');
   controls();
  }catch(error){status(error.status===401?'로그인 후 보유 큐브와 개봉 상태를 확인할 수 있습니다.':error.message,true);$('#retry-state').hidden=false;}
@@ -70,7 +78,7 @@ function showResult(){
  $('#result-context').textContent=previewing?'연출 미리보기 · 실제 지급 없음':`용병 소환 완료 · ${draws.length.toLocaleString('ko-KR')}장`;
  renderResultList();
  selectResult(draws.reduce((best,draw,index)=>MIRACLE_RANKS.indexOf(draw.rank)>MIRACLE_RANKS.indexOf(draws[best].rank)?index:best,0));if(!$('#result-dialog').open)$('#result-dialog').showModal();
- if(!previewing)clearPending();busy=false;controls();status(previewing?'연출 미리보기를 마쳤습니다.':`용병 ${draws.length.toLocaleString('ko-KR')}장을 획득했습니다.`);
+ if(!previewing)clearPending(resultRequestId);busy=false;controls();status(previewing?'연출 미리보기를 마쳤습니다.':`용병 ${draws.length.toLocaleString('ko-KR')}장을 획득했습니다.`);
  $('#stage-caption').textContent='최상위 용병 큐브';
 }
 async function animateResult(){
@@ -103,24 +111,27 @@ async function animateResult(){
   .to({}, {duration:.15},3.4+pause);
  drawFrame();
 }
-async function open(count,recover=false){
- if(busy||!state||adminPreview)return;busy=true;controls();previewing=false;status(recover?'이전 개봉 결과를 확인합니다.':'큐브의 봉인을 확인합니다.');
- let pending=readPending();
+async function open(count,previousRequest=null){
+ if(busy||!state||adminPreview)return;busy=true;controls();previewing=false;status(previousRequest?'이전 개봉 결과를 확인합니다.':'큐브의 봉인을 확인합니다.');
+ let pending=previousRequest??readPending();
  try{
   if(!pending){pending={requestId:crypto.randomUUID(),count};setPending(pending);}
   let result;
-  if(recover){try{result=await request('miracle-cube/receipt?requestId='+encodeURIComponent(pending.requestId));}catch(error){if(error.code!=='JOINT_NOT_FOUND')throw error;}}
-  if(!result||result.status==='PENDING')result=await request('miracle-cube/open',{method:'POST',body:pending,timeoutMs:pending.count>=100?45000:18000});
+  if(previousRequest){try{result=await request('miracle-cube/receipt?requestId='+encodeURIComponent(pending.requestId));}catch(error){if(error.code!=='JOINT_NOT_FOUND')throw error;}}
+  if(!result||result.status==='PENDING'){
+   if(previousRequest&&readPending()?.requestId!==pending.requestId){busy=false;await load();return;}
+   result=await request('miracle-cube/open',{method:'POST',body:pending,timeoutMs:pending.count>=100?45000:18000});
+  }
   if(result.status!=='COMPLETED'||!result.draws?.length)throw Error('개봉 결과를 확인 중입니다. 같은 요청으로 다시 확인하세요.');
-  state.balance=result.balance;draws=result.draws;await animateResult();
+  state.balance=result.balance;draws=result.draws;resultRequestId=pending.requestId;await animateResult();
  }catch(error){
-  if(['MIRACLE_COUNT','MIRACLE_BALANCE','MIRACLE_CLOSED','MIRACLE_NOT_READY','MIRACLE_POLICY_CHANGED','MIRACLE_CATALOG_CHANGED','JOINT_OPERATION_SUPERSEDED'].includes(error.code))clearPending();
+  if(['MIRACLE_COUNT','MIRACLE_BALANCE','MIRACLE_CLOSED','MIRACLE_NOT_READY','MIRACLE_POLICY_CHANGED','MIRACLE_CATALOG_CHANGED','JOINT_OPERATION_SUPERSEDED'].includes(error.code))clearPending(pending?.requestId);
   if(error.code==='MIRACLE_BALANCE')await load();
   status(error.message||'개봉 결과를 확인하지 못했습니다. 이전 개봉 결과 확인을 눌러 주세요.',true);busy=false;controls();
  }
 }
 for(const button of openButtons)button.onclick=()=>void open(Number(button.dataset.openCount));
-$('#recover').onclick=()=>void open(readPending()?.count||1,true);$('#retry-state').onclick=()=>void load();
+$('#retry-state').onclick=()=>void load();
 $('#probabilities').onclick=()=>showRates();$('#catalog-button').onclick=()=>showRates();$('#rank-filters').onclick=event=>{const button=event.target.closest('[data-rank]');if(button)showRates(button.dataset.rank);};
 $('#result-list').onclick=event=>{const button=event.target.closest('[data-result]');if(button)selectResult(Number(button.dataset.result));};
 $('#preview').onclick=async()=>{if(busy||!state?.isOwner)return;const rank=$('#preview-rank').value,card=state.catalog.find(card=>card.rank===rank&&card.available);if(!card){status('해당 등급에 미리 볼 용병이 없습니다.',true);return;}previewing=true;draws=[{...card,mercenaryCode:card.code}];busy=true;controls();await animateResult();};
